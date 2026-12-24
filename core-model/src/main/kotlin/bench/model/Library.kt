@@ -46,6 +46,8 @@ import kotlinx.serialization.Serializable
     val keywords: List<String> = emptyList(),
     /** Heading inside the category, or empty. */
     val group: String = "",
+    /** What can be seen or heard while it runs: a name to "kind node node scale". See docs/PART_FORMAT.md. */
+    val shows: Map<String, String> = emptyMap(),
 ) {
     val terminals: Set<TerminalId> get() = units.flatMapTo(LinkedHashSet()) { u -> u.pins.map { it.t } }
 

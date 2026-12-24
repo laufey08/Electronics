@@ -63,8 +63,10 @@ private enum class Mode { WAIT, PAN, MOVE, BOX, WIRE, PLACE, DONE, TURN, PROBE }
     val turning by rememberTurning(m)
     val dragging = drag != null; val sel = m.selection; val going = m.loose; val p = m.project; val detail = if (v.scale < 3.2f * density.density) 0 else if (v.scale < 5f * density.density) 1 else 2
     val lit = remember(p, sel, m.sheet) { litWires(m, sel) }
+    // Where the simulation has put switches, and what turns by itself. This changes rarely, unlike the angles.
+    val states by remember(p, m.sheet) { derivedStateOf { val l = m.live; if (!l.running || !l.look.parts || m.sheet != Sheet.ROOT) emptyMap() else buildMap { for (y in p.schematic.symbols) { val live = l.looks[y.part] ?: continue; live["state"]?.let { put(y.part, if (it > 0.5f) 1 else 0) }; if ("turn" in live && m.draw.unit(p, y)?.let(m.draw::moves) == true) put(y.part, SchematicDrawing.MOVING) } } } }
     // The sheet is recorded once and replayed while panning and zooming, so only edits cost drawing time.
-    val sheetPicture = remember(p, sel, lit, m.sheet, dragging, detail, c) { record { m.draw.draw(p, m.sheet, CanvasPen(it, c, face), selected = sel, lit = lit, detail = detail, junctions = if (dragging) emptyList() else m.junctions, skip = if (dragging) going else emptySet(), controls = true) } }
+    val sheetPicture = remember(p, sel, lit, m.sheet, dragging, detail, c, states) { record { m.draw.draw(p, m.sheet, CanvasPen(it, c, face), selected = sel, lit = lit, detail = detail, junctions = if (dragging) emptyList() else m.junctions, skip = if (dragging) going else emptySet(), controls = true, states = states) } }
     val moving = remember(p, sel, dragging, c, detail) { if (!dragging) null else record { m.draw.draw(p, m.sheet, CanvasPen(it, c, face), selected = sel, detail = detail, junctions = emptyList(), skip = m.draw.inside(p, m.sheet, Box(-1e7, -1e7, 1e7, 1e7)) - going, controls = true) } }
     val readings = remember(p, m.readings, m.sheet, c, m.following) { m.readings?.let { d -> record { drawReadings(m, d, CanvasPen(it, c, face)) } } }
     val ghost = (m.tool as? Tool.Place)?.let { t -> remember(t, c) { val d = m.s.library.of(p.circuit, Part(PartId("?"), "", t.def)); if (d == null) null else record { cv -> m.draw.symbol(d.units[0], Placement(Pt(0, 0), t.rot, t.mirror), CanvasPen(cv, c, face), Ink.SELECTED) } } }

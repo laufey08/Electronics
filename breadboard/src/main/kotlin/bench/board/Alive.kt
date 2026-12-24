@@ -31,6 +31,10 @@ class Alive(private val project: Project, private val lib: PartSource, private v
         /** Average current into a pin. The last one carries what the others do not. */
         fun amps(k: Int, r: LiveReader = reader): Double = if (k < i.size) i[k].let { if (it < 0) 0.0 else r.mean[it] } else -i.sumOf { if (it < 0) 0.0 else r.mean[it] }
         fun rms(k: Int) = i.getOrNull(k)?.takeIf { it >= 0 }?.let { sqrt(reader.square[it]) } ?: 0.0
+        val shows = plan.shows[part.id].orEmpty()
+        private fun slotOf(n: String) = if (n == "0") -1 else slot[n] ?: -2; private val ends = shows.values.associateWith { slotOf(it.plus) to slotOf(it.minus) }
+        /** What a thing that is shown has reached, on average over the last picture. A sound is what is left without its steady part. */
+        fun of(s: Show): Double { val (a, b) = ends.getValue(s); fun m(k: Int) = if (k < 0) 0.0 else reader.mean[k]; return s.scale * if (s.kind == "sound") (if (a < 0) 0.0 else sqrt(max(0.0, reader.square[a] - reader.mean[a].pow(2)))) else m(a) - m(b) }
         val limits = limits()
         private fun number(k: String) = (part.values[k] ?: def.fields.firstOrNull { it.key == k }?.default)?.let { Units.parse(it)?.value }
         private fun limits(): List<Limit> = buildList { val pack = def.physical(part).id; val two = pins.size == 2
@@ -40,6 +44,13 @@ class Alive(private val project: Project, private val lib: PartSource, private v
             // A supply holds its own limit, so it only tells. Just below it, because the last bit is never quite reached.
             if (def.fields.any { it.key == "limit" }) add(Limit("is there a short circuit? It gives", number("limit")?.takeIf { it > 0 } ?: LivePlan.BENCH_AMPS.toDouble(), "A", false, false, 0.97) { abs(amps(0)) })
             if (def.id.v in setOf("capacitor_electrolytic", "capacitor_tantalum", "supercapacitor")) add(Limit("voltage the wrong way round", 1.0, "V", true) { mean(1) - mean(0) })
+            // Parts that show something say themselves what carries their light.
+            for ((_, s) in shows) if (s.kind == "light") add(Limit("current in one segment", 0.03, "A", true) { abs(of(s)) })
+            if (def.id.v == "lamp") number("watt")?.let { add(Limit("heat", 2 * it, "W", true) { watts() }) }
+            if (def.id.v == "speaker") number("watt")?.let { add(Limit("heat", 1.5 * it, "W", true) { watts() }) }
+            if (def.id.v == "buzzer_passive") add(Limit("current", 0.15, "A", true) { rms(0) })
+            if (def.id.v == "piezo") add(Limit("voltage", 30.0, "V", true) { peak(0, 1) })
+            number("rcoil")?.takeIf { it > 0 }?.let { r -> add(Limit("coil current", 2 * (number("value") ?: 5.0) / r, "A", true) { rms(0) }) }
             if (def.category == "LEDs") def.terminals.forEachIndexed { k, _ -> if (k < i.size || two) add(Limit("current", 0.03, "A", true) { if (two) amps(0) else abs(amps(k)) }) }
             if (def.category == "Diodes" && two) diode(pack)?.let { add(Limit("average current", it, "A", true) { abs(amps(0)) }) }
             val chip = when { def.id.v.startsWith("74") -> 7.0; def.id.v.startsWith("CD4") -> 20.0; def.id.v.startsWith("NE55") -> 18.0; else -> null }; val up = pins.indexOfFirst { it.v in setOf("VCC", "VDD") }; val low = pins.indexOfFirst { it.v in setOf("GND", "VSS") }
@@ -64,8 +75,18 @@ class Alive(private val project: Project, private val lib: PartSource, private v
             val top = o.limits.map { it to it.value() }.filter { (l, x) -> x.isFinite() && x > l.limit * l.from }.maxByOrNull { (l, x) -> x / l.limit }; val worst = top?.let { (l, x) -> Trouble(id, o.part.refDes, l.what, x, l.limit, l.unit, l.typical) }
             val s = strain[id] ?: 0.0; val t = (if (worst != null && top.first.breaks) s + dt * (worst.over - 1) / 1.5 else s - dt / 5).coerceIn(0.0, 1.0); if (t > 0) strain[id] = t else strain.remove(id)
             if (worst != null) { bad += worst; if (t >= 1 && s < 1) broke += worst }
-            if (o.def.category == "LEDs") out[id] = if (o.pins.size == 2) mapOf("light" to light(id, "", o.amps(0), dt)) else o.pins.withIndex().filter { it.value.v in "RGB" }.associate { (k, p) -> p.v to light(id, p.v, abs(o.amps(k)), dt) } }
+            if (o.def.category == "LEDs") out[id] = if (o.pins.size == 2) mapOf("light" to light(id, "", o.amps(0), dt)) else o.pins.withIndex().filter { it.value.v in "RGB" }.associate { (k, p) -> p.v to light(id, p.v, abs(o.amps(k)), dt) }
+            else if (o.shows.isNotEmpty()) out[id] = o.shows.mapValues { (n, s) -> shown(id, n, s.kind, o.of(s), dt) } }
         troubles = bad.sortedByDescending { it.over }; if (out != looks) looks = out; return broke }
+    private fun shown(id: PartId, name: String, kind: String, x: Double, dt: Double): Float = if (!x.isFinite()) 0f else when (kind) {
+        "light" -> light(id, name, x, dt)
+        // A wire at half its temperature already gives almost no light.
+        "hot" -> steps(((x - 0.45) / 0.55).coerceIn(0.0, 1.0).pow(1.6))
+        // [x] is in turns a second. Fast ones are slowed down, or the eye would see them stand still or run backwards.
+        "turn" -> { val was = glow[id to name] ?: 0.0; val now = (was + dt * 2 * PI * x / (1 + abs(x) / 2.5)).mod(2 * PI); glow[id to name] = now; now.toFloat() }
+        "sound" -> steps(sqrt(x.coerceIn(0.0, 1.0)))
+        else -> steps(x.coerceIn(0.0, 1.0)) }
+    private fun steps(x: Double) = (x * 24).roundToInt() / 24f
     /** The eye sees roughly the square root of the light, and blends what flickers fast. In steps, so that nothing is redrawn for a change nobody can see. */
     private fun light(id: PartId, pin: String, amps: Double, dt: Double): Float { val was = glow[id to pin] ?: 0.0; val now = was + (max(0.0, amps) - was) * (1 - exp(-dt / 0.02)); glow[id to pin] = now; return if (now < 2e-5) 0f else (sqrt(now / 0.02).coerceIn(0.0, 1.0) * 24).roundToInt() / 24f }
 

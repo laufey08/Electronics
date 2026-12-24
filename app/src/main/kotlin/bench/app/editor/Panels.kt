@@ -36,6 +36,7 @@ fun qualityNote(q: ModelQuality) = when (q) { ModelQuality.MANUFACTURER -> "Publ
 /** The shelves of the library, in the order a circuit is usually built. A category that is not listed goes on the last shelf. */
 private val shelves = listOf(
     "Basics" to listOf("Passive", "Sources", "Switches", "Diodes", "LEDs", "Transistors", "Optical", "Protection", "Timing"),
+    "Shows, moves and sounds" to listOf("Displays", "Lamps and motors", "Sound"),
     "Analog chips" to listOf("Op-amps", "Comparators", "Instrumentation", "Timers", "Audio", "Analog switches", "Oscillators and PLLs", "Data converters"),
     "Power" to listOf("Regulators", "Switching regulators", "PWM controllers", "References", "Battery charging", "Drivers", "Thyristors"),
     "Digital" to listOf("Logic gates", "Buffers", "Flip-flops and latches", "Counters", "Shift registers", "Decoders and multiplexers", "Arithmetic", "Memory", "Microcontrollers"),
@@ -44,7 +45,7 @@ private val shelves = listOf(
 private val jobs = mapOf("Protection" to Glyph.SHIELD, "Timers" to Glyph.TIMER, "Audio" to Glyph.VOLUME_2, "Instrumentation" to Glyph.GAUGE, "Analog switches" to Glyph.ROUTE, "Oscillators and PLLs" to Glyph.AUDIO_WAVEFORM, "Data converters" to Glyph.BINARY,
     "Regulators" to Glyph.PLUG_ZAP, "Switching regulators" to Glyph.REFRESH_CCW, "PWM controllers" to Glyph.SQUARE_ACTIVITY, "References" to Glyph.RULER, "Battery charging" to Glyph.BATTERY_CHARGING, "Drivers" to Glyph.FAN,
     "Flip-flops and latches" to Glyph.TOGGLE_RIGHT, "Counters" to Glyph.HASH, "Shift registers" to Glyph.CHEVRONS_RIGHT, "Decoders and multiplexers" to Glyph.SPLIT, "Arithmetic" to Glyph.CALCULATOR, "Memory" to Glyph.MEMORY_STICK, "Microcontrollers" to Glyph.CPU, "Building blocks" to Glyph.SIGMA, "Logic blocks" to Glyph.BLOCKS)
-private val faces = mapOf("LEDs" to "led_red", "Transistors" to "2N3904", "Logic gates" to "g_nand", "Buffers" to "g_tri", "Comparators" to "LM393")
+private val faces = mapOf("LEDs" to "led_red", "Transistors" to "2N3904", "Logic gates" to "g_nand", "Displays" to "seg7_1_cc", "Lamps and motors" to "motor_dc", "Sound" to "speaker", "Buffers" to "g_tri", "Comparators" to "LM393")
 
 @Composable fun LibraryPanel(m: EditorModel, modifier: Modifier = Modifier, waiting: List<Part> = emptyList(), onWaiting: (Part) -> Unit = {}, onPick: (Tool.Place) -> Unit) {
     val lib = m.s.library; var q by remember { mutableStateOf("") }; var cat by remember { mutableStateOf<String?>(null) }; val scope = rememberCoroutineScope()

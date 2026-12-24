@@ -17,6 +17,7 @@ class Dial(val key: String, val min: Double, val max: Double, private val step: 
 }
 private val dials = listOf(
     Dial("wiper", 0.0, 1.0, 0.01, unit = "%", scale = 100.0) { "${(it * 1000).roundToInt().let { p -> if (p % 10 == 0) "${p / 10}" else "${p / 10.0}" }} %" },
+    Dial("load", 0.0, 1.0, 0.01, unit = "%", scale = 100.0) { "load ${(it * 100).roundToInt()} %" },
     Dial("lux", 0.1, 100_000.0, 1.0, log = true, unit = "lx") { Units.format(it, "lx", 2) },
     Dial("t", -40.0, 125.0, 1.0, unit = "°C") { "${Units.format(it)} °C" }).associateBy { it.key }
 
