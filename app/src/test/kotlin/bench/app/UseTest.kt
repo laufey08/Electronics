@@ -85,4 +85,19 @@ class UseTest {
         val again = Services(s.context, engine); again.index.ids(); again.reindex(); assertTrue("keep" in again.index.ids()) }
 
     companion object { private val engine by lazy { HostEngine() } }
+
+    /** The LED is dropped on a wire that is already there, and the wiper stays open: that must simply work. */
+    private fun dimmer() { open(); fun place(def: String, x: Int, y: Int, rot: Int = 0): PartId { val had = m.project.circuit.parts.keys; m.choose(Tool.Place(PartDefId(def), rot)); tap(x, y); return (m.project.circuit.parts.keys - had).single() }
+        val src = place("vsource", -10, 0); val pot = place("potentiometer", 6, 0); m.value(src, "value", "5"); m.value(pot, "value", "10k"); val pin = pinPositions(m.project.circuit, m.project.schematic, s.library, Sheet.ROOT).toMap(); val top = pin.getValue(PinRef(pot, TerminalId("1"))); val low = pin.getValue(PinRef(pot, TerminalId("2")))
+        m.choose(Tool.Wire); drag(Pt(-10, -3), Pt(-10, -8)); drag(Pt(-10, -8), Pt(top.x, -8)); drag(Pt(top.x, -8), top); m.choose(Tool.Ground); tap(-10, 3); tap(low.x, low.y); place("led_blue", -2, -8, 3); m.choose(Tool.Select); assertEquals(emptyList(), m.findings.map { it.what }) }
+    private fun amps(): Double { val d = m.latest!!; return abs(Signals(d.project, s.library, d.result.runs[0].plots[0]).current("V1")!!.re[0]) }
+
+    @Test fun `an LED dropped on a wire is in the circuit, and an open wiper does no harm`() { dimmer(); m.setAnalysis(".op"); run(); assertEquals(0.24e-3, amps(), 0.01e-3) }
+    @Test fun `a potentiometer is turned with a finger and the result follows`() { dimmer(); val pot = m.project.circuit.parts.values.first { it.definition.v == "potentiometer" }
+        val pin = pinPositions(m.project.circuit, m.project.schematic, s.library, Sheet.ROOT).toMap(); val w = pin.getValue(PinRef(pot.id, TerminalId("W"))); val low = pin.getValue(PinRef(pot.id, TerminalId("2"))); m.edit("Wire") { m.ed.wire(it, m.ed.route(w, low, true)) }
+        m.setAnalysis(".op"); run(); val was = amps(); val before = m.project; m.choose(Tool.Select); val k = m.draw.knobs(m.project, m.sheet).single(); val from = Offset(v.px(k.x), v.py(k.y))
+        canvas.performTouchInput { down(from); repeat(10) { moveBy(Offset(0f, if (it == 9) -1f else -8f)) }; up() }; val pos = m.project.circuit.parts.getValue(pot.id).values["wiper"]; assertNotNull(pos); assertNotEquals("0.5", pos)
+        rule.waitUntil(60_000) { org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle(); m.running == null && m.latest!!.project.circuit.parts.getValue(pot.id).values["wiper"] == pos }; assertTrue(abs(amps() - was) > 0.02e-3, "${amps()} was $was"); m.undo(); assertEquals(before.circuit.parts, m.project.circuit.parts) }
+    @Test fun `a switch flips when touched`() { open(); m.choose(Tool.Place(PartDefId("switch"))); tap(0, 0); m.choose(Tool.Select); m.selection = emptySet(); val id = m.project.circuit.parts.keys.single(); fun state() = m.project.circuit.parts.getValue(id).values["state"]
+        val was = state(); tap(0, 0); val now = state(); assertNotEquals(was, now); tap(0, 0); assertNotEquals(now, state()) }
 }

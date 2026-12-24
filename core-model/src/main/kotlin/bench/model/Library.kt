@@ -11,6 +11,7 @@ import kotlinx.serialization.Serializable
 /**
  * One drawable unit. [art] is a list of small drawing commands, so symbols stay data:
  * "L x1 y1 x2 y2 ..." line, "P ..." filled polygon, "C x y r" circle, "A x y r start sweep" arc, "T x y text".
+ * A digit in front, as in "1L 0 1 0 -1", draws the command only while the part's switch is in that position.
  */
 @Serializable data class SymbolUnit(val name: String = "", val pins: List<SymbolPin>, val art: List<String>)
 
@@ -44,6 +45,8 @@ import kotlinx.serialization.Serializable
     val body3d: String? = null,
     val footprintReady: Boolean = false,
     val keywords: List<String> = emptyList(),
+    /** Heading inside the category, or empty. */
+    val group: String = "",
 ) {
     val terminals: Set<TerminalId> get() = units.flatMapTo(LinkedHashSet()) { u -> u.pins.map { it.t } }
 

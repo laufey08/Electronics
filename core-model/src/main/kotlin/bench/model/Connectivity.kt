@@ -81,6 +81,15 @@ fun pinPositions(circuit: Circuit, sch: SchematicLayout, lib: PartSource, sheet:
         def?.units?.getOrNull(s.unit)?.pins.orEmpty().map { PinRef(s.part, it.t) to s.place.apply(Pt(it.x, it.y)) }
     }
 
+/** Where 0 V is when nobody drew a ground: the minus side of the first voltage source, as on a real bench, or else the busiest net. Null when there is a ground. */
+fun Circuit.assumedGround(): Net? {
+    if (nets.values.any { it.name == GROUND }) return null
+    val here = nets.values.filter { it.sheet == Sheet.ROOT && it.pins.size > 1 }
+    return parts.values.filter { it.definition.v in SOURCES }.sortedBy { it.refDes }.firstNotNullOfOrNull { s -> here.firstOrNull { PinRef(s.id, TerminalId("-")) in it.pins } } ?: here.maxWithOrNull(compareBy<Net> { it.pins.size }.thenByDescending { it.name })
+}
+/** Ideal voltage sources: two of them across the same two points contradict each other. */
+val SOURCES = setOf("vsource", "vsine", "vpulse", "vpwl", "vexp", "vsffm", "vam", "vnoise", "bv")
+
 fun Project.withNets(lib: PartSource) = copy(circuit = circuit.copy(nets = deriveNets(circuit, schematic, lib)))
 
 /** A set of connections with no opinion on where they came from. */

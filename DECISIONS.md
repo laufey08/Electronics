@@ -17,18 +17,31 @@ Choices made while building, in the order they came up. Each says why, and what 
 10. **Serial and programmable chips can be drawn and wired but not simulated yet:** MCP3008, MCP4725, ADS1115, PCF8591, 28C16, 28C256, 24C02, 24C256, 93C46, ATmega328P, ATtiny85, Uno, Nano, WS2812B. They only do something when a program talks to them, so they come with the Arduino work in Run 2.
 11. **Values with a unit show "M" for mega (1 MΩ); values without one show "Meg".** In SPICE a bare M means milli. What you type always follows SPICE.
 
+12. **Every point in a circuit leaks a little to ground (1 TΩ).** Real circuits do too. Without it a loose pin or a point between two capacitors has no defined voltage, and ngspice then fails or, worse, returns a wrong answer. Cost: about one part in a billion of error in a kilohm circuit.
+13. **ngspice's last-resort guess is never shown as a normal result.** When it cannot find the starting voltages it runs the circuit for 10 µs and calls that steady. BENCH first tries its own ways, and says so if only the guess is left.
+14. **Without a ground symbol, the minus side of the first source counts as 0 V**, and BENCH says so.
+15. **A wire never passes behind a part from pin to pin.** Nobody can see it, and it shorts the part. Dropping a part on a wire puts it into the wire; drawing and moving lead wires around parts. If there is no room, both ends get the same net label.
+16. **The simulator process is Android's isolated kind:** no files, no network, no access to other data. The engine is also built without any way to start a program, and only known instructions reach it. Project files from others are therefore only data.
+17. **Turning a knob repeats the last analysis** if it took under 3 seconds. Slower ones wait for Run.
+
 ## Library
-12. **Pin numbers are written from memory, then compared with KiCad's symbol library as a second source.** The build machine cannot reach the makers' datasheet sites. The app says which pinouts agree and which are unchecked, and PARTS.md lists them. Cost: a mistake in an unchecked part would matter when you wire a real one, so check its datasheet.
-13. **No part is labelled MANUFACTURER or FITTED.** No maker's model was used and no curve was fitted, so nothing may claim it. Everything is GENERIC or FUNCTIONAL.
+18. **Pin numbers are written from memory, then compared with KiCad's symbol library as a second source.** The build machine cannot reach the makers' datasheet sites. The app says which pinouts agree and which are unchecked, and PARTS.md lists them. Cost: a mistake in an unchecked part would matter when you wire a real one, so check its datasheet.
+19. **No part is labelled MANUFACTURER or FITTED.** No maker's model was used and no curve was fitted, so nothing may claim it. Everything is GENERIC or FUNCTIONAL.
 
 ## Screen and touch
-14. **One finger on empty canvas draws a selection box; two fingers move the sheet.** Once the pen has been used, fingers move the sheet and the pen draws.
-15. **After a run the probe tool is chosen**, since measuring is what comes next.
-16. **The Schematic | Breadboard | PCB switch is hidden** until the other two views exist.
-17. **Custom colours:** you choose hue, strength and canvas brightness. BENCH works out the lightness so that text always has a contrast of at least 4.5 to 1. Exports always use the light palette, because they are printed.
-18. **Made for the Xiaomi Pad 7:** pictures are checked at its 3:2 screen in landscape, upright and split screen, assuming its usual scale of 2.5. The app asks for the fastest refresh rate the screen has. Phones and other tablets still work.
+20. **One finger on empty canvas draws a selection box; two fingers move the sheet.** Once the pen has been used, fingers move the sheet and the pen draws.
+21. **After a run the probe tool is chosen**, since measuring is what comes next.
+22. **The Schematic | Breadboard | PCB switch is hidden** until the other two views exist.
+23. **Custom colours:** you choose hue, strength and canvas brightness. BENCH works out the lightness so that text always has a contrast of at least 4.5 to 1. Exports always use the light palette, because they are printed.
+24. **Made for the Xiaomi Pad 7:** pictures are checked at its 3:2 screen in landscape, upright and split screen, assuming its usual scale of 2.5. The app asks for the fastest refresh rate the screen has. Phones and other tablets still work.
+
+25. **The library shows symbols in a grid, by category and group.** Chips all look like boxes, so their categories have a picture of the job instead.
+26. **The results panel can be docked on three sides or float.** Phones keep it full screen, because there is no room beside it.
 
 ## Building and testing
-19. **The code is checked against Android 10's Java functions, and text patterns against Android's stricter rules.** Both checks exist because the app once worked on the laptop and failed on Android.
-20. **The Filament 3D speed test (item 1.06) moved to the start of Run 2.** It needs a real graphics chip, which the build machine does not have, and nothing in Run 1 uses it. Cost: if Filament is too slow on the tablet we learn it in Run 2, before any 3D part is made.
-21. **The signing key lives in `~/.bench-signing`, outside the project.** `scripts/sign-release.sh` makes it on first use.
+27. **This project lives in the public repository `laufey08/electronics`**, as asked. The signing key and personal data are never in it.
+28. **The library's JSON files are the original**, edited directly. No generator stands behind them.
+29. **One fix to ngspice itself:** after a run with coupled lines it kept using memory it had given back. `native/build-ngspice.sh` corrects this.
+30. **The code is checked against Android 10's Java functions, and text patterns against Android's stricter rules.** Both checks exist because the app once worked on the laptop and failed on Android.
+31. **The Filament 3D speed test (item 1.06) moved to the start of Run 2.** It needs a real graphics chip, which the build machine does not have, and nothing in Run 1 uses it. Cost: if Filament is too slow on the tablet we learn it in Run 2, before any 3D part is made.
+32. **The signing key lives in `~/.bench-signing`, outside the project.** `scripts/sign-release.sh` makes it on first use.

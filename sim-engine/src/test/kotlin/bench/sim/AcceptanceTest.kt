@@ -87,7 +87,7 @@ class SweepsTest {
 
     @Test fun `step, worst case and Monte Carlo`() {
         val s = divider().text(".step param Rx list 1k 3k 9k").run(".op")
-        assertEquals(listOf(5.0, 2.5, 1.0), (0..2).map { (out(s, it) * 1e9).roundToLong() / 1e9 }); assertContains(s.result.runs[1].label, "3k", ignoreCase = true)
+        assertEquals(listOf(5.0, 2.5, 1.0), (0..2).map { (out(s, it) * 1e6).roundToLong() / 1e6 }); assertContains(s.result.runs[1].label, "3k", ignoreCase = true)
         val w = divider().run(".op", Spread.WorstCase); assertEquals(5, w.result.runs.size)
         assertEquals(10 * 1.05 / 2.0, (0..4).maxOf { out(w, it) }, 1e-6)
         val a = divider().run(".op", Spread.MonteCarlo(40, 7)); val b = divider().run(".op", Spread.MonteCarlo(40, 7))

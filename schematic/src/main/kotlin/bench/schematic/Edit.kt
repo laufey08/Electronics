@@ -38,7 +38,7 @@ class Editor(private val lib: PartSource) {
             val w = extent(u); if (i > 0) x += w / 2 + 2
             SchSymbol(id, i, sheet, at.copy(at = at.at + Pt(x, 0))).also { x += w / 2 + 2 }
         }
-        return p.copy(circuit = p.circuit.copy(parts = p.circuit.parts + (id to part))).sch { copy(symbols = symbols + syms) } to id
+        return cut(p.copy(circuit = p.circuit.copy(parts = p.circuit.parts + (id to part))).sch { copy(symbols = symbols + syms) }, sheet) to id
     }
     private fun extent(u: SymbolUnit) = (u.pins.maxOfOrNull { abs(it.x) } ?: 2) * 2
 
@@ -48,8 +48,9 @@ class Editor(private val lib: PartSource) {
     /** Right-angle path. The first leg goes sideways when [sideways], else up or down. */
     fun route(a: Pt, b: Pt, sideways: Boolean): List<Pt> = if (a.x == b.x || a.y == b.y) listOf(a, b) else listOf(a, if (sideways) Pt(b.x, a.y) else Pt(a.x, b.y), b)
 
-    fun wire(p: Project, path: List<Pt>, sheet: SheetId = Sheet.ROOT): Project = path.zipWithNext().filter { it.first != it.second }
-        .fold(p) { q, (a, b) -> q.sch { copy(wires = wires + Wire(freeId(q, "w"), sheet, a, b)) } }.let { tidy(it, sheet) }
+    /** A path that starts or ends on a part and runs behind it is led around the outside instead. */
+    fun wire(p: Project, drawn: List<Pt>, sheet: SheetId = Sheet.ROOT): Project { val path = around(p, drawn, sheet); return path.zipWithNext().filter { it.first != it.second }
+        .fold(p) { q, (a, b) -> q.sch { copy(wires = wires + Wire(freeId(q, "w"), sheet, a, b)) } }.let { tidy(cut(it, sheet), sheet) } }
     fun bus(p: Project, path: List<Pt>, sheet: SheetId = Sheet.ROOT): Project = path.zipWithNext().filter { it.first != it.second }.fold(p) { q, (a, b) -> q.sch { copy(buses = buses + BusLine(freeId(q, "b"), sheet, a, b)) } }
     fun label(p: Project, at: Pt, name: String, kind: LabelKind, sheet: SheetId = Sheet.ROOT, rot: Int = 0): Project {
         val q = p.sch { copy(labels = labels + Label(freeId(p, "l"), sheet, at, name, kind, rot)) }
@@ -84,6 +85,9 @@ class Editor(private val lib: PartSource) {
 
     /** Moves the selection. Wires that end on a moved pin or label stretch along, staying square. */
     fun move(p: Project, sel: Set<Item>, by: Pt, sheet: SheetId): Project = if (by == Pt(0, 0)) p else transform(p, sel, sheet) { it.copy(at = it.at + by) }
+    /** True when an edit brought together what was separate before. */
+    fun joined(before: Project, after: Project): Boolean { val was = HashMap<PinRef, NetId>(); nets(before).circuit.nets.values.filter { it.pins.size > 1 }.forEach { n -> n.pins.forEach { was[it] = n.id } }
+        return nets(after).circuit.nets.values.any { n -> n.pins.mapNotNull(was::get).toSet().size > 1 } }
     fun rotate(p: Project, sel: Set<Item>, sheet: SheetId): Project { val c = centre(p, sel) ?: return p
         return transform(p, sel, sheet) { Placement(c + turn(it.at - c), it.rot + 1, it.mirror) } }
     fun mirror(p: Project, sel: Set<Item>, sheet: SheetId): Project { val c = centre(p, sel) ?: return p
@@ -96,7 +100,8 @@ class Editor(private val lib: PartSource) {
         return if (pts.isEmpty()) null else if (pts.size == 1) pts[0] else Pt((pts.minOf { it.x } + pts.maxOf { it.x }).floorDiv(2), (pts.minOf { it.y } + pts.maxOf { it.y }).floorDiv(2))
     }
 
-    private fun transform(p: Project, sel: Set<Item>, sheet: SheetId, f: (Placement) -> Placement): Project {
+    private fun transform(drawn: Project, sel: Set<Item>, sheet: SheetId, f: (Placement) -> Placement): Project {
+        val p = cut(drawn, sheet)
         fun g(a: Pt) = f(Placement(a)).at
         val s = p.schematic
         val moving = s.symbols.filter { it.sheet == sheet && Item.Sym(it.part, it.unit) in sel }
@@ -111,6 +116,11 @@ class Editor(private val lib: PartSource) {
         val joints = still + others.flatMap { listOf(it.a, it.b) } + moved.keys
         var n = p
         val wires = ArrayList<Wire>(); val extra = ArrayList<Pair<Pt, Pt>>()
+        val (nets, at0) = netMap(p.circuit, s, lib); val net = at0[sheet].orEmpty(); val after = p.sch { copy(symbols = symbols.map { if (it in moving) it.copy(place = f(it.place)) else it }) }; val way = Way(boxes(after, sheet), gaps(after, sheet))
+        for (m in s.symbols) if (m.sheet == sheet) for (q in drawing.unit(p, m)?.pins.orEmpty()) { val at = m.place.apply(Pt(q.x, q.y)); way.points += (if (m in moving) moved.getValue(at) else at) to net[at] }
+        for (l in s.labels) if (l.sheet == sheet) way.points += (if (Item.L(l.id) in sel) g(l.at) else l.at) to net[l.at]
+        val left = moved.filter { (from, to) -> from != to && (from in still || others.any { from != it.a && from != it.b && it.contains(from) }) }; left.keys.forEach { way.points += it to net[it] }
+        for (w in s.wires) if (w.sheet == sheet) { if (Item.W(w.id) in sel) way.lines += w.copy(a = g(w.a), b = g(w.b)) to net[w.a] else if ((w.a !in moved || w.a in still) && (w.b !in moved || w.b in still)) way.lines += w to net[w.a] else for (e in listOf(w.a, w.b)) if (e !in moved || e in still) way.points += e to net[e] }
         for (w in s.wires) {
             if (w.sheet != sheet) { wires += w; continue }
             if (Item.W(w.id) in sel) { wires += w.copy(a = g(w.a), b = g(w.b)); continue }
@@ -118,23 +128,77 @@ class Editor(private val lib: PartSource) {
             val a = moved[w.a]?.takeIf { w.a !in still } ?: w.a; val b = moved[w.b]?.takeIf { w.b !in still } ?: w.b
             // Whatever joined the middle of this wire must still reach it, even if the wire has shrunk past the joint.
             fun keepJoints(vararg now: Wire) { if (a == w.a && b == w.b) return
-                for (q in joints) if (q != w.a && q != w.b && w.contains(q) && now.none { it.contains(q) }) route(q, if (b == w.b) b else a, true).zipWithNext().forEach { extra += it } }
-            if (a.x == b.x || a.y == b.y) { wires += w.copy(a = a, b = b).also { keepJoints(it) }; continue }
+                for (q in joints) if (q != w.a && q != w.b && w.contains(q) && now.none { it.contains(q) }) way.lay(route(q, if (b == w.b) b else a, true), net[w.a]).zipWithNext().forEach { extra += it } }
+            if (a == w.a && b == w.b) { wires += w; continue }
             // The half at the moving end takes the bend, so the rest of the drawing stays put.
             val flat = w.a.y == w.b.y; val aMoved = a != w.a
             val corner = if (flat == aMoved) Pt(a.x, b.y) else Pt(b.x, a.y)
-            wires += w.copy(a = a, b = corner); extra += corner to b
-            keepJoints(w.copy(a = a, b = corner), w.copy(a = corner, b = b))
+            val path = way.lay(if (a.x == b.x || a.y == b.y) listOf(a, b) else listOf(a, corner, b), net[w.a]).zipWithNext()
+            path.firstOrNull()?.let { (x, y) -> wires += w.copy(a = x, b = y) }; extra += path.drop(1)
+            keepJoints(*path.map { (x, y) -> w.copy(a = x, b = y) }.toTypedArray())
         }
         // Things that touched directly (two pins, a pin on a ground symbol, a pin on the middle of a wire) get a wire when one moves away.
-        for ((from, to) in moved) if (from != to && (from in still || others.any { from != it.a && from != it.b && it.contains(from) })) route(from, to, from.y == to.y).zipWithNext().forEach { extra += it }
+        for ((from, to) in left) way.lay(route(from, to, from.y == to.y), net[from]).zipWithNext().forEach { extra += it }
         n = n.sch { copy(
             symbols = symbols.map { if (it.sheet == sheet && Item.Sym(it.part, it.unit) in sel) it.copy(place = f(it.place)) else it }, wires = wires,
             labels = labels.map { if (it.sheet == sheet && Item.L(it.id) in sel) f(Placement(it.at, it.rot)).let { q -> it.copy(at = q.at, rot = q.rot.mod(4)) } else it },
             directives = directives.map { if (it.sheet == sheet && Item.D(it.id) in sel) it.copy(at = g(it.at)) else it },
             buses = buses.map { if (it.sheet == sheet && Item.B(it.id) in sel) it.copy(a = g(it.a), b = g(it.b)) else it }) }
         extra.filter { it.first != it.second }.forEach { (a, b) -> n = n.sch { copy(wires = this.wires + Wire(freeId(n, "w"), sheet, a, b)) } }
-        return tidy(n, sheet)
+        // No room for a wire: join the ends by name instead of letting it touch something.
+        for ((q, id) in way.apart.distinct()) { val name = nets.getValue(id).name; if (n.schematic.labels.none { it.sheet == sheet && it.at == q }) n = label(n, q, name, if (name == GROUND) LabelKind.GROUND else LabelKind.NET, sheet) }
+        return tidy(cut(n, sheet), sheet)
+    }
+
+    private val drawing = SchematicDrawing(lib)
+    private fun boxes(p: Project, sheet: SheetId) = p.schematic.symbols.filter { it.sheet == sheet }.map { drawing.box(p, it) }
+
+    /** Finds a way for a wire that touches nothing of another net, because a pin or wire end that lies on a wire is connected to it. [points] and [lines] are what is already there, with their nets. */
+    private class Way(private val boxes: List<Box>, private val gaps: List<Pair<Pt, Pt>>) {
+        val points = ArrayList<Pair<Pt, NetId?>>(); val lines = ArrayList<Pair<Wire, NetId?>>()
+        private fun legs(path: List<Pt>) = path.zipWithNext().map { (a, b) -> Wire("", Sheet.ROOT, a, b) }
+        private fun clear(path: List<Pt>, own: Set<NetId?>): Boolean { val legs = legs(path); val inner = path.subList(1, path.size - 1); fun hit(q: Pt) = q != path.first() && q != path.last() && legs.any { it.contains(q) }
+            return legs.none { l -> gaps.any { (u, v) -> l.contains(u) && l.contains(v) } } && points.none { (q, n) -> n !in own && hit(q) } && lines.none { (l, n) -> n !in own && (hit(l.a) || hit(l.b) || inner.any(l::contains)) } }
+        private fun open(path: List<Pt>) = legs(path).none { l -> boxes.any { b -> maxOf(l.a.x, l.b.x) > b.x0 && minOf(l.a.x, l.b.x) < b.x1 && maxOf(l.a.y, l.b.y) > b.y0 && minOf(l.a.y, l.b.y) < b.y1 } }
+        fun choose(path: List<Pt>, own: Set<NetId?>): List<Pt>? { val a = path.first(); val b = path.last(); if (a == b || clear(path, own)) return path
+            val area = Box(minOf(a.x, b.x) - 4.0, minOf(a.y, b.y) - 4.0, maxOf(a.x, b.x) + 4.0, maxOf(a.y, b.y) + 4.0); val here = boxes.filter(area::meets)
+            fun near(from: Int, to: Int, edges: List<Double>) = ((-4..4).flatMap { listOf(from + it, to + it) } + edges.map { it.toInt() }).distinct()
+            val xs = near(a.x, b.x, here.flatMap { listOf(it.x0 - 2, it.x1 + 2) }); val ys = near(a.y, b.y, here.flatMap { listOf(it.y0 - 2, it.y1 + 2) })
+            fun best(all: List<List<Pt>>) = all.map { l -> l.filterIndexed { i, q -> i == 0 || q != l[i - 1] } }.sortedBy { l -> l.zipWithNext().sumOf { (u, v) -> abs(u.x - v.x) + abs(u.y - v.y) } + 2 * l.size }.filter { clear(it, own) }
+            // Around one side first; only if that fails, right around a part.
+            val ok = best(xs.map { listOf(a, Pt(it, a.y), Pt(it, b.y), b) } + ys.map { listOf(a, Pt(a.x, it), Pt(b.x, it), b) }).ifEmpty { best((-4..4).flatMap { u -> (-4..4).flatMap { v ->
+                ys.map { listOf(a, Pt(a.x + u, a.y), Pt(a.x + u, it), Pt(b.x + v, it), Pt(b.x + v, b.y), b) } + xs.map { listOf(a, Pt(a.x, a.y + u), Pt(it, a.y + u), Pt(it, b.y + v), Pt(b.x, b.y + v), b) } } }) }
+            return ok.firstOrNull(::open) ?: ok.firstOrNull() }
+        /** Points that belong together although there was no room for a wire between them. */
+        val apart = ArrayList<Pair<Pt, NetId>>()
+        fun lay(path: List<Pt>, net: NetId?): List<Pt> { val c = choose(path, setOf(net)); if (c == null && net != null) { apart += path.first() to net; apart += path.last() to net; return emptyList() }
+            return (c ?: path).also { l -> legs(l).forEach { lines += it to net } } }
+    }
+    private fun around(p: Project, path: List<Pt>, sheet: SheetId): List<Pt> { val ends = listOfNotNull(path.firstOrNull(), path.lastOrNull())
+        if (gaps(p, sheet).none { (a, b) -> (a in ends || b in ends) && path.zipWithNext().any { (x, y) -> Wire("", sheet, x, y).let { it.contains(a) && it.contains(b) } } }) return path
+        val net = netMap(p.circuit, p.schematic, lib).second[sheet].orEmpty(); val way = Way(boxes(p, sheet), gaps(p, sheet)); pinPositions(p.circuit, p.schematic, lib, sheet).forEach { (_, q) -> way.points += q to net[q] }
+        p.schematic.labels.filter { it.sheet == sheet }.forEach { way.points += it.at to net[it.at] }; p.schematic.wires.filter { it.sheet == sheet }.forEach { way.lines += it to net[it.a] }
+        return way.choose(path, ends.map { net[it] ?: NetId("new") }.toSet()) ?: path }
+
+    /** Neighbouring pins of one part with its body between them. */
+    private fun gaps(p: Project, sheet: SheetId) = p.schematic.symbols.filter { it.sheet == sheet }.flatMap { s -> val b = drawing.box(p, s); val pins = drawing.unit(p, s)?.pins.orEmpty().map { s.place.apply(Pt(it.x, it.y)) }
+        pins.groupBy { it.x }.filterKeys { it > b.x0 && it < b.x1 }.values.flatMap { l -> l.sortedBy { it.y }.zipWithNext() } + pins.groupBy { it.y }.filterKeys { it > b.y0 && it < b.y1 }.values.flatMap { l -> l.sortedBy { it.x }.zipWithNext() } }.filter { it.first != it.second }
+
+    /**
+     * Takes out the stretch of a wire that runs through the body of a part from one of its pins to another. Nobody can see that wire, and it would short the part.
+     * This is also what makes a part dropped on a wire go *into* the wire. Wires along the outside, which tie neighbouring pins of a chip together, stay.
+     */
+    fun cut(p: Project, sheet: SheetId): Project {
+        val gaps = gaps(p, sheet)
+        if (gaps.isEmpty()) return p
+        var n = p
+        for (w in p.schematic.wires) { if (w.sheet != sheet) continue
+            // From [w.a] to [w.b], so that the pieces keep the wire's direction.
+            val here = gaps.filter { (a, b) -> w.contains(a) && w.contains(b) }.map { (a, b) -> if ((b.x - a.x).toLong() * (w.b.x - w.a.x) + (b.y - a.y).toLong() * (w.b.y - w.a.y) < 0) b to a else a to b }.sortedBy { (a, _) -> abs(a.x - w.a.x) + abs(a.y - w.a.y) }
+            if (here.isEmpty()) continue
+            val left = (listOf(w.a) + here.map { it.second }).zip(here.map { it.first } + w.b).filter { it.first != it.second }
+            n = n.sch { copy(wires = wires.filter { it.id != w.id }) }; left.forEachIndexed { i, (a, b) -> n = n.sch { copy(wires = wires + Wire(if (i == 0) w.id else freeId(n, "w"), sheet, a, b)) } } }
+        return n
     }
 
     /** Removes zero-length and repeated wires, and joins pieces that continue in a straight line with nothing else at the joint. */
@@ -187,7 +251,7 @@ class Editor(private val lib: PartSource) {
         for (d in clip.schematic.directives) { val id = freeId(q, "d"); q = q.sch { copy(directives = directives + d.copy(id = id, sheet = sheet, at = d.at + by)) }; sel += Item.D(id) }
         for (b in clip.schematic.buses) { val id = freeId(q, "b"); q = q.sch { copy(buses = buses + BusLine(id, sheet, b.a + by, b.b + by)) }; sel += Item.B(id) }
         val have = p.models.map { it.file }.toSet(); q = q.copy(models = q.models + clip.models.filter { it.file !in have && it !in p.models })
-        return q to sel
+        return cut(q, sheet) to sel
     }
 
     enum class Align { LEFT, CENTRE_X, RIGHT, TOP, CENTRE_Y, BOTTOM, SPREAD_X, SPREAD_Y }

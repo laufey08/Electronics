@@ -1,0 +1,35 @@
+package bench.schematic
+
+import bench.library.PartLibrary
+import bench.model.*
+import kotlin.test.*
+
+/** Parts with something to turn, slide or press. */
+class ControlsTest {
+    private val lib = PartLibrary.bundled(); private val ed = Editor(lib); private val draw = SchematicDrawing(lib)
+    private fun one(def: String, rot: Int = 0): Pair<Project, Part> { val (p, id) = ed.place(Project("t", "t"), PartDefId(def), Placement(Pt(10, 10), rot), Sheet.ROOT); return p to p.circuit.parts.getValue(id) }
+    private class Lines : Pen { val drawn = ArrayList<List<Double>>(); val words = ArrayList<String>()
+        override fun line(pts: DoubleArray, ink: Ink, width: Double, fill: Boolean) { drawn += pts.toList() }
+        override fun circle(x: Double, y: Double, r: Double, ink: Ink, width: Double, fill: Boolean) { }
+        override fun arc(x: Double, y: Double, r: Double, start: Double, sweep: Double, ink: Ink, width: Double) { }
+        override fun text(x: Double, y: Double, s: String, ink: Ink, size: Double, anchor: Int, over: Boolean) { words += s } }
+
+    @Test fun `every part with a moving piece has a control`() {
+        for (id in listOf("potentiometer", "rheostat", "trimmer", "trimmer_multiturn", "capacitor_trimmer", "ldr", "ntc", "ptc", "photodiode", "BPW34", "phototransistor")) { val (p, part) = one(id); assertNotNull(dialOf(lib.of(p.circuit, part), part), id) }
+        for (id in listOf("switch", "pushbutton", "switch_spdt")) { val (p, part) = one(id); assertNotNull(leverOf(lib.of(p.circuit, part), part), id) }
+        for (d in lib.parts.values) { val part = Part(PartId("x"), "X1", d.id); if (d.fields.any { it.key == "wiper" || it.key == "lux" }) assertNotNull(dialOf(d, part), d.id.v); if (d.fields.any { it.key == "state" }) assertNotNull(leverOf(d, part), d.id.v) }
+        val (p, r) = one("resistor"); assertNull(dialOf(lib.of(p.circuit, r), r)); assertNull(leverOf(lib.of(p.circuit, r), r)) }
+    @Test fun `a dial covers its whole range and comes back to the same place`() { for (id in listOf("potentiometer", "ldr", "ntc")) { val (p, part) = one(id); val d = dialOf(lib.of(p.circuit, part), part)!!
+        assertEquals(d.min, Units.parse(d.text(0.0))!!.value, 1e-9 + Math.abs(d.min) * 1e-6, id); assertEquals(d.max, Units.parse(d.text(1.0))!!.value, d.max * 1e-6, id); assertEquals(0.0, d.turn(d.text(-3.0))); assertEquals(1.0, d.turn(d.text(7.0)))
+        for (i in 0..100) assertEquals(i / 100.0, d.turn(d.text(i / 100.0))!!, 0.011, "$id $i") }
+        val (p, pot) = one("potentiometer"); assertEquals("0.37", dialOf(lib.of(p.circuit, pot), pot)!!.text(0.37)) }
+    @Test fun `a position given by a formula is left alone`() { val (p, pot) = one("potentiometer"); assertNull(dialOf(lib.of(p.circuit, pot), pot.copy(values = mapOf("wiper" to "{x}")))) }
+    @Test fun `the knob is found where it is drawn, whichever way the part lies`() { for (id in listOf("potentiometer", "ldr", "photodiode", "capacitor_trimmer")) for (rot in 0..3) for (mirror in listOf(false, true)) { var (p, part) = one(id, rot); if (mirror) p = ed.mirror(p, setOf(Item.Sym(part.id, 0)), Sheet.ROOT)
+        val k = draw.knobs(p, Sheet.ROOT).single(); assertEquals(part.id, draw.knobAt(p, Sheet.ROOT, k.x, k.y, 1.0)?.part?.id); assertNull(draw.knobAt(p, Sheet.ROOT, k.x + 9, k.y + 9, 1.0))
+        // It must not sit on the part itself or on a pin, or the part could not be moved and wired.
+        for ((_, at) in pinPositions(p.circuit, p.schematic, lib, Sheet.ROOT)) assertTrue(Math.hypot(at.x - k.x, at.y - k.y) > SchematicDrawing.KNOB + 0.3, "$id $rot $mirror"); assertTrue(Math.hypot(k.x - 10, k.y - 10) > SchematicDrawing.KNOB + 0.5) } }
+    @Test fun `a switch is drawn the way it stands`() { for (id in listOf("switch", "pushbutton", "switch_spdt")) { var (p, part) = one(id); fun lines(q: Project) = Lines().also { draw.draw(q, Sheet.ROOT, it) }.drawn
+        val f = leverOf(lib.of(p.circuit, part), part)!!; val before = lines(p)
+        val q = ed.setValue(p, part.id, f.key, f.next(part)); assertNotEquals(before, lines(q), id); assertEquals(before.size, lines(q).size); assertEquals(before, lines(ed.setValue(q, part.id, f.key, f.next(q.circuit.parts.getValue(part.id)))), id) } }
+    @Test fun `knobs appear only where they can be turned`() { val (p, _) = one("potentiometer"); assertFalse("50 %" in Lines().also { draw.draw(p, Sheet.ROOT, it) }.words); assertTrue("50 %" in Lines().also { draw.draw(p, Sheet.ROOT, it, controls = true) }.words) }
+}

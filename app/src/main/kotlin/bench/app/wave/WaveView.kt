@@ -24,8 +24,10 @@ import bench.sim.*
 import kotlinx.coroutines.*
 import kotlin.math.*
 
+private val docks = mapOf(Dock.BOTTOM to ("At the bottom" to Glyph.PANEL_BOTTOM), Dock.LEFT to ("On the left" to Glyph.PANEL_LEFT), Dock.RIGHT to ("On the right" to Glyph.PANEL_RIGHT), Dock.FLOAT to ("In a floating window" to Glyph.PICTURE_IN_PICTURE_2))
+
 /** Everything a run produced: plots, tables, problems and the engine's own log. */
-@Composable fun Results(m: EditorModel, modifier: Modifier = Modifier, onClose: (() -> Unit)?) {
+@Composable fun Results(m: EditorModel, modifier: Modifier = Modifier, bar: Modifier = Modifier, dock: Dock? = null, onDock: (Dock) -> Unit = {}, onClose: (() -> Unit)?) {
     val w = m.wave; val d = m.latest; val plot = d?.result?.runs?.firstOrNull()?.plots?.firstOrNull { it.sweep != null }; val time = plot?.sweepName == "time"
     var adding by remember { mutableStateOf(false) }; var more by remember { mutableStateOf<IntOffset?>(null) }; val context = LocalContext.current; val dens = LocalDensity.current.density
     val shown = w.all.toList(); val compare = m.done.filter { it.id in w.compare && it !== d }
@@ -33,7 +35,7 @@ import kotlin.math.*
     BoxWithConstraints(modifier.background(Bench.c.surface)) { val narrow = maxWidth < 560.dp; Column(Modifier.fillMaxSize()) {
         val views = View.entries.filter { it != View.SPECTRUM && it != View.XY || time }.filter { plot != null || it == View.TABLE || it == View.LOG }
         if (narrow && d != null) Segmented(views.map { it to it.label }, if (w.view in views) w.view else views.first(), Modifier.fillMaxWidth().padding(horizontal = Space.s, vertical = 4.dp)) { w.view = it }
-        Row(Modifier.fillMaxWidth().padding(horizontal = Space.s, vertical = if (narrow) 0.dp else 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        Row(bar.fillMaxWidth().padding(horizontal = Space.s, vertical = if (narrow) 0.dp else 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             if (d != null && !narrow) Box(Modifier.weight(1f, false)) { Segmented(views.map { it to it.label }, if (w.view in views) w.view else views.first(), Modifier.widthIn(max = 460.dp)) { w.view = it } } else Txt(if (d == null) "Results" else "Run ${d.id}", Bench.t.head, modifier = Modifier.weight(1f).padding(start = Space.m))
             Spacer(Modifier.weight(0.01f)); if (plot != null) { IconBtn(Glyph.PLUS, "Add a trace") { adding = true }; if (w.x0 != null || w.panes.any { it.lo != null }) IconBtn(Glyph.MAXIMIZE, "Show everything") { w.reset() } }
             Box { var at by remember { mutableStateOf<IntOffset?>(null) }; if (d != null) IconBtn(Glyph.ELLIPSIS, "More") { at = IntOffset(0, 40) }
@@ -42,6 +44,8 @@ import kotlin.math.*
                 ContextMenu(at, buildList { if (plot != null) { add(MenuItem("Export values (CSV)", Glyph.TABLE_2) { Export.share(context, "$name.csv", "text/csv", Curves.csv(curves, plot.sweepName!!).toByteArray()) }); add(MenuItem("Export picture (PNG)", Glyph.IMAGE) { Export.share(context, "$name.png", "image/png", img(LightPalette)) }); add(MenuItem("Export drawing (SVG)", Glyph.IMAGE) { val s = SvgInk(1600, 1000, androidx.compose.ui.graphics.Color.White); drawAll(s, 1600f, 1000f, 1.5f, w, curves, LightPalette, plot.sweepName!!); Export.share(context, "$name.svg", "image/svg+xml", s.document().toByteArray()) })
                     if (w.panes.size > 1) add(MenuItem("Put all traces in one pane", Glyph.LAYERS) { w.merge() }); add(MenuItem(if (w.logX) "Linear horizontal axis" else "Logarithmic horizontal axis", Glyph.RULER) { w.logX = !w.logX; w.reset() })
                     for (o in m.done.filter { it !== d }.takeLast(5)) { val on = o.id in w.compare; val same = o.result.runs[0].plots.firstOrNull { it.sweep != null }?.sweepName == plot.sweepName; if (same) add(MenuItem((if (on) "Hide run " else "Compare with run ") + o.id, Glyph.REPEAT) { if (on) w.compare.remove(o.id) else w.compare.add(o.id) }) } } }) { at = null } }
+            if (dock != null) Box { var at by remember { mutableStateOf<IntOffset?>(null) }; IconBtn(docks.getValue(dock).second, "Move the results") { at = IntOffset(0, 40) }
+                ContextMenu(at, Dock.entries.map { k -> val (n, g) = docks.getValue(k); MenuItem(if (k == dock) "$n, now" else n, g, enabled = k != dock) { onDock(k) } }, "Show results") { at = null } }
             if (onClose != null) IconBtn(Glyph.X, "Close results", onClick = onClose)
         }
         Notices(m)
@@ -60,7 +64,7 @@ import kotlin.math.*
     if (m.problems.isNotEmpty()) Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(horizontal = Space.m, vertical = 4.dp)) { m.problems.forEach { p -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Round.group)).background((if (p.fatal) Bench.c.danger else Bench.c.warn).copy(alpha = 0.12f)).then(if (p.blame != null) Modifier.clickable { m.showPart(p.blame!!) } else Modifier).padding(Space.m), Arrangement.spacedBy(Space.m)) {
         GlyphIcon(if (p.fatal) Glyph.CIRCLE_X else Glyph.TRIANGLE_EXCLAMATION_POINT, if (p.fatal) Bench.c.danger else Bench.c.warn); Column(Modifier.weight(1f)) { Txt(p.what + (p.blame?.let { " ($it)" } ?: ""), Bench.t.head); Txt(p.fix, Bench.t.body, Bench.c.ink2) } }; Spacer(Modifier.height(6.dp)) } }
     if (d != null && m.problems.none { it.fatal }) Row(Modifier.fillMaxWidth().then(if (d.result.notes.isNotEmpty()) Modifier.clickable { open = !open } else Modifier).padding(horizontal = 20.dp, vertical = 2.dp), Arrangement.spacedBy(Space.s), Alignment.CenterVertically) {
-        val stale = d.stale(m.project)
+        val stale = d.stale(m.project) && !m.following
         Txt(listOfNotNull(if (stale) "The circuit changed after this run" else null, "Run ${d.id}, ${d.command}, took ${Units.format(d.seconds, "s", 3)}", if (d.result.runs.size > 1) "${d.result.runs.size} variations" else null).joinToString(". "), Bench.t.small, if (stale) Bench.c.warn else Bench.c.ink2, Modifier.weight(1f), 1)
         if (d.result.notes.isNotEmpty()) { GlyphIcon(Glyph.INFO, Bench.c.warn, 16.dp); Txt(if (open) "Hide notes" else if (d.result.notes.size == 1) "1 note about accuracy" else "${d.result.notes.size} notes about accuracy", Bench.t.small, Bench.c.warn) } }
     if (open && d != null) Column(Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp), Arrangement.spacedBy(4.dp)) { d.result.notes.forEach { Txt(it, Bench.t.small, Bench.c.ink2) } } }

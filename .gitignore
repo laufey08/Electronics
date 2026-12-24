@@ -11,3 +11,4 @@ local.properties
 .superpowers/
 __pycache__/
 hs_err_pid*.log
+b3v3*check.log

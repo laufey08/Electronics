@@ -3,6 +3,9 @@ package bench.app.editor
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -30,6 +33,19 @@ import kotlinx.coroutines.launch
 fun qualityText(q: ModelQuality) = when (q) { ModelQuality.MANUFACTURER -> "Manufacturer model"; ModelQuality.FITTED -> "Fitted to datasheet"; ModelQuality.GENERIC -> "Typical values"; ModelQuality.FUNCTIONAL -> "Simplified behaviour" }
 fun qualityNote(q: ModelQuality) = when (q) { ModelQuality.MANUFACTURER -> "Published by the maker of the part."; ModelQuality.FITTED -> "Adjusted until it matched curves in the datasheet."; ModelQuality.GENERIC -> "Built from typical figures. Real parts vary, and extremes of temperature or current may differ."; ModelQuality.FUNCTIONAL -> "Does what the part does, but leaves out details such as exact timing, supply current or noise." }
 
+/** The shelves of the library, in the order a circuit is usually built. A category that is not listed goes on the last shelf. */
+private val shelves = listOf(
+    "Basics" to listOf("Passive", "Sources", "Switches", "Diodes", "LEDs", "Transistors", "Optical", "Protection", "Timing"),
+    "Analog chips" to listOf("Op-amps", "Comparators", "Instrumentation", "Timers", "Audio", "Analog switches", "Oscillators and PLLs", "Data converters"),
+    "Power" to listOf("Regulators", "Switching regulators", "PWM controllers", "References", "Battery charging", "Drivers", "Thyristors"),
+    "Digital" to listOf("Logic gates", "Buffers", "Flip-flops and latches", "Counters", "Shift registers", "Decoders and multiplexers", "Arithmetic", "Memory", "Microcontrollers"),
+    "Ideal and advanced" to listOf("Building blocks", "Logic blocks", "Generic devices", "Transmission lines"))
+/** Chips are all rectangles, so their categories get a picture of the job instead. The others show the symbol of a part. */
+private val jobs = mapOf("Protection" to Glyph.SHIELD, "Timers" to Glyph.TIMER, "Audio" to Glyph.VOLUME_2, "Instrumentation" to Glyph.GAUGE, "Analog switches" to Glyph.ROUTE, "Oscillators and PLLs" to Glyph.AUDIO_WAVEFORM, "Data converters" to Glyph.BINARY,
+    "Regulators" to Glyph.PLUG_ZAP, "Switching regulators" to Glyph.REFRESH_CCW, "PWM controllers" to Glyph.SQUARE_ACTIVITY, "References" to Glyph.RULER, "Battery charging" to Glyph.BATTERY_CHARGING, "Drivers" to Glyph.FAN,
+    "Flip-flops and latches" to Glyph.TOGGLE_RIGHT, "Counters" to Glyph.HASH, "Shift registers" to Glyph.CHEVRONS_RIGHT, "Decoders and multiplexers" to Glyph.SPLIT, "Arithmetic" to Glyph.CALCULATOR, "Memory" to Glyph.MEMORY_STICK, "Microcontrollers" to Glyph.CPU, "Building blocks" to Glyph.SIGMA, "Logic blocks" to Glyph.BLOCKS)
+private val faces = mapOf("LEDs" to "led_red", "Transistors" to "2N3904", "Logic gates" to "g_nand", "Buffers" to "g_tri", "Comparators" to "LM393")
+
 @Composable fun LibraryPanel(m: EditorModel, modifier: Modifier = Modifier, onPick: (Tool.Place) -> Unit) {
     val lib = m.s.library; var q by remember { mutableStateOf("") }; var cat by remember { mutableStateOf<String?>(null) }; val scope = rememberCoroutineScope()
     val fav by m.s.settings.favourites.collectAsState(emptySet()); val recent by m.s.settings.recents.collectAsState(emptyList())
@@ -37,31 +53,47 @@ fun qualityNote(q: ModelQuality) = when (q) { ModelQuality.MANUFACTURER -> "Publ
     drop?.let { d -> Ask("Remove ${d.name}?", "It leaves your library. Projects that already use it keep it.", { drop = null }) { Button("Remove", Modifier.fillMaxWidth(), kind = Btn.DANGER) { scope.launch { m.s.forget(d) }; drop = null }; Button("Keep it", Modifier.fillMaxWidth(), kind = Btn.PLAIN) { drop = null } } }
     val sheets = m.project.circuit.sheets.values.filter { it.id != Sheet.ROOT && it.id != m.sheet }.map { it.asPart() }
     val found = remember(q, cat) { if (q.isBlank() && cat == null) emptyList() else lib.search(q, cat) }
+    val byCategory = remember(lib) { lib.parts.values.groupBy { it.category } }
+    androidx.activity.compose.BackHandler(cat != null) { cat = null }
     Column(modifier) {
         Field(q, { q = it }, "Search parts", Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s), "Search ${lib.parts.size} parts", glyph = Glyph.SEARCH, keyboard = KeyboardOptionsSearch, trailing = if (q.isEmpty()) null else ({ IconBtn(Glyph.X, "Clear search") { q = "" } }))
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 96.dp)) {
-            fun rows(title: String, l: List<PartDefinition>) { if (l.isEmpty()) return; item(key = "h$title") { Txt(title, Bench.t.smallStrong, Bench.c.ink2, Modifier.padding(start = Space.l, top = Space.m, bottom = 4.dp).semantics { heading() }) }; items(l, key = { title + it.id.v }) { d -> PartRow(d, d.id.v in fav, { scope.launch { m.s.settings.toggleFavourite(d.id.v) } }) { onPick(Tool.Place(d.id)) } } }
+        if (cat != null) Item(cat!!, glyph = Glyph.CHEVRON_LEFT, value = "${found.size}", about = "All categories", onClick = { cat = null })
+        val at = rememberLazyGridState(); LaunchedEffect(cat, q.isBlank()) { at.scrollToItem(0) }
+        LazyVerticalGrid(GridCells.Adaptive(84.dp), Modifier.weight(1f), at, PaddingValues(start = Space.s, end = Space.s, bottom = 96.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            fun wide(key: String, f: @Composable () -> Unit) = item(key, { GridItemSpan(maxLineSpan) }) { f() }
+            fun head(t: String) = wide("h$t") { Txt(t, Bench.t.smallStrong, Bench.c.ink2, Modifier.padding(start = Space.s, top = Space.m, bottom = 2.dp).semantics { heading() }) }
+            fun tiles(title: String, l: List<PartDefinition>) { if (l.isEmpty()) return; if (title.isNotEmpty()) head(title); items(l, { title + it.id.v }) { d -> PartTile(d, d.id.v in fav, { scope.launch { m.s.settings.toggleFavourite(d.id.v) } }) { onPick(Tool.Place(d.id)) } } }
             val own = if (cat != null) emptyList() else mine.filter { q.isBlank() || q.trim().lowercase() in it.name.lowercase() }.mapNotNull { p -> lib.find(p.definition)?.let { p to it } }
-            if (own.isNotEmpty()) { item(key = "hmine") { Txt("My parts", Bench.t.smallStrong, Bench.c.ink2, Modifier.padding(start = Space.l, top = Space.m, bottom = 4.dp).semantics { heading() }) }; items(own, key = { "m" + it.first.id }) { (p, d) -> MyPartRow(p, d, { drop = p }) { onPick(Tool.Place(d.id, saved = p)) } } }
+            if (own.isNotEmpty()) { head("My parts"); items(own, { "m" + it.first.id }) { (p, d) -> Tile(p.name, "${d.name}${p.model?.let { ", model ${it.name}" } ?: ""}", { PartFace(d) }, corner = { IconBtn(Glyph.X, "Remove ${p.name} from my parts", tint = Bench.c.ink2) { drop = p } }) { onPick(Tool.Place(d.id, saved = p)) } } }
             if (q.isBlank() && cat == null) {
-                rows("Sheets in this project", sheets); rows("Favourites", fav.mapNotNull { lib.find(PartDefId(it)) }.sortedBy { it.name }); rows("Recent", recent.mapNotNull { lib.find(PartDefId(it)) }.take(8))
-                item { Txt("Categories", Bench.t.smallStrong, Bench.c.ink2, Modifier.padding(start = Space.l, top = Space.m, bottom = 4.dp).semantics { heading() }) }
-                items(lib.categories, key = { "c$it" }) { k -> Item(k, value = lib.parts.values.count { it.category == k }.toString(), chevron = true, onClick = { cat = k }) }
+                tiles("Sheets in this project", sheets); tiles("Favourites", fav.mapNotNull { lib.find(PartDefId(it)) }.sortedBy { it.name }); tiles("Recent", recent.mapNotNull { lib.find(PartDefId(it)) }.take(6))
+                val listed = shelves.flatMap { it.second }.toSet()
+                for ((shelf, names) in shelves + ("More" to byCategory.keys.filter { it !in listed })) { val here = names.filter { it in byCategory }; if (here.isEmpty()) continue; head(shelf)
+                    items(here, { "c$it" }) { k -> val l = byCategory.getValue(k); Tile(k, "${l.size}", { val g = jobs[k]; if (g != null) GlyphIcon(g, Bench.c.accent, 34.dp) else SymbolPreview((lib.find(PartDefId(faces[k] ?: "")) ?: l[0]).units[0], Modifier.size(48.dp)) }) { cat = k } } }
             } else {
-                if (cat != null) item { Item(cat!!, glyph = Glyph.CHEVRON_LEFT, about = "All categories", onClick = { cat = null }) }
-                if (found.isEmpty() && own.isEmpty()) item { Txt("Nothing matches \"$q\"${cat?.let { " in $it" } ?: ""}. Try a type number such as 2N3904, or a word such as regulator.", Bench.t.body, Bench.c.ink2, Modifier.padding(Space.l)) }
-                items(found, key = { "f" + it.id.v }) { d -> PartRow(d, d.id.v in fav, { scope.launch { m.s.settings.toggleFavourite(d.id.v) } }) { onPick(Tool.Place(d.id)) } } }
+                if (found.isEmpty() && own.isEmpty()) wide("none") { Txt("Nothing matches \"$q\"${cat?.let { " in $it" } ?: ""}. Try a type number such as 2N3904, or a word such as regulator.", Bench.t.body, Bench.c.ink2, Modifier.padding(Space.m)) }
+                // Inside a category related parts stand together; a search keeps its best match first.
+                if (cat != null && q.isBlank()) { val g = found.groupBy { it.group }; for (k in byCategory.getValue(cat!!).map { it.group }.distinct()) tiles(k.ifEmpty { if (g.size > 1) "Others" else "" }, g[k].orEmpty()) } else tiles("", found) }
         }
     }
 }
 private val KeyboardOptionsSearch = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search)
 
-@Composable private fun PartRow(d: PartDefinition, fav: Boolean, onFav: () -> Unit, onPick: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClick = onPick).padding(start = Space.m), Arrangement.spacedBy(Space.m), Alignment.CenterVertically) {
-    SymbolPreview(d.units[0], Modifier.size(44.dp)); Column(Modifier.weight(1f)) { Txt(d.name, Bench.t.head, max = 1); Txt(d.description.ifEmpty { d.category }, Bench.t.small, Bench.c.ink2, max = 2); if (d.spice != null) Txt("Simulate", Bench.t.smallStrong, Bench.c.accent) }
-    IconBtn(Glyph.STAR, if (fav) "Remove ${d.name} from favourites" else "Add ${d.name} to favourites", tint = if (fav) Bench.c.select else Bench.c.ink2.copy(alpha = 0.6f), fill = fav, onClick = onFav) }
+/** The symbol; a chip, whose symbol is a plain box, also shows what kind of chip it is. */
+@Composable private fun PartFace(d: PartDefinition) = Box(Modifier.size(48.dp), Alignment.Center) { SymbolPreview(d.units[0], Modifier.fillMaxSize()); val g = jobs[d.category]; if (g != null && d.units[0].pins.any { it.name.isNotEmpty() }) GlyphIcon(g, Bench.c.accent, 16.dp) }
 
-@Composable private fun MyPartRow(p: SavedPart, d: PartDefinition, onDrop: () -> Unit, onPick: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClick = onPick).padding(start = Space.m), Arrangement.spacedBy(Space.m), Alignment.CenterVertically) {
-    SymbolPreview(d.units[0], Modifier.size(44.dp)); Column(Modifier.weight(1f)) { Txt(p.name, Bench.t.head, max = 1); Txt("${d.name}${p.model?.let { ", model ${it.name}" } ?: ""}", Bench.t.small, Bench.c.ink2, max = 2) }; IconBtn(Glyph.X, "Remove ${p.name} from my parts", tint = Bench.c.ink2, onClick = onDrop) }
+/** Long words such as "Potentiometer" get smaller letters instead of breaking in the middle. */
+private fun fit(t: String, s: androidx.compose.ui.text.TextStyle): androidx.compose.ui.text.TextStyle { val long = t.split(' ').maxOf { it.length }; return if (long > 12) s.copy(fontSize = s.fontSize * 0.88f) else s }
+
+@Composable private fun Tile(name: String, about: String, face: @Composable () -> Unit, modifier: Modifier = Modifier, corner: (@Composable BoxScope.() -> Unit)? = null, onHold: (() -> Unit)? = null, onClick: () -> Unit) { val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Box(modifier) { Column(Modifier.fillMaxWidth().heightIn(min = 104.dp).press(src).clip(RoundedCornerShape(Round.group)).background(Bench.c.group).combinedClickable(src, null, role = Role.Button, onLongClickLabel = if (onHold != null) "More" else null, onLongClick = onHold, onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp), Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
+        Box(Modifier.height(48.dp), Alignment.Center) { face() }
+        Txt(name, fit(name, Bench.t.smallStrong), max = 2, align = androidx.compose.ui.text.style.TextAlign.Center); if (about.isNotEmpty()) Txt(about, fit(about, Bench.t.small), Bench.c.ink2, max = 2, align = androidx.compose.ui.text.style.TextAlign.Center) }
+        corner?.let { Box(Modifier.align(Alignment.TopEnd)) { it() } } } }
+
+@Composable private fun PartTile(d: PartDefinition, fav: Boolean, onFav: () -> Unit, onPick: () -> Unit) { var menu by remember { mutableStateOf<IntOffset?>(null) }; val h = Bench.haptics
+    Box { Tile(d.name, d.description, { PartFace(d) }, corner = { if (fav) GlyphIcon(Glyph.STAR, Bench.c.select, 14.dp, Modifier.padding(6.dp), fill = true) }, onHold = { h.hold(); menu = IntOffset(40, 40) }, onClick = onPick)
+        ContextMenu(menu, listOf(MenuItem("Place", Glyph.PLUS, act = onPick), MenuItem(if (fav) "Remove from favourites" else "Add to favourites", Glyph.STAR, act = onFav)), d.name) { menu = null } } }
 
 @Composable fun Inspector(m: EditorModel, modifier: Modifier = Modifier) {
     val one = m.selectedParts.singleOrNull()
@@ -98,7 +130,8 @@ fun evaluate(p: Project, text: String): Pair<Double?, String?> = try { val v = U
 
 @Composable private fun PartInspector(m: EditorModel, part: Part) {
     val d = m.lib.of(m.project.circuit, part); var ref by remember(part.id, part.refDes) { mutableStateOf(part.refDes) }; var bad by remember(part.id) { mutableStateOf<String?>(null) }; val context = LocalContext.current; val scope = rememberCoroutineScope(); var importing by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) { if (d != null) SymbolPreview(d.units[0], Modifier.size(56.dp)); Column(Modifier.weight(1f)) { Txt(d?.name ?: "Unknown part", Bench.t.title, max = 2); if (d != null) Txt(d.description, Bench.t.small, Bench.c.ink2) } }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) { if (d != null) SymbolPreview(d.units[0], Modifier.size(56.dp)); Column(Modifier.weight(1f)) { Txt(d?.name ?: "Unknown part", Bench.t.title, max = 2); if (d != null) Txt(d.description, Bench.t.small, Bench.c.ink2) }
+        if (d != null && m.s.library.find(d.id) != null) { val fav by m.s.settings.favourites.collectAsState(emptySet()); val on = d.id.v in fav; IconBtn(Glyph.STAR, if (on) "Remove ${d.name} from favourites" else "Add ${d.name} to favourites", tint = if (on) Bench.c.select else Bench.c.ink2, fill = on) { scope.launch { m.s.settings.toggleFavourite(d.id.v) } } } }
     Field(ref, { ref = it; bad = if (it == part.refDes) null else m.rename(part.id, it) }, "Name", Modifier.fillMaxWidth(), error = bad != null, onFocus = { if (!it) { ref = part.refDes; bad = null } }); bad?.let { Txt(it, Bench.t.small, Bench.c.danger) }
     if (d != null && part.model == null && d.fields.isNotEmpty()) Group("Values") { d.fields.forEachIndexed { i, f -> if (i > 0) Divider(); ValueRow(m, part, f) } }
     if (part.definition.v == "vpwl") { val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri -> if (uri != null) scope.launch { try { val a = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Wav.read(Export.read(context, uri).second) }; m.value(part.id, d!!.fields.first().key, Wav.toPwl(a)) ; m.message = "Loaded ${a.samples.size} samples" } catch (e: Exception) { m.message = e.message ?: "That is not a WAV file BENCH can read" } } }; Button("Load a WAV file", kind = Btn.TINTED, glyph = Glyph.AUDIO_WAVEFORM) { pick.launch("audio/*") } }
@@ -114,6 +147,10 @@ fun evaluate(p: Project, text: String): Pair<Double?, String?> = try { val v = U
 }
 
 @Composable private fun ValueRow(m: EditorModel, part: Part, f: bench.model.Field) {
+    val dial = dialOf(m.lib.of(m.project.circuit, part), part)?.takeIf { it.key == f.key }; var typing by remember(part.id, f.key) { mutableStateOf(false) }
+    if (dial != null && !typing) { val v = part.values[f.key] ?: f.default; var n by remember { mutableIntStateOf(0) }
+        Column(Modifier.padding(start = Space.m, end = 4.dp, top = 6.dp)) { Row(verticalAlignment = Alignment.CenterVertically) { Txt(f.label, Bench.t.small, Bench.c.ink2, Modifier.weight(1f)); Txt(dial.label(v), Bench.t.number); IconBtn(Glyph.KEYBOARD, "Type an exact ${f.label.lowercase()}", tint = Bench.c.ink2) { typing = true } }
+            Slide((dial.turn(v) ?: 0.0).toFloat(), { m.turn(part.id, dial, it.toDouble(), "slide$n") }, f.label, Modifier.padding(end = 8.dp), onDone = { n++ }) }; return }
     val v = part.values[f.key] ?: f.default; val text = f.unit == NetlistWriter.TEXT || f.unit in NetlistWriter.PLAIN
     Column(Modifier.padding(horizontal = Space.m, vertical = 6.dp), Arrangement.spacedBy(4.dp)) {
         if (f.choices.isNotEmpty()) { Txt(f.label, Bench.t.small, Bench.c.ink2); Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { f.choices.forEach { o -> Chip(o, v == o) { m.value(part.id, f.key, o) } } } }

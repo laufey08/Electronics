@@ -24,7 +24,7 @@ import bench.schematic.Ink
     val accent: Color, val onAccent: Color, val select: Color, val danger: Color, val warn: Color,
     val wire: Color, val symbol: Color, val pin: Color, val net: Color, val traces: List<Color>,
 ) {
-    fun ink(i: Ink) = when (i) { Ink.WIRE, Ink.JUNCTION -> wire; Ink.BUS -> pin; Ink.SYMBOL, Ink.FILL, Ink.REF -> symbol; Ink.PIN -> pin; Ink.VALUE -> ink2; Ink.NET -> net; Ink.NOTE -> pin; Ink.OPEN -> danger; Ink.SELECTED -> select; Ink.LIT -> accent; Ink.READING -> accent; Ink.CURRENT -> select }
+    fun ink(i: Ink) = when (i) { Ink.WIRE, Ink.JUNCTION -> wire; Ink.BUS -> pin; Ink.SYMBOL, Ink.FILL, Ink.REF -> symbol; Ink.PIN -> pin; Ink.VALUE -> ink2; Ink.NET -> net; Ink.NOTE -> pin; Ink.OPEN -> danger; Ink.SELECTED -> select; Ink.LIT -> accent; Ink.READING -> accent; Ink.CURRENT -> select; Ink.GRID -> grid }
 }
 
 // Traces follow the Okabe-Ito colour-blind-safe set, adjusted for contrast on each background. Line style changes too after the first eight.

@@ -13,7 +13,7 @@ import kotlinx.serialization.json.Json
  */
 @Serializable data class RawPart(
     val id: String, val base: String? = null, val abstract: Boolean = false,
-    val name: String? = null, val category: String? = null, val prefix: String? = null, val description: String? = null,
+    val name: String? = null, val category: String? = null, /** Heading inside the category. */ val group: String? = null, val prefix: String? = null, val description: String? = null,
     val fields: List<Field>? = null, val units: List<RawUnit>? = null,
     val spice: List<String>? = null, val quality: ModelQuality? = null,
     /** Which ModelMaker formula to use, and the datasheet figures for it. */
@@ -49,7 +49,7 @@ class PartLibrary(files: List<RawFile>, private val checked: Set<String> = empty
 
     private fun merged(p: RawPart): RawPart {
         val b = merged(raw[p.base ?: return p] ?: error("${p.id}: unknown base ${p.base}"))
-        return p.copy(name = p.name ?: p.id, category = p.category ?: b.category, prefix = p.prefix ?: b.prefix, description = p.description ?: b.description,
+        return p.copy(name = p.name ?: p.id, category = p.category ?: b.category, group = p.group ?: b.group, prefix = p.prefix ?: b.prefix, description = p.description ?: b.description,
             fields = p.fields ?: b.fields, units = p.units ?: b.units, spice = p.spice ?: b.spice, quality = p.quality ?: b.quality, maker = p.maker ?: b.maker,
             data = b.data + p.data, model = p.model ?: b.model, uses = p.uses ?: b.uses, logic = p.logic ?: b.logic, family = p.family ?: b.family, packages = p.packages ?: b.packages,
             ratings = b.ratings + p.ratings, keywords = b.keywords + p.keywords)
@@ -75,7 +75,8 @@ class PartLibrary(files: List<RawFile>, private val checked: Set<String> = empty
                 names.split(",").map { PackageMap(it, pads, smd = !it.startsWith("DIP") && SMD.containsMatchIn(it)) }
             }
             return PartDefinition(PartDefId(p.id), p.name ?: p.id, p.category ?: error("no category"), p.prefix ?: error("no prefix"), p.description.orEmpty(), p.fields.orEmpty(), units,
-                lines?.let { SpiceBinding(it, texts + listOfNotNull(logic?.text), p.quality ?: error("a model needs a quality label")) }, packs, p.ratings, p.pinout ?: SECOND_SOURCE.takeIf { p.id in checked }, p.datasheet, keywords = p.keywords)
+                lines?.let { SpiceBinding(it, texts + listOfNotNull(logic?.text), p.quality ?: error("a model needs a quality label")) }, packs, p.ratings, p.pinout ?: SECOND_SOURCE.takeIf { p.id in checked }, p.datasheet, keywords = p.keywords,
+                group = p.group ?: LOGIC.find(p.name ?: p.id)?.value?.let { if (it == "CD4") "CD4000" else it }.orEmpty())
         } catch (e: IllegalStateException) { throw IllegalStateException("${p.id}: ${e.message}", e) }
     }
 
@@ -98,6 +99,8 @@ class PartLibrary(files: List<RawFile>, private val checked: Set<String> = empty
     }
 
     companion object {
+        /** Logic chips are told apart by family first. */
+        private val LOGIC = Regex("^(74HCT|74HC|74LS|CD4)(?=\\d)")
         private val SMD = Regex("^(SO|TSSOP|SSOP|MSOP|SM|DPAK|D2PAK|QF|LQFP|TQFP|DFN|0|1|2)")
         private val json = Json { ignoreUnknownKeys = false }
         /** Order does not matter; parts may refer to anything in any file. */

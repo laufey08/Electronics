@@ -12,6 +12,7 @@ The library is `library/src/main/resources/library/*.json`. A part is data, neve
 | Field | Meaning |
 |---|---|
 | `id`, `name`, `category`, `prefix`, `description`, `keywords` | what you see and search; `prefix` starts the name, as in R1 |
+| `group` | the heading the part stands under inside its category |
 | `base` | take everything that is not given here from another part. A part with `"abstract": true` is only a base |
 | `fields` | what the user can change: `key`, `label`, `default`, `unit`, optional `choices`. Unit `text` is a waveform or formula, `hex` a table, `part` another part's name |
 | `units` | the drawings. Either `symbol` with `pins` to rename its pins, or a box from `left`, `right` and `title`; `-` leaves a gap |
@@ -24,5 +25,7 @@ The library is `library/src/main/resources/library/*.json`. A part is data, neve
 | `pinout` | `document` and `checked`: where the pin numbers come from |
 
 In `spice` lines, `@` is the part's own name, `<PIN>` the net on a pin, `{key}` a field or a formula of fields. `{bits key n size}` writes bit n of every digit of a hex field; `{power key}` is the power lost in the part named by that field.
+
+**Controls.** A numeric field with the key `wiper` (0 to 1), `lux` or `t` gets a knob on the schematic. A field `state` with choices makes the part a switch that flips when tapped; the first choice is position 0. In `art`, a line that starts with a digit, as in `1L 0 1 0 -1`, is drawn only in that position.
 
 A part without `spice` or `logic` can be drawn and wired, and shows no Simulate badge. After a change run `./gradlew :library:test :sim-engine:test`.

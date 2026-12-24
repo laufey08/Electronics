@@ -28,6 +28,14 @@ import java.io.File
 
 private val Context.store by preferencesDataStore("settings")
 
+enum class Dock { BOTTOM, LEFT, RIGHT, FLOAT }
+/** Where the results stand on a wide screen. Everything is a fraction of the screen, so it still fits after turning the tablet: [x] and [y] of the free room around the window, the rest of its size. */
+data class Place(val dock: Dock = Dock.BOTTOM, val x: Float = 0.02f, val y: Float = 0.8f, val w: Float = 0.45f, val h: Float = 0.5f, val bottom: Float = 0.46f, val side: Float = 0.4f) {
+    fun save() = (listOf(dock.name) + listOf(x, y, w, h, bottom, side)).joinToString(";")
+    companion object { fun load(t: String?): Place { val p = t?.split(";") ?: return Place(); val n = p.drop(1).mapNotNull { it.toFloatOrNull()?.takeIf { v -> v in 0f..1f } }; val d = Dock.entries.firstOrNull { it.name == p[0] }
+        return if (d == null || n.size != 6) Place() else Place(d, n[0], n[1], n[2], n[3], n[4], n[5]) } }
+}
+
 class Settings(private val context: Context) {
     private val theme = stringPreferencesKey("theme"); private val scale = floatPreferencesKey("textScale"); private val still = booleanPreferencesKey("reduceMotion"); private val haptics = booleanPreferencesKey("haptics"); private val colours = stringPreferencesKey("colours")
     private val fav = stringSetPreferencesKey("favourites"); private val recent = stringPreferencesKey("recent"); private val folders = stringSetPreferencesKey("folders")
@@ -36,6 +44,8 @@ class Settings(private val context: Context) {
     suspend fun setLook(l: Look) { context.store.edit { it[theme] = l.theme.name; it[scale] = l.textScale; it[still] = l.reduceMotion; it[haptics] = l.haptics; val c = l.colours; if (c == null) it.remove(colours) else it[colours] = c.save() } }
     suspend fun toggleFavourite(id: String) { context.store.edit { it[fav] = it[fav].orEmpty().let { s -> if (id in s) s - id else s + id } } }
     suspend fun used(id: String) { context.store.edit { it[recent] = (listOf(id) + it[recent].orEmpty().split("\n").filter { s -> s.isNotEmpty() && s != id }).take(16).joinToString("\n") } }
+    private val place = stringPreferencesKey("results"); val resultsPlace = context.store.data.map { Place.load(it[place]) }
+    suspend fun setResultsPlace(p: Place) { context.store.edit { it[place] = p.save() } }
     suspend fun folder(name: String, add: Boolean) { context.store.edit { it[folders] = if (add) it[folders].orEmpty() + name else it[folders].orEmpty() - name } }
 }
 

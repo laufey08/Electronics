@@ -30,7 +30,8 @@ class EditTest {
     @Test fun `parts get the next free name`() { val (p, _) = two(); assertEquals(listOf("R1", "R2"), p.circuit.parts.values.map { it.refDes }) }
 
     @Test fun `moving, turning and mirroring never change what is connected`() {
-        for (seed in 1..12) for (e in Examples.all) {
+        var steps = 0
+        for (seed in 1..12) for (e in Examples.all) run {
             val rnd = kotlin.random.Random(seed)
             val start = e.build(lib)
             var p = start
@@ -38,10 +39,16 @@ class EditTest {
                 val s = p.schematic.symbols.random(rnd); val sel = setOf<Item>(Item.Sym(s.part, s.unit))
                 // Far away from everything else, so nothing new is touched by accident.
                 val q = when (step % 3) { 0 -> ed.move(p, sel, Pt(200 + 60 * step, 300 + 60 * step), Sheet.ROOT); 1 -> ed.rotate(p, sel, Sheet.ROOT); else -> ed.mirror(p, sel, Sheet.ROOT) }
+                // Dropped on a wire, a part goes into it, which is meant to change the circuit.
+                val landed = pinPositions(q.circuit, q.schematic, lib, Sheet.ROOT).any { (pin, at) -> pin.part == s.part && p.schematic.wires.any { it.contains(at) } }
                 val lost = start.shape().filter { old -> q.shape().none { it.containsAll(old) } }
-                assertTrue(lost.isEmpty(), "${e.id} step $step ${p.circuit.parts[s.part]!!.refDes} lost $lost"); p = q
+                if (landed && lost.isNotEmpty()) return@run
+                assertTrue(lost.isEmpty(), "${e.id} step $step ${p.circuit.parts[s.part]!!.refDes} lost $lost")
+                // A pin that lands on a wire that was already there does connect. After that this drawing is another circuit.
+                val was = p.shape(); val won = q.shape().filter { new -> was.count { old -> old.any(new::contains) } > 1 }; assertTrue(step % 3 != 0 || landed || won.isEmpty(), "${e.id} step $step ${p.circuit.parts[s.part]!!.refDes} joined $won"); assertEquals(won.isNotEmpty(), ed.joined(p, q)); if (won.isNotEmpty()) return@run; steps++; p = q
             }
         }
+        assertTrue(steps > 1000, "only $steps steps")
     }
     @Test fun `four turns or two mirrors return to the start`() {
         val (p, ids) = two(); val s = setOf<Item>(Item.Sym(ids.first, 0))

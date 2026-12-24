@@ -47,6 +47,12 @@ done
 sed -i 's/^#ifdef HAVE_POPEN/#if 0/' "$SRC/src/frontend/parser/backq.c"
 for m in digital/d_process digital/d_cosim digital/d_source digital/d_state analog/file_source analog/xfer; do sed -i "/^$(basename "$m")\$/d" "$SRC/src/xspice/icm/$(dirname "$m")/modpath.lst"; done
 
+# After a run with coupled lines, ngspice frees its list of nodes but keeps the pointers, so the next run reads freed memory; a second line frees it twice.
+CPL="$SRC/src/spicelib/devices/cpl"
+echo 'void bench_cpl_forget(void) { ndn_btree = NULL; node_tab = NULL; }' >> "$CPL/cplsetup.c"
+sed -i 's/^    nghash_free(memory_table, NULL, my_key_free);/    if (!memory_table) return;\n    { extern void bench_cpl_forget(void); bench_cpl_forget(); }\n&/' "$CPL/cplhash.c"
+grep -q 'bench_cpl_forget();' "$CPL/cplhash.c"
+
 # BENCH's own code models.
 cp -r "$HERE/models/." "$SRC/src/xspice/icm/xtradev/"
 ls "$HERE/models" >> "$SRC/src/xspice/icm/xtradev/modpath.lst"

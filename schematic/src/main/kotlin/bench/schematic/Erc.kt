@@ -8,7 +8,7 @@ data class Finding(val error: Boolean, val what: String, val fix: String, val it
 /** Looks for common wiring mistakes before simulating. */
 class Erc(private val lib: PartSource) {
     private val blocksDc = setOf("isource", "bi", "vccs", "cccs", "varactor", "sw_v", "sw_i", "sw_t", "switch", "pushbutton")
-    private fun sourceLike(d: String) = d in setOf("vsource", "vsine", "vpulse", "vpwl", "vexp", "vsffm", "vam", "vnoise", "bv")
+    private fun sourceLike(d: String) = d in SOURCES
 
     fun check(project: Project): List<Finding> {
         val p = project.withNets(lib); val out = ArrayList<Finding>(); val parts = p.circuit.parts
@@ -17,7 +17,7 @@ class Erc(private val lib: PartSource) {
         fun where(id: PartId) = p.schematic.symbols.firstOrNull { it.part == id }?.place?.at
 
         parts.values.groupBy { it.refDes.lowercase() }.values.filter { it.size > 1 }.forEach { l -> out += Finding(true, "${l.size} parts are called ${l[0].refDes}", "Give each part its own name.", syms(l.map { it.id }), l[0].sheet, where(l[0].id)) }
-        if (p.circuit.nets.values.none { it.name == GROUND }) out += Finding(true, "There is no ground", "Every voltage is measured from ground. Place a ground symbol where 0 V should be.")
+        p.circuit.assumedGround()?.let { g -> out += Finding(false, "There is no ground, so ${g.name} counts as 0 V", "Every voltage is measured from there. To choose another point, place a ground symbol on it.", syms(g.pins.map { it.part }), at = where(g.pins.first().part)) }
 
         for (part in parts.values) {
             val d = lib.of(p.circuit, part)
@@ -30,10 +30,15 @@ class Erc(private val lib: PartSource) {
         val labelled = p.schematic.labels.map { it.sheet to it.name.lowercase() }.toSet()
         for ((id, pins) in byPart) { val part = parts[id] ?: continue
             val loose = pins.filter { (_, n) -> n.pins.size == 1 && (n.sheet to n.name.lowercase()) !in labelled && n.name != GROUND }.keys
+            // An open wiper, an unused switch contact or a spare transformer tap is ordinary wiring.
+            if (loose.size <= pins.size - 2 && lib.of(p.circuit, part)?.category in setOf("Passive", "Switches")) continue
             if (loose.isNotEmpty()) out += Finding(false, "${part.refDes}: ${if (loose.size == 1) "pin ${loose.first().v} is" else "pins ${loose.joinToString { it.v }} are"} not connected", "Connect it, or leave it if that is intended. Unused inputs of real chips should be tied to a supply.", syms(listOf(id)), part.sheet, where(id)) }
 
         for ((id, pins) in byPart) { val part = parts[id] ?: continue
             if (sourceLike(part.definition.v) && pins.size == 2 && pins.values.toSet().size == 1) out += Finding(true, "${part.refDes} is shorted: both ends are on ${pins.values.first().name}", "Remove the wire that joins its two ends.", syms(listOf(id)), part.sheet, where(id)) }
+        // A wire hidden behind a part joins both its ends, so the current goes around the part. Reading it off the drawing is nearly impossible.
+        for ((id, pins) in byPart) { val part = parts[id] ?: continue
+            if (!sourceLike(part.definition.v) && pins.size == 2 && pins.values.toSet().size == 1) out += Finding(false, "${part.refDes} is bypassed: both ends are on ${pins.values.first().name}", "The current takes the wire and ${part.refDes} does nothing. If a wire runs behind it, move ${part.refDes} a little: that puts it into the wire.", syms(listOf(id)), part.sheet, where(id)) }
         parts.values.filter { sourceLike(it.definition.v) }.mapNotNull { s -> byPart[s.id]?.values?.map { it.id }?.toSet()?.takeIf { it.size == 2 }?.let { it to s } }.groupBy({ it.first }, { it.second }).values.filter { it.size > 1 }.forEach { l ->
             out += Finding(true, "${l.joinToString(" and ") { it.refDes }} are connected across the same two points", "Two ideal voltage sources cannot both decide one voltage. Put a small resistor in series with one of them.", syms(l.map { it.id }), l[0].sheet, where(l[0].id)) }
 
@@ -52,7 +57,7 @@ class Erc(private val lib: PartSource) {
             }
             val home = nets.first { it.name == GROUND }.let { uf.find(it.id) }
             nets.filter { uf.find(it.id) != home && it.pins.size > 1 }.groupBy { uf.find(it.id) }.values.forEach { g -> val ids = g.flatMap { n -> n.pins.map { it.part } }
-                out += Finding(false, "${g.joinToString(" and ") { it.name }} ${if (g.size == 1) "has" else "have"} no path to ground for steady current", "The voltage there is undefined. Add a large resistor (for example 10 MΩ) to ground.", syms(ids), sheet, where(ids[0])) }
+                out += Finding(false, "${g.joinToString(" and ") { it.name }} ${if (g.size == 1) "has" else "have"} no path to ground for steady current", "Only a tiny assumed leak (1 TΩ) holds it, so it drifts and depends on everything around it. If the voltage there matters, add a large resistor, for example 10 MΩ, to ground.", syms(ids), sheet, where(ids[0])) }
         }
         return out.sortedByDescending { it.error }
     }

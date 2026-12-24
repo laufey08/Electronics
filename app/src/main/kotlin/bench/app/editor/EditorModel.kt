@@ -68,8 +68,9 @@ sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val o
     private fun inside(outer: String, inner: String, depth: Int = 0): Boolean = depth < 50 && project.circuit.parts.values.filter { it.sheet.v == outer && it.definition.v.startsWith(Sheet.PREFIX) }.any { val d = it.definition.v.removePrefix(Sheet.PREFIX); d == inner || inside(d, inner, depth + 1) }
 
     fun delete() { if (selection.isEmpty()) return; val sel = selection; edit("Delete") { ed.delete(it, sel) }; selection = emptySet() }
-    fun rotate() { (tool as? Tool.Place)?.let { tool = it.copy(rot = (it.rot + 1) % 4); return }; val sel = selection; edit("Rotate") { ed.rotate(it, sel, sheet) } }
-    fun mirror() { (tool as? Tool.Place)?.let { tool = it.copy(mirror = !it.mirror); return }; val sel = selection; edit("Mirror") { ed.mirror(it, sel, sheet) } }
+    fun rotate() { (tool as? Tool.Place)?.let { tool = it.copy(rot = (it.rot + 1) % 4); return }; val sel = selection; val was = project; edit("Rotate") { ed.rotate(it, sel, sheet) }; touched(was) }
+    private fun touched(was: Project) { if (ed.joined(was, project)) message = "It now touches a wire it was not connected to. Undo, or move it to a free place." }
+    fun mirror() { (tool as? Tool.Place)?.let { tool = it.copy(mirror = !it.mirror); return }; val sel = selection; val was = project; edit("Mirror") { ed.mirror(it, sel, sheet) }; touched(was) }
     fun nudge(d: Pt) { val sel = selection; if (sel.isNotEmpty()) edit("Move", "nudge") { ed.move(it, sel, d, sheet) } }
     fun align(a: Editor.Align) { val sel = selection; edit("Align") { ed.align(it, sel, a, sheet) } }
     fun selectAll() { selection = draw.inside(project, sheet, Box(-1e6, -1e6, 1e6, 1e6)) }
@@ -81,6 +82,12 @@ sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val o
     fun duplicate() { if (selection.isEmpty()) return; val c = ed.copy(project, selection); var sel: Set<Item> = emptySet(); edit("Duplicate") { p -> ed.paste(p, c, Pt(4, 4), sheet).also { sel = it.second }.first }; selection = sel }
 
     fun value(id: PartId, key: String, v: String) = edit("Change value", "v:${id.v}:$key") { ed.setValue(it, id, key, v) }
+    /** Turns a knob. True when that changed the value. One drag is one undo step. */
+    fun turn(id: PartId, dial: Dial, to: Double, gesture: Any = "slide"): Boolean { val v = dial.text(to); if (project.circuit.parts[id]?.values?.get(dial.key) == v) return false
+        edit("Turn", "turn:${id.v}:$gesture") { ed.setValue(it, id, dial.key, v) }; follow(); return true }
+    fun lever(id: PartId) = project.circuit.parts[id]?.let { leverOf(lib.of(project.circuit, it), it) }
+    fun flip(id: PartId, l: Lever) { edit("Switch") { ed.setValue(it, id, l.key, l.next(it.circuit.parts.getValue(id))) }; follow() }
+
     fun part(id: PartId, label: String, group: Any? = null, f: (Part) -> Part) = edit(label, group) { ed.setPart(it, id, f) }
     fun rename(id: PartId, ref: String): String? { val r = ref.trim(); if (!Regex("[A-Za-z][A-Za-z0-9_]*").matches(r)) return "Use a letter followed by letters or digits"
         if (project.circuit.parts.values.any { it.id != id && it.refDes.equals(r, true) }) return "$r is already used"; part(id, "Rename") { it.copy(refDes = r) }; return null }
@@ -125,18 +132,37 @@ sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val o
         if (running != null) return
         findings.firstOrNull { it.error }?.let { f -> problems = findings.filter { it.error }.map { Problem(it.what, null, it.fix) }; showResults = true; if (f.at != null) show(f); return }
         val p = project; val c = command; val sp = spread; stopped = false; running = "Waiting"; problems = emptyList(); showResults = true
+        var live = true // A quick run is over before its progress message arrives; that message must not switch "running" on again.
         job = scope.launch {
             val watch = launch { while (true) { delay(250); progress = withContext(Dispatchers.IO) { s.client?.progress() }?.let { it / 1000f } } }
             try {
                 val t0 = System.nanoTime()
-                val r = s.queue.withLock { withContext(Dispatchers.IO) { s.simulator.simulate(p, c, sp) { i, n -> scope.launch { running = if (n > 1) "Run $i of $n" else "Simulating" }; !stopped } } }
+                val r = s.queue.withLock { withContext(Dispatchers.IO) { s.simulator.simulate(p, c, sp) { i, n -> scope.launch { if (live) running = if (n > 1) "Run $i of $n" else "Simulating" }; !stopped } } }
                 val d = Done(++count, c, p.withNets(s.library), r, (System.nanoTime() - t0) / 1e9)
                 if (stopped && !r.ok) { message = "Stopped"; return@launch }
                 problems = r.problems
                 if (r.ok) { done += d; while (done.size > 6) done.removeAt(0); if (r.runs[0].plots.any { it.kind == "op" }) { readings = d; showResults = false; message = "Voltages and currents are shown on the schematic" } else { if (tool == Tool.Select) tool = Tool.Probe; wave.accept(d, suggestions(d)) } }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { problems = listOf(Problem("The simulation could not be started", null, e.message ?: e.toString())) }
-            finally { watch.cancel(); running = null; progress = null }
+            finally { live = false; watch.cancel(); running = null; progress = null }
         }
+    }
+    /** True while results are being brought up to date after a knob or switch moved. */
+    var following by mutableStateOf(false); private set
+    private var follower: Job? = null
+    /**
+     * Runs the same analysis again after a knob or switch moved and replaces the result in place, so turning a knob is seen at once.
+     * Positions passed over while the engine is busy are skipped. Slow analyses wait for the Run button.
+     */
+    private fun follow() {
+        val first = latest ?: return; if (follower?.isActive == true || running != null || first.seconds > QUICK || first.command != command || spread != null) return
+        follower = scope.launch { following = true
+            try { while (running == null) { val p = project; val old = latest ?: break; if (!old.stale(p) || findings.any { it.error }) break
+                val t0 = System.nanoTime(); val limit = launch { delay(10_000); withContext(Dispatchers.IO) { s.client?.stop() }; message = "This position takes long to work out. Press Run to wait for it." }
+                val r = try { s.queue.withLock { withContext(Dispatchers.IO) { s.simulator.simulate(p, old.command) } } } finally { limit.cancel() }
+                if (running != null) break // Run was pressed meanwhile; its result is the one to keep
+                problems = r.problems; if (!r.ok) break
+                val d = Done(old.id, old.command, p.withNets(s.library), r, (System.nanoTime() - t0) / 1e9); done[done.lastIndex] = d; if (readings === old) readings = d; if (d.seconds > QUICK) break
+            } } finally { following = false } }
     }
     fun stop() { if (running == null) return; stopped = true; s.scope.launch(Dispatchers.IO) { s.client?.stop() } }
 
@@ -161,5 +187,6 @@ sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val o
     fun showPart(ref: String) { val part = project.circuit.parts.values.firstOrNull { it.refDes.equals(ref, true) } ?: return; if (part.sheet != sheet) open(part.sheet); selection = project.schematic.symbols.filter { it.part == part.id }.map { Item.Sym(it.part, it.unit) }.toSet(); look(selection, null) }
     private fun look(items: Set<Item>, at: Pt?) { val b = project.schematic.symbols.filter { Item.Sym(it.part, it.unit) in items }.map { draw.box(project, it) }.reduceOrNull(Box::plus) ?: at?.let { Box(it.x - 1.0, it.y - 1.0, it.x + 1.0, it.y + 1.0) }; lookAt = b?.grow(8.0) }
 
-    companion object { /** Kept for the whole app, so parts can be copied from one project to another. */ private var clip: Project? = null }
+    companion object { private const val QUICK = 3.0 // seconds
+        /** Kept for the whole app, so parts can be copied from one project to another. */ private var clip: Project? = null }
 }

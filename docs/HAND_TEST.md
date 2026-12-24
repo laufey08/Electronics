@@ -11,6 +11,9 @@ These are the things a computer without a screen, pen or graphics chip cannot ju
 7. **Draw something of your own:** a source, two resistors, a ground. Run `.op` from the analysis setup.
 8. **Swipe BENCH away from the recent apps in the middle of an edit**, then open it again. At most the last few seconds should be missing.
 9. **Share a project as a PDF** and open it in another app.
-10. **Settings > Colours:** pick your own, in light and dark.
+10. **Rebuild the LED and potentiometer circuit** with the wiper left open. With 5 V, a blue LED and 10 kΩ, `.op` should show about 240 µA. Then drag the knob, and connect the wiper to the lower end and drag it again: now the current changes.
+11. **Tap a switch** to flip it.
+12. **Results panel:** put it left, right and floating; drag and resize the window; close and reopen the project. It should be where you left it.
+13. **Settings > Colours:** pick your own, in light and dark.
 
 If something is wrong, a screenshot and the step number are enough.

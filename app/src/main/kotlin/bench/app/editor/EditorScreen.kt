@@ -17,6 +17,7 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.unit.*
 import bench.app.*
 import bench.app.design.*
@@ -33,28 +34,36 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
     BackHandler { when { panel != null -> panel = null; m.path.isNotEmpty() -> m.path = emptyList(); m.tool != Tool.Select -> m.choose(Tool.Select); m.selection.isNotEmpty() -> m.selection = emptySet(); m.sheet != Sheet.ROOT -> m.open(Sheet.ROOT); else -> onBack() } }
     BoxWithConstraints(Modifier.fillMaxSize().background(Bench.c.mat).focusRequester(focus).focusable().onKeyEvent { key(it, m, v, scope) { panel = Panel.SETUP } }) {
         val wide = maxWidth >= 840.dp; val roomy = maxWidth >= 1160.dp; val height = maxHeight; val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
-        var left by remember(m) { mutableStateOf(m.project.circuit.parts.isEmpty()) }; var right by remember { mutableStateOf(true) }; var share by remember { mutableFloatStateOf(0.46f) }
-        val resultsH = if (wide && m.showResults) height * share else 0.dp; val phoneResults = !wide && m.showResults
+        var left by remember(m) { mutableStateOf(m.project.circuit.parts.isEmpty()) }; var right by remember { mutableStateOf(true) }
+        val kept by m.s.settings.resultsPlace.collectAsState(null); var moved by remember { mutableStateOf<Place?>(null) }; val place = moved ?: kept ?: Place(); fun keep() { val p = moved ?: return; scope.launch { m.s.settings.setResultsPlace(p) } }; fun put(p: Place) { moved = p }
+        val out = wide && m.showResults; val low = out && place.dock == Dock.BOTTOM; val side = if (out && (place.dock == Dock.LEFT || place.dock == Dock.RIGHT)) maxWidth * place.side else 0.dp
+        val padL = if (place.dock == Dock.LEFT) side else 0.dp; val padR = if (place.dock == Dock.RIGHT) side else 0.dp
+        // Results at the side take the place of the panel that stood there, and give it back when they leave.
+        LaunchedEffect(side > 0.dp, place.dock) { if (side > 0.dp) { val l = place.dock == Dock.LEFT; val was = if (l) left else right; if (was) { if (l) left = false else right = false; try { awaitCancellation() } finally { if (l) left = true else right = true } } } }
+        val resultsH = if (low) height * place.bottom else 0.dp; val phoneResults = !wide && m.showResults
         // Tell the canvas what is hidden behind panels, so "fit" uses the free space.
-        val inset = with(dens) { Rect(if (wide && left) 316.dp.toPx() else 0f, (top + 68.dp).toPx(), if (wide && right) 316.dp.toPx() else 0f, (if (roomy || m.tool == Tool.Select && m.selection.isEmpty()) 84.dp else 146.dp).toPx()) }; SideEffect { v.inset = inset }
-        LaunchedEffect(m.showResults, wide) { if (m.showResults && wide) { delay(16); m.fitRequest++ } }
+        val inset = with(dens) { Rect((padL + if (wide && left) 316.dp else 0.dp).toPx(), (top + 68.dp).toPx(), (padR + if (wide && right) 316.dp else 0.dp).toPx(), (if (roomy || m.tool == Tool.Select && m.selection.isEmpty()) 84.dp else 146.dp).toPx()) }; SideEffect { v.inset = inset }
+        LaunchedEffect(m.showResults, wide, place.dock) { if (m.showResults && wide) { delay(16); m.fitRequest++ } }
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 SchematicCanvas(m, v, { o, i, g -> if (i != null && i !in m.selection) m.selection = setOf(i); menu = Triple(o, i, g) })
                 CanvasMenu(m, menu, v) { menu = null }
                 // On an upright tablet the toolbar reaches under the panels, so they stop above it.
                 val under = if (roomy) 12.dp else if (m.tool == Tool.Select && m.selection.isEmpty()) 76.dp else 138.dp
+                Box(Modifier.fillMaxSize().padding(start = padL, end = padR)) {
                 if (wide) { SidePanel(left, true, top + 68.dp, under) { LibraryPanel(m, Modifier.fillMaxSize()) { m.choose(it) } }; SidePanel(right, false, top + 68.dp, under) { Inspector(m, Modifier.fillMaxSize()) } }
-                Tools(m, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).then(if (wide && m.showResults) Modifier else Modifier.navigationBarsPadding()), wide, roomy, { panel = Panel.LIBRARY }) { panel = Panel.INSPECTOR }
+                Tools(m, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).then(if (low) Modifier else Modifier.navigationBarsPadding()), wide, roomy, { panel = Panel.LIBRARY }) { panel = Panel.INSPECTOR }
+                }
+                if (out && !low) ResultsCard(m, place, top + 68.dp, ::put, ::keep)
             }
-            if (wide && m.showResults) { Grip { d -> share = (share - with(dens) { d.toDp() } / height).coerceIn(0.2f, 0.8f) }; Results(m, Modifier.fillMaxWidth().height(resultsH).navigationBarsPadding()) { m.showResults = false } } }
-        if (phoneResults) Results(m, Modifier.fillMaxSize().padding(top = top + 124.dp).navigationBarsPadding(), null)
+            if (low) { val now by rememberUpdatedState(place); Grip(false, ::keep) { d -> put(now.copy(bottom = (now.bottom - with(dens) { d.toDp() } / height).coerceIn(0.2f, 0.8f))) }; Results(m, Modifier.fillMaxWidth().height(resultsH).navigationBarsPadding(), dock = place.dock, onDock = { put(place.copy(dock = it)); keep() }) { m.showResults = false } } }
+        if (phoneResults) Results(m, Modifier.fillMaxSize().padding(top = top + 124.dp).navigationBarsPadding(), onClose = null)
         TopBar(m, wide, left, right, { left = !left }, { right = !right }, onBack, { panel = Panel.CHECKS }, { panel = Panel.SETUP }, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)))
         if (roomy) Box(Modifier.align(Alignment.TopCenter).padding(top = top + 8.dp)) { Hint(m, true) {} }
         Sheet(panel == Panel.SETUP, "Analysis", { panel = null }, 0.88f) { AnalysisSetup(m) { panel = null; m.run() } }
         Sheet(panel == Panel.CHECKS, "Wiring checks", { panel = null }, 0.6f) { Checks(m) { panel = null } }
         if (!wide) { Sheet(panel == Panel.LIBRARY, "Library", { panel = null }, 0.9f) { LibraryPanel(m, Modifier.fillMaxSize()) { m.choose(it); panel = null } }; Sheet(panel == Panel.INSPECTOR, if (m.selection.isEmpty()) "Circuit" else "Inspector", { panel = null }, 0.8f) { Inspector(m, Modifier.weight(1f, false)) } }
-        Toast(m, Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide && m.showResults) resultsH + 92.dp else 92.dp).navigationBarsPadding())
+        Toast(m, Modifier.align(Alignment.BottomCenter).padding(bottom = if (low) resultsH + 92.dp else 92.dp).navigationBarsPadding())
         Prompts(m)
     }
 }
@@ -63,7 +72,31 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
     val x by animateFloatAsState(if (open) 0f else 1f, Bench.motion.settle(), label = "panel"); if (x > 0.99f) return
     Box(Modifier.align(if (start) Alignment.TopStart else Alignment.TopEnd).padding(start = 12.dp, end = 12.dp, top = top, bottom = bottom).width(300.dp).fillMaxHeight().graphicsLayer { translationX = (if (start) -1 else 1) * x * 330.dp.toPx() }.shadow(10.dp, RoundedCornerShape(Round.bar)).clip(RoundedCornerShape(Round.bar)).background(Bench.c.surface)) { content() } }
 
-@Composable private fun Grip(onDrag: (Float) -> Unit) { val move by rememberUpdatedState(onDrag); Box(Modifier.fillMaxWidth().height(22.dp).background(Bench.c.surface).draggable(rememberDraggableState { move(it) }, Orientation.Vertical).semantics { contentDescription = "Resize results"; customActions = listOf(CustomAccessibilityAction("Larger") { move(-120f); true }, CustomAccessibilityAction("Smaller") { move(120f); true }) }, Alignment.Center) { Box(Modifier.size(38.dp, 5.dp).clip(CircleShape).background(Bench.c.line)) } }
+@Composable private fun Grip(upright: Boolean, onDone: () -> Unit, onDrag: (Float) -> Unit) { val move by rememberUpdatedState(onDrag); val done by rememberUpdatedState(onDone); val o = if (upright) Orientation.Horizontal else Orientation.Vertical
+    Box((if (upright) Modifier.fillMaxHeight().width(22.dp) else Modifier.fillMaxWidth().height(22.dp)).background(Bench.c.surface).draggable(rememberDraggableState { move(it) }, o, onDragStopped = { done() }).semantics { contentDescription = "Resize results"; customActions = listOf(CustomAccessibilityAction("Move the edge up or left") { move(-120f); done(); true }, CustomAccessibilityAction("Move the edge down or right") { move(120f); done(); true }) }, Alignment.Center) {
+        Box((if (upright) Modifier.size(5.dp, 38.dp) else Modifier.size(38.dp, 5.dp)).clip(CircleShape).background(Bench.c.line)) } }
+
+/** The results beside the circuit, or in a window that is moved by its top bar and resized by its corner. */
+@Composable private fun BoxScope.ResultsCard(m: EditorModel, place: Place, top: Dp, put: (Place) -> Unit, keep: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = top, bottom = 12.dp).navigationBarsPadding()) {
+    val now by rememberUpdatedState(place); val room = constraints; val float = place.dock == Dock.FLOAT; val shape = RoundedCornerShape(Round.bar); val w0 = maxWidth; val h0 = maxHeight
+    val small = 320.dp / w0; val low = 240.dp / h0; val w = w0 * place.w.coerceIn(small.coerceAtMost(1f), 1f); val h = h0 * place.h.coerceIn(low.coerceAtMost(1f), 1f)
+    // Swallows touches, so that a tap beside a button does not reach the circuit behind.
+    val card = Modifier.shadow(10.dp, shape).clip(shape).background(Bench.c.surface).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+    fun dock(d: Dock) { put(now.copy(dock = d)); keep() }
+    if (!float) Row(Modifier.align(if (place.dock == Dock.LEFT) Alignment.CenterStart else Alignment.CenterEnd).width(w0 * place.side).fillMaxHeight().then(card)) {
+        val edge = @Composable { Grip(true, keep) { d -> put(now.copy(side = (now.side + (if (now.dock == Dock.LEFT) d else -d) / room.maxWidth).coerceIn(0.25f, 0.7f))) } }
+        if (place.dock == Dock.RIGHT) edge(); Results(m, Modifier.weight(1f).fillMaxHeight(), dock = place.dock, onDock = ::dock) { m.showResults = false }; if (place.dock == Dock.LEFT) edge() }
+    else { val dens = LocalDensity.current; val freeX = with(dens) { (w0 - w).toPx() }.coerceAtLeast(1f); val freeY = with(dens) { (h0 - h).toPx() }.coerceAtLeast(1f); val fx by rememberUpdatedState(freeX); val fy by rememberUpdatedState(freeY)
+        Box(Modifier.offset { IntOffset((now.x * fx).toInt(), (now.y * fy).toInt()) }.size(w, h).then(card)) {
+            val bar = Modifier.pointerInput(Unit) { detectDragGestures(onDragEnd = { keep() }) { c, d -> c.consume(); put(now.copy(x = (now.x + d.x / fx).coerceIn(0f, 1f), y = (now.y + d.y / fy).coerceIn(0f, 1f))) } }
+            Column { Box(bar.fillMaxWidth().height(18.dp).semantics { contentDescription = "Move the results window" }, Alignment.Center) { Box(Modifier.size(38.dp, 5.dp).clip(CircleShape).background(Bench.c.line)) }
+                Results(m, Modifier.weight(1f).fillMaxWidth().padding(bottom = 16.dp), bar, place.dock, ::dock) { m.showResults = false } }
+            val line = Bench.c.ink2
+            // The opposite corner stays where it is while this one follows the finger.
+            Canvas(Modifier.align(Alignment.BottomEnd).size(44.dp).semantics { contentDescription = "Resize the results window" }.pointerInput(Unit) { detectDragGestures(onDragEnd = { keep() }) { c, d -> c.consume(); val p = now
+                val x = p.x * fx; val y = p.y * fy; val W = room.maxWidth.toFloat(); val H = room.maxHeight.toFloat(); val nw = (W - fx + d.x).coerceIn(small.coerceAtMost(1f) * W, W - x); val nh = (H - fy + d.y).coerceIn(low.coerceAtMost(1f) * H, H - y)
+                put(p.copy(w = nw / W, h = nh / H, x = if (W - nw < 1f) 0f else (x / (W - nw)).coerceIn(0f, 1f), y = if (H - nh < 1f) 0f else (y / (H - nh)).coerceIn(0f, 1f))) } }) {
+                for (k in 1..3) { val q = k * 5.dp.toPx(); val e = 9.dp.toPx(); drawLine(line, androidx.compose.ui.geometry.Offset(size.width - e - q, size.height - e), androidx.compose.ui.geometry.Offset(size.width - e, size.height - e - q), 1.5.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round) } } } } }
 
 @Composable private fun TopBar(m: EditorModel, wide: Boolean, left: Boolean, right: Boolean, onLeft: () -> Unit, onRight: () -> Unit, onBack: () -> Unit, onChecks: () -> Unit, onSetup: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current; var menu by remember { mutableStateOf<IntOffset?>(null) }; val f = m.findings; val errors = f.count { it.error }

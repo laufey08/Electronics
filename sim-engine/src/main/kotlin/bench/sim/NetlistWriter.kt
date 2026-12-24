@@ -45,6 +45,9 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
             }
         }
         if (circuit.sheets.size > 1) supplies.sorted().forEach { out += ".global $it" }
+        // Every point leaks a little to ground, as in reality. Without it a loose pin or a point between two capacitors has no defined voltage, and the engine fails or guesses.
+        out += ".options rshunt=1e12"
+        circuit.assumedGround()?.let { g -> out += "v_assumed_ground ${Names.node(g.name)} 0 0"; notes += "No ground is drawn, so voltages are measured from ${g.name}." }
         out += models.flatMap { it.lines() }
         (circuit.params + d.params).forEach { p ->
             runCatching { scope.param(p.name) }.onSuccess { out += ".param ${p.name}=$it" }.onFailure { problems += it.message.orEmpty() }

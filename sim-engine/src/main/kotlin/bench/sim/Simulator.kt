@@ -50,12 +50,15 @@ class Simulator(private val lib: PartSource, private val runner: DeckRunner) {
             val deck = NetlistWriter(q, lib).write(d, v)
             deckLines = deck.lines; notes += deck.notes
             if (deck.problems.isNotEmpty()) { deck.problems.forEach { problems += Problem(it, null, "Fix this, then run again.") }; raw = null; break }
+            var guess: RawRun? = null
             for ((note, extra) in RETRIES) {
                 raw = try { runner.run(deck.lines.dropLast(1) + extra + ".end", listOf(engineSource(p, cmd)), deck.usesImported) }
                     catch (e: EngineDiedException) { log = e.log; problems += Problem("The simulator stopped unexpectedly", null, "Your project is safe. The engine log below shows its last messages."); null }
+                if (raw?.ok == true && GUESSED in raw.log) { guess = guess ?: raw; continue }
                 if (raw == null || raw.ok) { if (raw != null && note.isNotEmpty()) notes += note; break }
                 if (!ErrorTranslator.isConvergence(raw.log)) break
             }
+            if (raw?.ok != true || GUESSED in raw.log) guess?.let { raw = it; notes += "The engine could not work out the starting voltages. It switched the circuit on and waited 10 µs instead, so anything slower than that had not settled yet." }
             if (raw?.ok != true) break
             halves += raw.plots
             }
@@ -143,6 +146,8 @@ class Simulator(private val lib: PartSource, private val runner: DeckRunner) {
     }
 
     companion object {
+        /** ngspice's last resort: it runs the circuit for 10 µs and calls that steady, which can be far from the truth. */
+        private const val GUESSED = "Transient op started"
         /** Tried in order when the engine cannot settle. Whichever works is always named in the result. */
         private val RETRIES = listOf(
             "" to emptyList(),

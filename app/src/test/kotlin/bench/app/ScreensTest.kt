@@ -2,6 +2,7 @@ package bench.app
 
 import android.app.Application
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -22,6 +23,7 @@ import org.robolectric.*
 import org.robolectric.annotation.*
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Opens the real screens with the real simulator behind them and keeps a picture of each in build/screens. */
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], application = Application::class, qualifiers = TABLET)
@@ -43,6 +45,15 @@ class ScreensTest {
     @Test @Config(qualifiers = HALF) fun editorHalfScreen() { val m = example("ce"); show { EditorScreen(m) {} }; shot("half-editor"); m.go(); shot("half-results") }
     @Test fun selection() { val m = example("bridge"); show { EditorScreen(m) {} }; rule.runOnIdle { m.showPart("D1") }; shot("editor-selected"); rule.onNodeWithContentDescription("Analysis setup").performClick(); shot("setup") }
     @Test fun myParts() { val m = example("bridge"); val d = m.project.circuit.parts.values.first { it.refDes == "D1" }; runBlocking { s.keep(SavedPart.of(m.project, d, "t2", "Bench supply diode")) }; show { LibraryPanel(m) {} }; shot("my-parts"); runBlocking { s.forget(s.myParts.value.single()) } }
+    @Test fun libraryIcons() { val m = example("bridge"); show { EditorScreen(m) {} }; rule.onNodeWithContentDescription("Show library").performClick(); shot("library"); rule.onAllNodesWithText("Passive")[0].performClick(); shot("library-inside") }
+    @Test fun knobs() { var p = Project("k", "Dimmer"); val e = Editor(s.library); fun put(d: String, x: Int, y: Int, rot: Int = 0, v: String? = null) { p = e.place(p, PartDefId(d), Placement(Pt(x, y), rot), values = v?.let { mapOf("value" to it) }.orEmpty()).first }
+        put("vsource", -10, 0, v = "5"); put("potentiometer", 6, 0, v = "10k"); put("switch", 20, 0); put("ldr", 34, 0); p = e.wire(p, listOf(Pt(-10, -3), Pt(-10, -8), Pt(6, -8), Pt(6, -3))); put("led_blue", -2, -8, 3); p = e.label(p, Pt(-10, 3), GROUND, LabelKind.GROUND); p = e.label(p, Pt(6, 3), GROUND, LabelKind.GROUND)
+        val m = EditorModel(s, p.withNets(s.library)); m.command = ".op"; show(Look(ThemeChoice.DARK, haptics = false)) { EditorScreen(m) {} }; m.go(); rule.runOnIdle { m.showPart("RV1") }; shot("knobs") }
+    @Test fun resultsPlaces() { val m = example("filter"); m.go(); show { EditorScreen(m) {} }; fun to(name: String) { rule.onNodeWithContentDescription("Move the results").performClick(); rule.onNodeWithText(name).performClick(); rule.waitForIdle() }
+        to("On the right"); shot("results-right"); to("On the left"); shot("results-left"); to("In a floating window"); shot("results-float")
+        val bar = rule.onNodeWithContentDescription("Move the results window"); val was = bar.getBoundsInRoot().left; bar.performTouchInput { down(center); repeat(6) { moveBy(Offset(-40f, 10f)) }; up() }; rule.waitForIdle(); assertTrue(bar.getBoundsInRoot().left < was)
+        val corner = rule.onNodeWithContentDescription("Resize the results window"); val x = bar.getBoundsInRoot(); corner.performTouchInput { down(center); repeat(6) { moveBy(Offset(20f, 10f)) }; up() }; rule.waitForIdle(); val y = bar.getBoundsInRoot(); assertTrue(y.right - y.left > x.right - x.left && kotlin.math.abs((y.left - x.left).value) < 2f, "$x $y")
+        rule.waitUntil(5000) { runBlocking { s.settings.resultsPlace.first().let { it.dock == Dock.FLOAT && it.w > 0.45f } } }; to("At the bottom") }
     @Test fun gallery() { show { GalleryScreen {} }; shot("gallery") }
     @Test fun settings() { show(Look(ThemeChoice.DARK, haptics = false)) { SettingsScreen(s, {}) {} }; shot("settings-dark") }
 

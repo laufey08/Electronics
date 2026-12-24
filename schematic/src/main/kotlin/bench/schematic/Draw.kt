@@ -4,7 +4,7 @@ import bench.model.*
 import kotlin.math.*
 
 /** What a stroke or word means. Each output (screen, PNG, PDF, SVG) decides the colour. */
-enum class Ink { WIRE, BUS, SYMBOL, FILL, PIN, REF, VALUE, NET, NOTE, JUNCTION, OPEN, SELECTED, LIT, READING, CURRENT }
+enum class Ink { WIRE, BUS, SYMBOL, FILL, PIN, REF, VALUE, NET, NOTE, JUNCTION, OPEN, SELECTED, LIT, READING, CURRENT, GRID }
 
 /** Coordinates are grid units. */
 interface Pen {
@@ -28,9 +28,13 @@ class Box(val x0: Double, val y0: Double, val x1: Double, val y1: Double) {
 fun pinLabel(name: String): Pair<String, Boolean> = Regex("^(\\d?)n([A-Z].*)$").matchEntire(name)?.let { (it.groupValues[1] + it.groupValues[2]) to true } ?: (name to false)
 
 class SchematicDrawing(private val lib: PartSource) {
-    private val arts = HashMap<String, List<Pair<Char, Any>>>()
+    companion object { /** Radius of a knob in grid units. */ const val KNOB = 1.5 }
+    /** One drawing command. [only] is the switch position it belongs to, or -1 for always. */
+    private class Art(val kind: Char, val v: Any, val only: Int)
+    private val arts = HashMap<String, Art>()
     /** Drawing commands, read once per symbol. */
-    private fun read(u: SymbolUnit) = u.art.map { a -> arts.getOrPut(a) { if (a[0] == 'T') { val w = a.split(' ', limit = 4); listOf('T' to Triple(w[1].toDouble(), w[2].toDouble(), w[3])) } else listOf(a[0] to a.substring(2).trim().split(' ').map { it.toDouble() }.toDoubleArray()) }[0] }
+    private fun read(u: SymbolUnit) = u.art.map { a -> arts.getOrPut(a) { val only = if (a[0].isDigit()) a[0].digitToInt() else -1; val t = if (only >= 0) a.drop(1) else a
+        Art(t[0], if (t[0] == 'T') t.split(' ', limit = 4).let { w -> Triple(w[1].toDouble(), w[2].toDouble(), w[3]) } else t.substring(2).trim().split(' ').map { it.toDouble() }.toDoubleArray(), only) } }
 
     private fun Placement.at(x: Double, y: Double): Pair<Double, Double> { val u = if (mirror) -x else x; return when (rot.mod(4)) { 0 -> at.x + u to at.y + y; 1 -> at.x - y to at.y + u; 2 -> at.x - u to at.y - y; else -> at.x + y to at.y - u } }
 
@@ -44,17 +48,17 @@ class SchematicDrawing(private val lib: PartSource) {
     fun bounds(u: SymbolUnit): Box = boundsOf.getOrPut(u) {
         val xs = ArrayList<Double>(); val ys = ArrayList<Double>()
         u.pins.forEach { xs += it.x.toDouble(); ys += it.y.toDouble() }
-        for ((c, v) in read(u)) if (v is DoubleArray) when (c) { 'L', 'P' -> for (i in v.indices) (if (i % 2 == 0) xs else ys) += v[i]; else -> { xs += v[0] - v[2]; xs += v[0] + v[2]; ys += v[1] - v[2]; ys += v[1] + v[2] } }
+        for (q in read(u)) if (q.v is DoubleArray) { val v = q.v; when (q.kind) { 'L', 'P' -> for (i in v.indices) (if (i % 2 == 0) xs else ys) += v[i]; else -> { xs += v[0] - v[2]; xs += v[0] + v[2]; ys += v[1] - v[2]; ys += v[1] + v[2] } } }
         Box(xs.minOrNull() ?: -1.0, ys.minOrNull() ?: -1.0, xs.maxOrNull() ?: 1.0, ys.maxOrNull() ?: 1.0)
     }
 
-    fun symbol(u: SymbolUnit, at: Placement, pen: Pen, ink: Ink = Ink.SYMBOL, small: Boolean = false) {
-        for ((c, v) in read(u)) when (c) {
-            'L', 'P' -> { val a = v as DoubleArray; val o = DoubleArray(a.size); for (i in a.indices step 2) { val (x, y) = at.at(a[i], a[i + 1]); o[i] = x; o[i + 1] = y }; pen.line(o, ink, fill = c == 'P') }
+    fun symbol(u: SymbolUnit, at: Placement, pen: Pen, ink: Ink = Ink.SYMBOL, small: Boolean = false, state: Int = 0) {
+        for (r in read(u)) if (r.only < 0 || r.only == state) { val v = r.v; when (r.kind) {
+            'L', 'P' -> { val a = v as DoubleArray; val o = DoubleArray(a.size); for (i in a.indices step 2) { val (x, y) = at.at(a[i], a[i + 1]); o[i] = x; o[i + 1] = y }; pen.line(o, ink, fill = r.kind == 'P') }
             'C' -> { val a = v as DoubleArray; val (x, y) = at.at(a[0], a[1]); pen.circle(x, y, a[2], ink, fill = a[2] < 0.2) }
             'A' -> { val a = v as DoubleArray; val (x, y) = at.at(a[0], a[1]); pen.arc(x, y, a[2], (if (at.mirror) 180 - a[3] else a[3]) + 90 * at.rot.mod(4), if (at.mirror) -a[4] else a[4], ink) }
             'T' -> if (!small) { @Suppress("UNCHECKED_CAST") val t = v as Triple<Double, Double, String>; val (x, y) = at.at(t.first, t.second); if (t.third.isNotBlank()) pen.text(x, y, t.third, ink, 1.0) }
-        }
+        } }
         if (!small) for (q in u.pins) if (q.name.isNotEmpty()) {
             val (s, bar) = pinLabel(q.name); val inner = if (q.x < 0) q.x + 2.4 else q.x - 2.4; val (x, y) = at.at(inner, q.y.toDouble())
             val (px, _) = at.at(q.x.toDouble(), q.y.toDouble()); pen.text(x, y, s, Ink.PIN, 0.95, if (at.rot.mod(2) == 1) 0 else if (px < x) -1 else 1, bar)
@@ -99,8 +103,8 @@ class SchematicDrawing(private val lib: PartSource) {
      * Draws a sheet. [view] skips what is off screen. [detail] 0 leaves out all text and pin names, for thumbnails and far zoom.
      * [readings] are voltages or currents to print beside a net or part.
      */
-    fun draw(p: Project, sheet: SheetId, pen: Pen, view: Box? = null, selected: Set<Item> = emptySet(), lit: Set<String> = emptySet(), detail: Int = 2, junctions: List<Pt> = junctions(p, sheet), skip: Set<Item> = emptySet()) {
-        val s = p.schematic
+    fun draw(p: Project, sheet: SheetId, pen: Pen, view: Box? = null, selected: Set<Item> = emptySet(), lit: Set<String> = emptySet(), detail: Int = 2, junctions: List<Pt> = junctions(p, sheet), skip: Set<Item> = emptySet(), controls: Boolean = false) {
+        val s = p.schematic; val knobs = if (controls && detail > 0) knobs(p, sheet).associateBy { it.part.id } else emptyMap()
         fun seen(b: Box) = view == null || view.meets(b)
         fun ink(i: Item, normal: Ink) = if (i in selected) Ink.SELECTED else normal
         for (b in s.buses) if (b.sheet == sheet && Item.B(b.id) !in skip && seen(box(b.a, b.b))) pen.line(doubleArrayOf(b.a.x.toDouble(), b.a.y.toDouble(), b.b.x.toDouble(), b.b.y.toDouble()), ink(Item.B(b.id), Ink.BUS), 0.42)
@@ -111,23 +115,38 @@ class SchematicDrawing(private val lib: PartSource) {
             val part = p.circuit.parts[y.part] ?: continue; val b = box(p, y); if (!seen(b.grow(8.0))) continue
             val u = unit(p, y)
             if (u == null) { pen.line(doubleArrayOf(b.x0, b.y0, b.x1, b.y0, b.x1, b.y1, b.x0, b.y1, b.x0, b.y0), Ink.OPEN); pen.text(b.cx, b.y0 - 1, "${part.refDes}?", Ink.OPEN); continue }
-            symbol(u, y.place, pen, ink(item, Ink.SYMBOL), detail == 0)
+            symbol(u, y.place, pen, ink(item, Ink.SYMBOL), detail == 0, leverOf(lib.of(p.circuit, part), part)?.at(part) ?: 0)
+            val k = if (y.unit == 0) knobs[y.part] else null; if (k != null) knob(k, pen, detail)
             if (detail < 2) continue
+            // Words keep clear of the knob.
+            val e = if (k == null) b else b + Box(k.x - KNOB, k.y - KNOB, k.x + KNOB, k.y + KNOB)
             val named = u.pins.any { it.name.isNotEmpty() }; val units = lib.of(p.circuit, part)!!.units.size
             val ref = part.refDes + if (units > 1 && u.name.isNotEmpty() && u.name != "Power") u.name.take(2) else if (u.name == "Power") " power" else ""
             val value = if (y.unit == 0) valueText(p, part) else ""
             if (named) { pen.text(b.x0 + 2, b.y0 - 1 - if (y.place.rot.mod(2) == 0) 1.3 else 0.0, ref, ink(item, Ink.REF), 1.1, -1); if (value.isNotEmpty()) pen.text(b.cx, b.y1 + 1, value, Ink.VALUE, 1.0) }
             else if (b.h >= b.w || u.pins.size > 2) {
                 val side = u.pins.any { q -> val (x, _) = y.place.at(q.x.toDouble(), q.y.toDouble()); x >= b.x1 - 0.01 && x > y.place.at.x + 2 }
-                val pinOnTop = u.pins.any { q -> val (x, y1) = y.place.at(q.x.toDouble(), q.y.toDouble()); y1 <= b.y0 + 0.01 && abs(x - b.cx) < 1 }
-                if (side && pinOnTop) { pen.text(b.cx + 0.9, b.y0 + 0.1, ref, ink(item, Ink.REF), 1.1, -1); pen.text(b.cx + 0.9, b.y0 + 1.3, value, Ink.VALUE, 1.0, -1) }
-                else if (side) { pen.text(b.cx, b.y0 - 2.2, ref, ink(item, Ink.REF), 1.1); pen.text(b.cx, b.y0 - 0.95, value, Ink.VALUE, 1.0) }
-                else { pen.text(b.x1 + 0.5, b.cy - 0.7, ref, ink(item, Ink.REF), 1.1, -1); pen.text(b.x1 + 0.5, b.cy + 0.7, value, Ink.VALUE, 1.0, -1) } }
-            else { pen.text(b.cx, b.y0 - 2.2, ref, ink(item, Ink.REF), 1.1); pen.text(b.cx, b.y0 - 0.95, value, Ink.VALUE, 1.0) }
+                val pinOnTop = u.pins.map { q -> y.place.at(q.x.toDouble(), q.y.toDouble()) }.firstOrNull { (x, y1) -> y1 <= b.y0 + 0.01 && abs(x - b.cx) <= 1.5 }?.first
+                if (side && pinOnTop != null) { pen.text(pinOnTop + 0.9, b.y0 + 0.1, ref, ink(item, Ink.REF), 1.1, -1); pen.text(pinOnTop + 0.9, b.y0 + 1.3, value, Ink.VALUE, 1.0, -1) }
+                else if (side) { pen.text(b.cx, e.y0 - 2.2, ref, ink(item, Ink.REF), 1.1); pen.text(b.cx, e.y0 - 0.95, value, Ink.VALUE, 1.0) }
+                else { pen.text(e.x1 + 0.5, b.cy - 0.7, ref, ink(item, Ink.REF), 1.1, -1); pen.text(e.x1 + 0.5, b.cy + 0.7, value, Ink.VALUE, 1.0, -1) } }
+            else { pen.text(b.cx, e.y0 - 2.2, ref, ink(item, Ink.REF), 1.1); pen.text(b.cx, e.y0 - 0.95, value, Ink.VALUE, 1.0) }
         }
         for (l in s.labels) if (l.sheet == sheet && Item.L(l.id) !in skip && seen(labelBox(l).grow(2.0))) label(l, pen, if (Item.L(l.id) in selected) Ink.SELECTED else Ink.NET, detail)
         if (detail > 0) for (d in s.directives) if (d.sheet == sheet && Item.D(d.id) !in skip && seen(noteBox(d))) d.text.lines().forEachIndexed { i, t -> pen.text(d.at.x.toDouble(), d.at.y + i * 1.5, t, if (Item.D(d.id) in selected) Ink.SELECTED else Ink.NOTE, 1.1, -1) }
     }
+
+    /** The knobs on a sheet, each beside its part on the side away from the middle pin. */
+    fun knobs(p: Project, sheet: SheetId): List<Knob> = p.schematic.symbols.filter { it.sheet == sheet && it.unit == 0 }.mapNotNull { y ->
+        val part = p.circuit.parts[y.part] ?: return@mapNotNull null; val d = lib.of(p.circuit, part); val dial = dialOf(d, part) ?: return@mapNotNull null
+        val (x, yy) = y.place.at(bounds(d!!.units[0]).x0 - KNOB - 0.6, 0.0); Knob(part, dial, x, yy, part.values[dial.key] ?: d.fields.first { it.key == dial.key }.default) }
+    fun knobAt(p: Project, sheet: SheetId, x: Double, y: Double, reach: Double): Knob? = knobs(p, sheet).minByOrNull { hypot(it.x - x, it.y - y) }?.takeIf { hypot(it.x - x, it.y - y) <= max(KNOB, reach) }
+
+    /** A ring that fills as it is turned, from lower left round to lower right like a real knob. */
+    private fun knob(k: Knob, pen: Pen, detail: Int) { val a = Math.toRadians(135 + 270 * k.turn)
+        pen.arc(k.x, k.y, KNOB, 135.0, 270.0, Ink.GRID, 0.3); if (k.turn > 0) pen.arc(k.x, k.y, KNOB, 135.0, 270 * k.turn, Ink.LIT, 0.3)
+        pen.circle(k.x, k.y, KNOB * 0.62, Ink.LIT, 0.16); pen.line(doubleArrayOf(k.x + cos(a) * 0.25, k.y + sin(a) * 0.25, k.x + cos(a) * KNOB * 0.62, k.y + sin(a) * KNOB * 0.62), Ink.LIT, 0.3)
+        if (detail > 1) pen.text(k.x, k.y + KNOB + 0.5, k.dial.label(k.value), Ink.LIT, 0.95) }
 
     fun label(l: Label, pen: Pen, ink: Ink, detail: Int = 2) {
         val x = l.at.x.toDouble(); val y = l.at.y.toDouble(); val flip = if (l.rot.mod(4) == 2) -1 else 1

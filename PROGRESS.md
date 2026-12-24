@@ -4,6 +4,9 @@ To resume: read this file, then `PLAN.md` section 10 (ticked items are done), `d
 
 **Now:** Run 1, final checks. Target device: Xiaomi Pad 7.
 
+## Added after the first preview
+Knobs and switches on the schematic, the library as an icon grid, a results panel that docks or floats, circuits with loose pins or no ground, parts that go into the wire they are dropped on, and the security fixes from the first review.
+
 ## Seen working
 - Unit and circuit tests on the laptop build of the engine: `./gradlew test`.
 - On an Android 11 emulator without graphics: start, open an example, run it in the separate `:sim` process, results, share sheet with a valid PDF, and recovery after the `:sim` process was ended by force.
