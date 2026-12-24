@@ -30,6 +30,11 @@ class LiveTest {
             val two = plan(b.set("RV1", "wiper", "0.8")); val o = LivePlan.change(one, two); assertNotNull(o); val t = l.r.time; l.order(o); l.until(t + 0.2); val high = l.v("out"); assertTrue(abs(high - 5) > 2, "$high $o")
             l.order(LivePlan.change(two, one)!!); l.until(l.r.time + 0.2); assertEquals(5.0, l.v("out"), 0.05); assertTrue(l.r.time > t + 0.35, "one run, no restart") } }
 
+    /** Java answers some processor signals itself. An engine that takes them away ends the whole process later, at random. */
+    @Test fun `the engine leaves the signals of the program around it alone`() { val b = Build("signals").add("V1", "vsource", "in 0", "value" to "10").add("R1", "resistor", "in 0", "value" to "1k"); val one = plan(b); val v = one.lines.first { it.startsWith("v", true) }.substringBefore(' ')
+        Live(one).use { l -> l.until(0.01); l.order(listOf("alter $v dc = 3 - 5")); l.until(l.r.time + 0.05) }
+        val caught = java.io.File("/proc/self/status").readLines().first { it.startsWith("SigCgt") }.split(Regex("\\s+"))[1].toULong(16); for ((n, name) in listOf(4 to "ILL", 7 to "BUS", 8 to "FPE", 11 to "SEGV")) assertEquals(1UL, caught shr (n - 1) and 1UL, "SIG$name") }
+
     @Test fun `a new run goes on from the voltages of the old one`() { val b = Build("carry").add("V1", "vsource", "in 0", "value" to "5").add("R1", "resistor", "in out", "value" to "1MEG").add("C1", "capacitor_electrolytic", "out 0", "value" to "10u"); val p = plan(b)
         Live(p, from = mapOf("out" to 3.0, "in" to 5.0)).use { l -> l.until(0.05); assertEquals(3.01, l.v("out"), 0.02) } }
 

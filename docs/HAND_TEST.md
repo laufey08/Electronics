@@ -38,4 +38,14 @@ These are the things a computer without a screen, pen or graphics chip cannot ju
 
 28. **Drag the oscilloscope's picture** up, down and sideways. The signal should stay in sight. Then choose *Ground: probe* and put it on another pin.
 
+**New in 0.2.2**
+
+29. **On the breadboard, switch on *Select several*** (dashed square with an arrow) and tap two parts, or draw a frame around them. Tap *Group*. Then drag one of them: both should move with their wires.
+30. **Tap *Duplicate*,** drag the ghost to a free place, turn it, *Set it in*. In the schematic the copy should be there as well, if the originals were.
+31. **Highlight the group** with the marker button and give it a name. Both views should show it.
+32. **T button:** tap a free place, write a note, drag it, change its colour. Then select a part and add a note to it: it should follow the part.
+33. **Open the 5 V supply example and build it.** No wire should go through a part. Tell me which one if you find any.
+34. **Tap a wire and choose *Height*,** then drag its bend: it should only go up and down. The same with *Along* and *Across*.
+35. **Place an Uno, a Nano and a stepper driver.** They are boards of their own now.
+
 If something is wrong, a screenshot and the step number are enough.

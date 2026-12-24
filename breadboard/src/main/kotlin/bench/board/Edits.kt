@@ -27,6 +27,15 @@ class BoardEditor(private val lib: PartSource) {
     /** Takes a board away; what was plugged into it comes off too. */
     fun removeBoard(p: Project, id: String): Project { val q = p.breadboard.parts.filter { b -> b.leads.values.any { it.board == id } }.fold(p) { a, b -> lift(a, b.part) }; return q.bb { l -> l.copy(boards = l.boards.filter { it.id != id }, jumpers = l.jumpers.filter { it.a.board != id && it.b.board != id }, probes = l.probes.filter { it.at.board != id }) } }
 
+    /** Takes several parts off, with the wires that ran only between them. */
+    fun liftAll(p: Project, ids: Set<PartId>): Project { val w = p.breadboard.among(ids).filter { !it.a.onRail && !it.b.onRail }.mapTo(HashSet()) { it.id }; return ids.fold(p.bb { l -> l.copy(jumpers = l.jumpers.filter { it.id !in w }) }, ::lift) }
+    /** Puts moved parts where [b] says. */
+    fun moveAll(p: Project, b: Batch): Project { val at = b.parts.associateBy { it.part }; val w = b.jumpers.associateBy { it.id }; return p.bb { l -> l.copy(parts = l.parts.map { at[it.part] ?: it }, jumpers = l.jumpers.map { w[it.id] ?: it }) } }
+
+    fun note(p: Project, text: String, x: Int, y: Int, part: PartId? = null, color: Int = 0): Pair<Project, String> { val id = fresh("n", p.breadboard.notes.mapTo(HashSet()) { it.id }); return p.bb { it.copy(notes = it.notes + BenchNote(id, text.take(1000), x, y, part, color)) } to id }
+    /** Changes a note, or, with null, takes it away. */
+    fun note(p: Project, id: String, f: (BenchNote) -> BenchNote?) = p.bb { l -> l.copy(notes = l.notes.mapNotNull { if (it.id == id) f(it) else it }) }
+
     /** Holds things where they are, or lets them go. A part on a board that moves still goes along in its holes. */
     fun lock(p: Project, things: Set<Thing>, on: Boolean): Project = p.bb { l -> l.copy(parts = l.parts.map { if (Thing.OfPart(it.part) in things) it.copy(locked = on) else it }, boards = l.boards.map { if (Thing.OfBoard(it.id) in things) it.copy(locked = on) else it }) }
 

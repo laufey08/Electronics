@@ -28,6 +28,8 @@ grep -q '^SUBDIRS = .*verilog' "$SRC/src/xspice/Makefile.in" && { echo "GPL adap
 # ngspice replaces the SIGSEGV handler that Java and Android rely on for ordinary null checks.
 # A real engine crash should simply end the :sim process, so leave the handler alone.
 sed -i '/signal(SIGSEGV, /d' "$SRC/src/sharedspice.c"
+# The same for SIGILL, which it takes around every calculation and then sets to "end the process". Java uses it on some computers.
+sed -i '/signal(SIGILL, /d' "$SRC/src/frontend/evaluate.c"
 
 cat "$HERE/bench_live.c" >> "$SRC/src/sharedspice.c"
 # ngspice never forgets ".save none", so after a live run every later analysis would keep only its last point.

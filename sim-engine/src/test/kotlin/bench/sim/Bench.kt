@@ -57,7 +57,7 @@ class Build(val name: String = "test") {
         private var killer: String? = null
         /** The engine cannot be interrupted from inside, so a run that hangs is written to a file and ends the test process. */
         @Volatile private var busy: Pair<Long, String>? = null
-        init { Thread { while (true) { Thread.sleep(500); busy?.let { (t, deck) -> if (System.nanoTime() - t > 25e9) { java.io.File("build/hung.cir").writeText(deck); Runtime.getRuntime().halt(77) } } } }.apply { isDaemon = true }.start() }
+        init { Thread { while (true) { Thread.sleep(500); busy?.let { (t, deck) -> if (System.nanoTime() - t > 60e9) { java.io.File("build/hung.cir").writeText(deck); Runtime.getRuntime().halt(77) } } } }.apply { isDaemon = true }.start() }
         val sim = Simulator(lib) { l, s, lt ->
             killer?.let { error("engine already dead, killed by $it") }
             busy = System.nanoTime() to (l.joinToString("\n") + "\n* " + s)

@@ -11,6 +11,8 @@ A project holds one circuit. You draw it, BENCH works out which pins are joined,
 
 A tap on a wire selects the stretch up to the next junction, so deleting the wire to ground leaves the loop above it whole.
 
+**Several parts at once.** Drag a frame from an empty spot, or switch on *Select several* and tap one after another. **Group** then keeps them together in both views: a tap on one picks them all, another tap just that one. The marker button **highlights** a part or a group in a colour. Groups can be named, copied, cut, pasted, duplicated, turned and locked. The buttons appear above the toolbar, and the same list opens when you hold a part.
+
 Two wires that cross are **not** joined. A wire that ends on another wire is. A wire never lies on top of a part: draw it along a small part and it stops at the pins on both sides, let it go on a part and it joins the nearest pin, draw it across the middle and it goes around. To join both ends of a part on purpose, draw the wire around it.
 
 **Loose pins are fine.** An open potentiometer wiper or an unused switch contact works as it would on a bench. Only the unused inputs of chips get a reminder, because on a real chip they pick up noise.
@@ -68,8 +70,11 @@ Hold the pen above a wire, or tap it, to read its name, such as `V(n001)`. A run
 - **Knobs:** drag a knob on the board itself, or the slider in the bar, or tap the number and type the value.
 - **Lock:** the padlock keeps a part, the supply or a board where it is. Its knobs and switches still work, and a drag across it turns the view. Hold an empty spot to lock or unlock everything. Schematic parts can be locked the same way.
 - **Light and table:** the sun button sets how bright and warm the light is, where it comes from, and the table.
-- **Wires:** choose the wire tool and drag from pin to pin, or tap both. Drag the middle of a wire to bend it, its ends to plug them elsewhere. A selected wire has buttons for square corners, straightening and height.
+- **Wires:** choose the wire tool and drag from pin to pin, or tap both. Drag the middle of a wire to bend it, its ends to plug them elsewhere. With *Free, Along, Across* and *Height* you choose which way a pull may go. Wires find their own way around parts. A selected wire has buttons for square corners, straightening and height.
 - **Select:** tap a part once for the part, again for one of its pins. Tap a hole to see everything it is joined to. Drag a part to move it. Its wires stay where they are, as on a real board.
+- **Several parts:** switch on *Select several*, then tap them or draw a frame around them. They move, turn, copy and lock as one, and the wires between them come along. *Duplicate* and *Paste* give you a ghost: put it where you want it, then *Set it in*. Wires to the supply rails are copied, wires to other parts are not.
+- **Highlight:** the marker button puts a coloured plate under a part or a group.
+- **Text:** with the T button, tap where a note should stand. With a part selected the note stays with that part. Drag a note to move it, tap it to change its words or colour.
 - **Look around:** one finger beside the parts turns the view, two fingers move and zoom.
 - **Supply and generator:** one box for DC, sine, square, triangle, ramp and pulse, with a current limit.
 - **Too much current or heat:** you get a warning with the value and the limit first. After that the part burns out, until you tap *Replace*. You can turn this off in the run settings.

@@ -99,6 +99,27 @@ class BoardTest {
         val now = leads(); val away = Offset(b.orbit.w / 2, b.orbit.h * 0.96f); drag(away, away + Offset(-120f, 0f)); assertTrue(b.orbit.yaw != o.yaw); glass.performTouchInput { pinch(Offset(500f, 400f), Offset(400f, 400f), Offset(700f, 400f), Offset(800f, 400f)) }; assertEquals(now, leads())
         assertTrue(b.setIn()); assertEquals(now, b.project.breadboard.parts.single().leads.getValue("1")); assertEquals(BoardTool.Hand, b.tool); assertEquals(1, b.parts.size); m.undo(); assertEquals(0, b.project.breadboard.parts.size) }
 
+    private fun top(id: PartId) = b.picker.box(id).let { c -> at(V3((c.minOf { it.x } + c.maxOf { it.x }) / 2, c.maxOf { it.y }, (c.minOf { it.z } + c.maxOf { it.z }) / 2)) }
+
+    @Test fun `several parts are picked, grouped, moved, turned and copied as one`() { open(); b.board(BoardType.FULL); rule.waitForIdle(); val x = put("pushbutton", 8f, 4.5f); val y = put("pushbutton", 14f, 4.5f); val z = put("pushbutton", 40f, 4.5f); b.clear(); rule.waitForIdle(); fun bb(id: PartId) = b.project.breadboard.parts.first { it.part == id }
+        fun where(id: PartId) = b.placer.where(bb(id)).x
+        fun ids() = b.parts.map { it.part }.toSet()
+        m.adding = true; rule.waitForIdle(); tap(top(x)); tap(top(y)); assertEquals(setOf(x, y), ids()); tap(top(y)); assertEquals(setOf(x), ids()); tap(top(y))
+        // A frame around the third one adds it, and the view stays where it is.
+        val o = b.orbit; val t = top(z); drag(t + Offset(-90f, -90f), t + Offset(90f, 90f)); assertEquals(o, b.orbit); assertEquals(setOf(x, y, z), ids()); assertNull(b.frame); tap(top(z)); m.join(); m.adding = false; rule.waitForIdle(); assertEquals(setOf(x, y), m.group!!.parts)
+        b.clear(); tap(top(x)); assertEquals(setOf(x, y), ids(), "a tap picks the group"); tap(top(x)); assertEquals(setOf(x), ids(), "a second tap picks the one"); b.clear(); tap(top(y))
+        val was = m.project; val from = where(x) to where(y); val step = at(hole("c", 14)) - at(hole("c", 8)); drag(top(x), top(x) + step); assertEquals(from.first + 6, where(x), 1.1f, m.message); assertEquals(from.second - from.first, where(y) - where(x), 0.01f); assertEquals(setOf(x, y), ids()); m.undo(); assertEquals(was, m.project)
+        b.rotate(); val turned = m.project; assertNotEquals(was.breadboard, turned.breadboard); m.undo()
+        b.clear(); tap(top(x)); b.duplicate(); assertTrue(b.tool is BoardTool.Stamp); assertNull(b.held!!.why); assertEquals(was.breadboard, m.project.breadboard, "nothing changes until it is set in"); assertTrue(b.setIn(), m.message); assertEquals(5, b.project.breadboard.parts.size); assertEquals(2, m.project.circuit.groups.size); assertEquals(2, b.parts.size); assertTrue(ids().none { it == x || it == y }); assertEquals(5, m.project.circuit.parts.values.map { it.refDes }.toSet().size)
+        b.lift(); assertEquals(3, m.project.circuit.parts.size); assertEquals(1, m.project.circuit.groups.size); b.lock(setOf(Thing.OfPart(x)), true); b.clear(); tap(top(y)); val now = m.project; drag(top(y), top(y) + step); assertEquals(now.breadboard, m.project.breadboard, "a locked one holds the others") }
+
+    @Test fun `a highlight and a note lie on the bench, and neither disturbs the circuit`() { open(); b.board(BoardType.HALF); rule.waitForIdle(); val x = put("NE555", 12f, 5.5f); b.clear(); rule.waitForIdle(); tap(top(x)); fun plates() = b.shown(0, 0, 0).count { "${it.id}".startsWith("mark") }
+        assertEquals(0, plates()); val bare = m.project.circuit.bare; m.highlight(HIGHLIGHTS[1].second); assertEquals(1, plates()); assertEquals(bare, m.project.circuit.bare); m.highlight(0); assertEquals(0, plates())
+        b.clear(); b.write(); assertEquals(BoardTool.Write, b.tool); rule.waitForIdle(); tap(at(hole("b", 25))); (m.prompt as Prompt.Words).set("timer\nabout 7 Hz"); m.prompt = null; rule.waitForIdle(); fun note() = b.project.breadboard.notes.single()
+            assertEquals(note().id, b.note); assertEquals(BoardTool.Hand, b.tool)
+        val was = note(); val w = at(b.where(was)) - Offset(0f, 14f); b.clear(); drag(w, w + (at(hole("b", 20)) - at(hole("b", 25)))); assertTrue(note().x in was.x - 7..was.x - 4, "from ${was.x} to ${note().x}"); assertEquals(was.id, b.note); m.undo(); assertEquals(was, note(), "one drag is one step back"); b.paintNote(was.id, 5); assertEquals(5, note().color); b.select(Thing.OfNote(was.id)); b.lift(); assertEquals(0, b.project.breadboard.notes.size)
+        tap(top(x)); b.write(); (m.prompt as Prompt.Words).set("U1"); assertEquals(x, note().part); val foot = b.where(note()); b.select(Thing.OfPart(x)); b.held = b.carryAll(4f, 0f); b.drop(); assertEquals(foot.x + 4 * PITCH, b.where(note()).x, 0.1f) }
+
     @Test fun `what is locked stays put, and its knob still turns`() { open(); b.board(BoardType.HALF); rule.waitForIdle(); val r = put("resistor", 20f, 4f); val id = put("potentiometer", 8f, 9f); fun bb() = b.project.breadboard.parts.first { it.part == id }
         val was = bb(); val body = at(b.placer.where(was).let { V3(it.x * PITCH, TOP + 1f, it.z * PITCH) } + V3(5f, 0f, 3f)); b.lock(setOf(Thing.OfPart(id)), true); rule.waitForIdle(); assertEquals(was.copy(locked = true), bb())
         val o = b.orbit; drag(body, body + Offset(90f, 0f)); assertEquals(was.copy(locked = true), bb()); assertTrue(b.orbit.yaw != o.yaw, "the view turns instead"); b.orbit = o; rule.waitForIdle()

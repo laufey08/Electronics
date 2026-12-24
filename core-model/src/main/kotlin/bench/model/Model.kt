@@ -44,7 +44,11 @@ import kotlinx.serialization.Serializable
     val nets: Map<NetId, Net> = emptyMap(),
     val sheets: Map<SheetId, Sheet> = mapOf(Sheet.ROOT to Sheet(Sheet.ROOT, "Main")),
     val params: List<Param> = emptyList(),
+    val groups: List<PartGroup> = emptyList(),
+    /** Parts that are highlighted, each with its colour. */ val marks: Map<PartId, Int> = emptyMap(),
 )
+/** Parts that belong together in every view, with the [labels] and notes of the drawing that go along. A [color] of 0 is none. */
+@Serializable data class PartGroup(val id: String, val name: String, val parts: Set<PartId>, val labels: Set<String> = emptySet(), val color: Int = 0)
 
 // ---- Schematic: positions are whole grid units, y grows downwards ----
 
@@ -98,8 +102,10 @@ import kotlinx.serialization.Serializable
 @Serializable data class Jumper(val id: String, val a: Hole, val b: Hole, val color: Int, /** In holes, from the first end to the second. */ val bends: List<Pt> = emptyList(), val height: Int = 6)
 /** A probe of an instrument, touching a hole. [id] is CH1 to CH4 for the oscilloscope, RED and BLACK for the multimeter, D0 to D7 for the logic analyser, IN and OUT for the Bode plotter. */
 @Serializable data class Probe(val id: String, val at: Hole)
+/** A note that stands on the bench, at a place in holes, or, with a [part], so far from the middle of that part. */
+@Serializable data class BenchNote(val id: String, val text: String, val x: Int, val y: Int, val part: PartId? = null, val color: Int = 0)
 @Serializable data class BreadboardLayout(
-    val boards: List<Board> = emptyList(), val parts: List<BbPart> = emptyList(), val jumpers: List<Jumper> = emptyList(), val probes: List<Probe> = emptyList(),
+    val boards: List<Board> = emptyList(), val parts: List<BbPart> = emptyList(), val jumpers: List<Jumper> = emptyList(), val probes: List<Probe> = emptyList(), val notes: List<BenchNote> = emptyList(),
 )
 
 // ---- PCB: whole nanometres ----

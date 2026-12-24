@@ -309,27 +309,44 @@ class Editor(private val lib: PartSource) {
         return ports.fold(p.circuit.sheets.keys.fold(q, ::tidy), ::syncPorts)
     }
 
-    /** What was copied. It is a small project of its own, so it can be pasted into another project. */
-    fun copy(p: Project, sel: Set<Item>): Project {
-        val ids = sel.filterIsInstance<Item.Sym>().mapTo(HashSet()) { it.part }
-        return Project("clip", "Clipboard", Circuit(p.circuit.parts.filterKeys { it in ids }, sheets = p.circuit.sheets, params = p.circuit.params), SchematicLayout(p.schematic.symbols.filter { it.part in ids }, p.schematic.wires.filter { Item.W(it.id) in sel },
-            p.schematic.labels.filter { Item.L(it.id) in sel }, p.schematic.directives.filter { Item.D(it.id) in sel }, p.schematic.buses.filter { Item.B(it.id) in sel }), models = p.models)
-    }
+    /** The parts of whole groups, their labels, and the wires that run only between them: what a tap on a group picks. */
+    fun whole(p: Project, parts: Set<PartId>, words: Set<String> = emptySet(), mates: Boolean = true): Set<Item> { val ids = if (mates) p.circuit.withMates(parts) else parts; val sch = p.schematic; val names = words + p.circuit.groups.filter { g -> ids.containsAll(g.parts) }.flatMap { it.labels }; val out = LinkedHashSet<Item>()
+        sch.symbols.filter { it.part in ids }.mapTo(out) { Item.Sym(it.part, it.unit) }; for (i in ids) if (sch.symbols.none { it.part == i }) out += Item.Sym(i, 0); sch.labels.filter { it.id in names }.mapTo(out) { Item.L(it.id) }; sch.directives.filter { it.id in names }.mapTo(out) { Item.D(it.id) }
+        for (sheet in out.filterIsInstance<Item.Sym>().mapNotNull { i -> sch.symbols.firstOrNull { it.part == i.part }?.sheet }.toSet()) { val ends = pinPositions(p.circuit, sch, lib, sheet).filter { it.first.part in ids }.mapTo(HashSet()) { it.second } + sch.labels.filter { it.id in names && it.sheet == sheet }.map { it.at }
+            // A wire stays while both its ends hold on to something of the group. What dangles is cut back to the last junction.
+            var w = sch.wires.filter { it.sheet == sheet }; while (true) { val n = w.flatMap { listOf(it.a, it.b) }.groupingBy { it }.eachCount(); val k = w.filter { x -> listOf(x.a, x.b).all { it in ends || n.getValue(it) > 1 } }; if (k.size == w.size) break; w = k }
+            val on = HashSet(ends); do { val more = w.filter { (it.a in on) != (it.b in on) }; more.forEach { on += it.a; on += it.b } } while (more.isNotEmpty()); w.filter { it.a in on }.mapTo(out) { Item.W(it.id) } }
+        return out }
+    /** A group of what is selected. */
+    fun group(p: Project, sel: Set<Item>): Project = p.group(sel.filterIsInstance<Item.Sym>().mapTo(LinkedHashSet()) { it.part }, sel.mapNotNullTo(LinkedHashSet()) { (it as? Item.L)?.id ?: (it as? Item.D)?.id })
 
-    fun paste(p: Project, clip: Project, by: Pt, sheet: SheetId): Pair<Project, Set<Item>> {
-        var q = p; val sel = LinkedHashSet<Item>(); val ids = HashMap<PartId, PartId>()
-        for (part in clip.circuit.parts.values) {
+    /** What was copied, with its place in every view. It is a small project of its own, so it can be pasted into another project. */
+    fun copy(p: Project, sel: Set<Item>): Project {
+        val ids = sel.filterIsInstance<Item.Sym>().mapTo(HashSet()) { it.part }; val words = sel.mapNotNull { (it as? Item.L)?.id ?: (it as? Item.D)?.id }.toSet()
+        return Project("clip", "Clipboard", Circuit(p.circuit.parts.filterKeys { it in ids }, sheets = p.circuit.sheets, params = p.circuit.params, groups = p.circuit.groups.filter { ids.containsAll(it.parts) }.map { it.copy(labels = it.labels.intersect(words)) }, marks = p.circuit.marks.filterKeys { it in ids }), SchematicLayout(p.schematic.symbols.filter { it.part in ids }, p.schematic.wires.filter { Item.W(it.id) in sel },
+            p.schematic.labels.filter { Item.L(it.id) in sel }, p.schematic.directives.filter { Item.D(it.id) in sel }, p.schematic.buses.filter { Item.B(it.id) in sel }), p.breadboard.only(ids), models = p.models)
+    }
+    /** Takes copies of parts into a project, with their models and highlights, but without a place in any view. Gives the new name of each. */
+    fun adopt(p: Project, clip: Project, only: Set<PartId>, sheet: SheetId): Pair<Project, Map<PartId, PartId>> { var q = p; val ids = LinkedHashMap<PartId, PartId>()
+        for (part in clip.circuit.parts.values) { if (part.id !in only) continue
             val own = part.definition.v.removePrefix(Sheet.PREFIX)
             if (part.definition.v.startsWith(Sheet.PREFIX) && (SheetId(own) !in p.circuit.sheets || p.id != clip.id && own == sheet.v)) continue // the sheet it uses is not in this project
             val id = freePart(q); ids[part.id] = id
-            q = q.copy(circuit = q.circuit.copy(parts = q.circuit.parts + (id to part.copy(id = id, sheet = sheet, refDes = freeRef(q, part.refDes.trimEnd { it.isDigit() }.ifEmpty { "X" })))))
+            q = q.copy(circuit = q.circuit.copy(parts = q.circuit.parts + (id to part.copy(id = id, sheet = sheet, refDes = freeRef(q, part.refDes.trimEnd { it.isDigit() }.ifEmpty { "X" }))), marks = q.circuit.marks + (clip.circuit.marks[part.id]?.let { mapOf(id to it) } ?: emptyMap())))
         }
+        val have = p.models.map { it.file }.toSet(); return q.copy(models = q.models + clip.models.filter { it.file !in have && it !in p.models }) to ids }
+    /** Copies of groups are groups as well. [words] are the new names of labels and notes. */
+    fun regroup(p: Project, clip: Project, ids: Map<PartId, PartId>, words: Map<String, String> = emptyMap()): Project = clip.circuit.groups.fold(p) { q, g -> val parts = g.parts.mapNotNullTo(LinkedHashSet()) { ids[it] }; if (parts.isEmpty()) return@fold q
+        val r = q.group(parts, g.labels.mapNotNullTo(LinkedHashSet()) { words[it] }); val n = r.circuit.groups.last(); if (n.parts != parts) q else r.regroup(n.id) { it.copy(color = g.color, name = if (Regex("Group \\d+").matches(g.name)) it.name else g.name) } }
+
+    fun paste(p: Project, clip: Project, by: Pt, sheet: SheetId): Pair<Project, Set<Item>> {
+        val sel = LinkedHashSet<Item>(); val words = HashMap<String, String>(); val (start, ids) = adopt(p, clip, clip.schematic.symbols.mapTo(HashSet()) { it.part }, sheet); var q = start
         for (s in clip.schematic.symbols) { val id = ids[s.part] ?: continue; q = q.sch { copy(symbols = symbols + SchSymbol(id, s.unit, sheet, s.place.copy(at = s.place.at + by))) }; sel += Item.Sym(id, s.unit) }
         for (w in clip.schematic.wires) { val id = freeId(q, "w"); q = q.sch { copy(wires = wires + Wire(id, sheet, w.a + by, w.b + by)) }; sel += Item.W(id) }
-        for (l in clip.schematic.labels) { val id = freeId(q, "l"); q = q.sch { copy(labels = labels + l.copy(id = id, sheet = sheet, at = l.at + by)) }; sel += Item.L(id) }
-        for (d in clip.schematic.directives) { val id = freeId(q, "d"); q = q.sch { copy(directives = directives + d.copy(id = id, sheet = sheet, at = d.at + by)) }; sel += Item.D(id) }
+        for (l in clip.schematic.labels) { val id = freeId(q, "l"); q = q.sch { copy(labels = labels + l.copy(id = id, sheet = sheet, at = l.at + by)) }; sel += Item.L(id); words[l.id] = id }
+        for (d in clip.schematic.directives) { val id = freeId(q, "d"); q = q.sch { copy(directives = directives + d.copy(id = id, sheet = sheet, at = d.at + by)) }; sel += Item.D(id); words[d.id] = id }
         for (b in clip.schematic.buses) { val id = freeId(q, "b"); q = q.sch { copy(buses = buses + BusLine(id, sheet, b.a + by, b.b + by)) }; sel += Item.B(id) }
-        val have = p.models.map { it.file }.toSet(); q = q.copy(models = q.models + clip.models.filter { it.file !in have && it !in p.models })
+        q = regroup(q, clip, ids, words)
         return over(cut(q, sheet), sheet, q.schematic.symbols.filter { Item.Sym(it.part, it.unit) in sel }) to sel
     }
 

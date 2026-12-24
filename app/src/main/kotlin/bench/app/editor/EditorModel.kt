@@ -18,11 +18,13 @@ sealed interface Tool {
 /** A finished simulation with the circuit it belongs to, since the drawing may change afterwards. */
 class Done(val id: Int, val command: String, val project: Project, val result: SimResult, val seconds: Double) {
     /** Whether anything that the result depends on has been edited since. */
-    fun stale(now: Project) = now.circuit != project.circuit || now.schematic.directives != project.schematic.directives || now.models != project.models
+    fun stale(now: Project) = now.circuit.bare != project.circuit.bare || now.schematic.directives != project.schematic.directives || now.models != project.models
 }
 
 /** What a dialog is asking for. */
 sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val old: Label? = null) : Prompt; data class Note(val at: Pt, val old: Directive? = null) : Prompt; data class Rename(val old: String) : Prompt; data object Sheet : Prompt; data class Keep(val part: PartId) : Prompt; data class Edit(val part: PartId, val key: String) : Prompt
+    /** A few words, such as a name or a note. */ class Words(val title: String, val about: String, val now: String, val lines: Int = 1, val set: (String) -> Unit) : Prompt
+    /** The colour that the selected parts are highlighted with. */ data object Highlight : Prompt
     /** A number in [unit], from the keypad. */ class Number(val title: String, val unit: String, val now: String, val range: ClosedFloatingPointRange<Double>, val set: (Double) -> Unit) : Prompt }
 
 /** The views of the one shared circuit. */
@@ -59,7 +61,7 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
 
     // ---- Editing ----
 
-    fun edit(label: String, group: Any? = null, f: (Project) -> Project) { val next = f(project); if (next == project) return; history.apply(label, next.withNets(s.library), group); sync(); autosave() }
+    fun edit(label: String, group: Any? = null, f: (Project) -> Project) { val next = f(project); if (next == project) return; history.apply(label, next.withNets(s.library).pruned(), group); sync(); autosave() }
     private fun sync() { project = history.now; undoLabel = history.undoLabel; redoLabel = history.redoLabel
         val parts = project.circuit.parts; if (sheet !in project.circuit.sheets) sheet = Sheet.ROOT
         val sch = project.schematic; val w = sch.wires.mapTo(HashSet()) { it.id }; val l = sch.labels.mapTo(HashSet()) { it.id }; val d = sch.directives.mapTo(HashSet()) { it.id }; val b = sch.buses.mapTo(HashSet()) { it.id }
@@ -81,6 +83,22 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
     /** Whether sheet [outer] contains, at any depth, an instance of sheet [inner]. */
     private fun inside(outer: String, inner: String, depth: Int = 0): Boolean = depth < 50 && project.circuit.parts.values.filter { it.sheet.v == outer && it.definition.v.startsWith(Sheet.PREFIX) }.any { val d = it.definition.v.removePrefix(Sheet.PREFIX); d == inner || inside(d, inner, depth + 1) }
 
+    // ---- Several parts together ----
+
+    /** The group that is selected as a whole. */
+    val group by derivedStateOf { val ids = selectedParts.mapTo(HashSet()) { it.id }; project.circuit.groups.firstOrNull { it.parts == ids } }
+    val grouped by derivedStateOf { selectedParts.any { project.circuit.groupOf(it.id) != null } }
+    /** What belongs to an item: itself, or its whole group with the wires in between. */
+    fun whole(i: Item): Set<Item> { val g = when (i) { is Item.Sym -> project.circuit.groupOf(i.part); is Item.L -> project.circuit.groups.firstOrNull { i.id in it.labels }; is Item.D -> project.circuit.groups.firstOrNull { i.id in it.labels }; else -> null } ?: return setOf(i); return ed.whole(project, g.parts) }
+    /** A tap picks the whole group, and a second tap just the one thing in it. */
+    fun pick(i: Item, add: Boolean = false) { val w = whole(i); selection = if (add) (if (i in selection) selection - w else selection + w) else if (w.size > 1 && selection == w) setOf(i) else w }
+    fun join() { val sel = selection; if (selectedParts.size + sel.count { it is Item.L || it is Item.D } < 2 || selectedParts.isEmpty()) { message = "Select two or more parts first"; return }; edit("Group") { ed.group(it, sel) }; message = "Grouped. A tap on one picks them all, another tap just that one." }
+    fun part() { val ids = selectedParts.mapTo(HashSet()) { it.id }; edit("Ungroup") { it.ungroup(ids) } }
+    fun nameGroup() { val g = group ?: return; prompt = Prompt.Words("Name of the group", "It is shown beside the group in both views.", g.name) { n -> if (n.isNotBlank()) edit("Name a group") { p -> p.regroup(g.id) { it.copy(name = n.trim().take(60)) } } } }
+    fun highlight(color: Int) { val ids = selectedParts.mapTo(HashSet()) { it.id }; edit(if (color == 0) "Remove highlight" else "Highlight") { it.mark(ids, color) } }
+    /** What is copied in one view can be pasted in the other, if the parts have a place there. */
+    val clipboard get() = clip
+
     /** What is selected and locked in place, and the rest, which may move. */
     val locked by derivedStateOf { ed.locked(project, selection) }
     val loose get() = selection - locked
@@ -94,10 +112,12 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
     fun nudge(d: Pt) { val sel = free(); if (sel.isNotEmpty()) edit("Move", "nudge") { ed.move(it, sel, d, sheet) } }
     fun align(a: Editor.Align) { val sel = free(); edit("Align") { ed.align(it, sel, a, sheet) } }
     fun selectAll() { selection = draw.inside(project, sheet, Box(-1e6, -1e6, 1e6, 1e6)) }
-    fun copy() { if (selection.isNotEmpty()) { clip = ed.copy(project, selection); message = "Copied" } }
+    fun copy() { if (selection.isNotEmpty()) { clip = ed.copy(project, taken()); message = "Copied" } }
+    /** On the bench only parts are picked, so the wires of the drawing are added here. */
+    fun taken() = if (face == Face.BOARD) ed.whole(project, selectedParts.mapTo(HashSet()) { it.id }, mates = false) else selection
     fun cut() { copy(); delete() }
     val canPaste get() = clip != null
-    fun paste(at: Pt?) { val c = clip ?: return; val b = draw.extents(c, c.schematic.symbols.firstOrNull()?.sheet ?: c.schematic.wires.firstOrNull()?.sheet ?: c.schematic.labels.firstOrNull()?.sheet ?: Sheet.ROOT)
+    fun paste(at: Pt?) { val c = clip ?: return; if (c.schematic == SchematicLayout()) { message = "These parts are only on the breadboard, so there is nothing to paste here"; return }; val b = draw.extents(c, c.schematic.symbols.firstOrNull()?.sheet ?: c.schematic.wires.firstOrNull()?.sheet ?: c.schematic.labels.firstOrNull()?.sheet ?: Sheet.ROOT)
         val by = if (at != null && b != null) Pt(at.x - b.cx.toInt(), at.y - b.cy.toInt()) else Pt(4, 4); var sel: Set<Item> = emptySet(); edit("Paste") { p -> ed.paste(p, c, by, sheet).also { sel = it.second }.first }; selection = sel; tool = Tool.Select }
     fun duplicate() { if (selection.isEmpty()) return; val c = ed.copy(project, selection); var sel: Set<Item> = emptySet(); edit("Duplicate") { p -> ed.paste(p, c, Pt(4, 4), sheet).also { sel = it.second }.first }; selection = sel }
 

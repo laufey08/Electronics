@@ -4,7 +4,7 @@ import bench.model.*
 import kotlin.math.*
 
 /** What can be touched on the bench. */
-sealed interface Thing { data class OfProbe(val id: String) : Thing; data class OfPart(val id: PartId) : Thing; data class OfWire(val id: String) : Thing; data class OfBoard(val id: String) : Thing }
+sealed interface Thing { data class OfProbe(val id: String) : Thing; data class OfPart(val id: PartId) : Thing; data class OfWire(val id: String) : Thing; data class OfBoard(val id: String) : Thing; data class OfNote(val id: String) : Thing }
 
 /** Everything to be drawn for one thing. */
 class Drawn(val thing: Thing, val pieces: List<Piece>)

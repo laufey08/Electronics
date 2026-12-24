@@ -30,8 +30,10 @@ import kotlin.math.*
 @Stable class Viewport(private val density: Float) {
     var scale by mutableFloatStateOf(9f * density); var ox by mutableFloatStateOf(0f); var oy by mutableFloatStateOf(0f); var size by mutableStateOf(IntSize.Zero)
     val min get() = 1.2f * density; val max get() = 60f * density
-    fun x(px: Float) = ((px - ox) / scale).toDouble(); fun y(py: Float) = ((py - oy) / scale).toDouble()
-    fun px(x: Double) = (x * scale + ox).toFloat(); fun py(y: Double) = (y * scale + oy).toFloat()
+    fun x(px: Float) = ((px - ox) / scale).toDouble()
+        fun y(py: Float) = ((py - oy) / scale).toDouble()
+    fun px(x: Double) = (x * scale + ox).toFloat()
+        fun py(y: Double) = (y * scale + oy).toFloat()
     fun zoom(by: Float, at: Offset) { val s = (scale * by).coerceIn(min, max); ox = at.x - (at.x - ox) * s / scale; oy = at.y - (at.y - oy) * s / scale; scale = s }
     /** What is visible, in grid steps. */
     val box get() = Box(x(0f), y(0f), x(size.width.toFloat()), y(size.height.toFloat()))
@@ -90,6 +92,7 @@ private enum class Mode { WAIT, PAN, MOVE, BOX, WIRE, PLACE, DONE, TURN, PROBE }
         }
     }) {
         drawRect(c.mat); dots(v, c)
+        sheetGroups(m, v, c, words, type, drag)
         val u = v.scale / CanvasPen.U.toFloat()
         drawIntoCanvas { cv -> val n = cv.nativeCanvas
             fun play(pic: Picture?, dx: Float = 0f, dy: Float = 0f) { if (pic == null) return; n.save(); n.translate(v.ox + dx, v.oy + dy); n.scale(u, u); pic.draw(n); n.restore() }
@@ -140,7 +143,7 @@ private suspend fun AwaitPointerEventScope.gesture(m: EditorModel, v: Viewport, 
                     isPen && !erase && (m.tool == Tool.Select || m.tool == Tool.Probe) && m.connects(g0) && item !in m.selection -> Mode.WIRE.also { m.path = listOf(g0) }
                     // A locked part is like the paper: a drag that starts on it moves the view.
                     m.tool == Tool.Select && item != null && m.ed.locked(m.project, setOf(item)).isNotEmpty() -> Mode.PAN
-                    m.tool == Tool.Select && item != null -> Mode.MOVE.also { if (item !in m.selection) m.selection = if (m.adding || mods.isShiftPressed) m.selection + item else setOf(item); haptics.tick() }
+                    m.tool == Tool.Select && item != null -> Mode.MOVE.also { if (item !in m.selection) m.selection = if (m.adding || mods.isShiftPressed) m.selection + m.whole(item) else m.whole(item); haptics.tick() }
                     m.tool == Tool.Select -> Mode.BOX; else -> Mode.PAN }
                 when (mode) {
                     Mode.PAN -> { if (last != Offset.Unspecified) { v.ox += o.x - last.x; v.oy += o.y - last.y; moved += (o - last).getDistance() } }
@@ -155,7 +158,7 @@ private suspend fun AwaitPointerEventScope.gesture(m: EditorModel, v: Viewport, 
     when (mode) {
         Mode.PAN -> if (fingers >= 2 && quick && moved < slop * 1.5f) { haptics.done(); if (fingers == 2) m.undo() else m.redo() }
         Mode.MOVE -> if (by != Pt(0, 0)) m.drop(by)
-        Mode.BOX -> { val f = m.draw.inside(m.project, m.sheet, Box(v.x(min(start.x, end.x)), v.y(min(start.y, end.y)), v.x(max(start.x, end.x)), v.y(max(start.y, end.y)))); m.selection = if (m.adding || mods.isShiftPressed) m.selection + f else f; if (f.isNotEmpty()) haptics.done() }
+        Mode.BOX -> { val f = m.draw.inside(m.project, m.sheet, Box(v.x(min(start.x, end.x)), v.y(min(start.y, end.y)), v.x(max(start.x, end.x)), v.y(max(start.y, end.y)))).let { l -> l + l.flatMap(m::whole) }; m.selection = if (m.adding || mods.isShiftPressed) m.selection + f else f; if (f.isNotEmpty()) haptics.done() }
         Mode.WIRE -> { val g = grid(end); val pts = m.path + m.route(m.path.last(), g).drop(1); m.finishWire(pts); if (m.connects(g)) haptics.done() }
         Mode.PLACE -> { val t = m.tool as Tool.Place; m.place(t.def, Pt(v.x(end.x).roundToInt(), v.y(end.y).roundToInt()), t.rot, t.mirror, t.saved); haptics.done() }
         Mode.PROBE -> if (m.leads.put((m.tool as Tool.Touch).probe, v.x(end.x), v.y(end.y), hit(end))) { if (held != null) m.choose(was.takeIf { it !is Tool.Touch } ?: Tool.Select); haptics.done() }
@@ -166,9 +169,9 @@ private suspend fun AwaitPointerEventScope.gesture(m: EditorModel, v: Viewport, 
 
 private fun tap(m: EditorModel, o: Offset, g: Pt, item: Item?, add: Boolean, v: Viewport, h: Haptics) {
     val lever = (item as? Item.Sym)?.takeIf { !add && !m.adding && (m.tool == Tool.Select || m.tool == Tool.Probe) }?.let { m.lever(it.part) }
-    if (lever != null) { m.flip((item as Item.Sym).part, lever); if (m.tool == Tool.Select) m.selection = setOf(item); h.done(); return }
+    if (lever != null) { m.flip((item as Item.Sym).part, lever); if (m.tool == Tool.Select) m.pick(item); h.done(); return }
     when (val t = m.tool) {
-        Tool.Select -> { m.selection = if (item == null) emptySet() else if (add || m.adding) (if (item in m.selection) m.selection - item else m.selection + item) else setOf(item); if (item != null) h.tick() }
+        Tool.Select -> { if (item == null) m.selection = emptySet() else m.pick(item, add || m.adding); if (item != null) h.tick() }
         Tool.Probe -> { m.probe(item, g); h.tick() }
         is Tool.Touch -> if (m.leads.put(t.probe, v.x(o.x).toDouble(), v.y(o.y).toDouble(), item)) h.done()
         Tool.Wire, Tool.Bus -> if (m.path.isEmpty()) m.path = listOf(g) else { val pts = m.path + m.route(m.path.last(), g).drop(1); if (g == m.path.last() || m.connects(g)) { m.finishWire(pts); h.done() } else m.path = pts }
