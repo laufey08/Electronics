@@ -39,6 +39,8 @@ class ScreensTest {
     @Test fun editorTablet() { val m = example("ce"); show { EditorScreen(m) {} }; shot("editor"); m.go(); shot("editor-results"); rule.runOnIdle { m.wave.a = 1.2e-3; m.wave.b = 1.7e-3 }; shot("editor-cursors"); rule.runOnIdle { m.wave.view = View.SPECTRUM }; rule.waitForIdle(); Thread.sleep(800); shot("editor-spectrum") }
     @Test fun editorDark() { val m = example("filter"); show(Look(ThemeChoice.DARK, haptics = false)) { EditorScreen(m) {} }; m.go(); shot("editor-dark") }
     @Test @Config(qualifiers = PHONE) fun editorPhone() { val m = example("blink"); show { EditorScreen(m) {} }; shot("phone-editor"); m.go(); shot("phone-results") }
+    @Test @Config(qualifiers = UPRIGHT) fun editorUpright() { val m = example("ce"); show { EditorScreen(m) {} }; shot("upright-editor"); m.go(); shot("upright-results") }
+    @Test @Config(qualifiers = HALF) fun editorHalfScreen() { val m = example("ce"); show { EditorScreen(m) {} }; shot("half-editor"); m.go(); shot("half-results") }
     @Test fun selection() { val m = example("bridge"); show { EditorScreen(m) {} }; rule.runOnIdle { m.showPart("D1") }; shot("editor-selected"); rule.onNodeWithContentDescription("Analysis setup").performClick(); shot("setup") }
     @Test fun gallery() { show { GalleryScreen {} }; shot("gallery") }
     @Test fun settings() { show(Look(ThemeChoice.DARK, haptics = false)) { SettingsScreen(s, {}) {} }; shot("settings-dark") }
@@ -49,7 +51,8 @@ class ScreensTest {
 
     companion object { private val engine by lazy { HostEngine() } }
 }
-const val TABLET = "w1280dp-h820dp-land-mdpi"; const val PHONE = "w393dp-h851dp-port-xhdpi"
+/** The Xiaomi Pad 7: 3200 x 2136 pixels, 3:2. Its default scale is taken as 2.5; the user can change it. */
+const val TABLET = "w1280dp-h854dp-land-mdpi"; const val UPRIGHT = "w854dp-h1280dp-port-mdpi"; const val HALF = "w636dp-h854dp-port-mdpi"; const val PHONE = "w393dp-h851dp-port-xhdpi"
 
 /** The desktop build of the same engine, in this process instead of the app's ":sim" process. */
 class HostEngine : DeckRunner { private val e by lazy { System.loadLibrary("benchsim"); SpiceEngine(File(System.getProperty("bench.codemodels")!!).listFiles()!!.filter { it.name.endsWith(".so") && it.name.startsWith("libcm_") || it.name.endsWith(".cm") }.map { it.path }.sorted()) }

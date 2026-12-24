@@ -42,7 +42,9 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 SchematicCanvas(m, v, { o, i, g -> if (i != null && i !in m.selection) m.selection = setOf(i); menu = Triple(o, i, g) })
                 CanvasMenu(m, menu, v) { menu = null }
-                if (wide) { SidePanel(left, true, top + 68.dp) { LibraryPanel(m, Modifier.fillMaxSize()) { m.choose(Tool.Place(it.id)) } }; SidePanel(right, false, top + 68.dp) { Inspector(m, Modifier.fillMaxSize()) } }
+                // On an upright tablet the toolbar reaches under the panels, so they stop above it.
+                val under = if (roomy) 12.dp else if (m.tool == Tool.Select && m.selection.isEmpty()) 76.dp else 138.dp
+                if (wide) { SidePanel(left, true, top + 68.dp, under) { LibraryPanel(m, Modifier.fillMaxSize()) { m.choose(Tool.Place(it.id)) } }; SidePanel(right, false, top + 68.dp, under) { Inspector(m, Modifier.fillMaxSize()) } }
                 Tools(m, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).then(if (wide && m.showResults) Modifier else Modifier.navigationBarsPadding()), wide, roomy, { panel = Panel.LIBRARY }) { panel = Panel.INSPECTOR }
             }
             if (wide && m.showResults) { Grip { d -> share = (share - with(dens) { d.toDp() } / height).coerceIn(0.2f, 0.8f) }; Results(m, Modifier.fillMaxWidth().height(resultsH).navigationBarsPadding()) { m.showResults = false } } }
@@ -57,9 +59,9 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
     }
 }
 
-@Composable private fun BoxScope.SidePanel(open: Boolean, start: Boolean, top: Dp, content: @Composable () -> Unit) {
+@Composable private fun BoxScope.SidePanel(open: Boolean, start: Boolean, top: Dp, bottom: Dp, content: @Composable () -> Unit) {
     val x by animateFloatAsState(if (open) 0f else 1f, Bench.motion.settle(), label = "panel"); if (x > 0.99f) return
-    Box(Modifier.align(if (start) Alignment.TopStart else Alignment.TopEnd).padding(start = 12.dp, end = 12.dp, top = top, bottom = 12.dp).width(300.dp).fillMaxHeight().graphicsLayer { translationX = (if (start) -1 else 1) * x * 330.dp.toPx() }.shadow(10.dp, RoundedCornerShape(Round.bar)).clip(RoundedCornerShape(Round.bar)).background(Bench.c.surface)) { content() } }
+    Box(Modifier.align(if (start) Alignment.TopStart else Alignment.TopEnd).padding(start = 12.dp, end = 12.dp, top = top, bottom = bottom).width(300.dp).fillMaxHeight().graphicsLayer { translationX = (if (start) -1 else 1) * x * 330.dp.toPx() }.shadow(10.dp, RoundedCornerShape(Round.bar)).clip(RoundedCornerShape(Round.bar)).background(Bench.c.surface)) { content() } }
 
 @Composable private fun Grip(onDrag: (Float) -> Unit) { val move by rememberUpdatedState(onDrag); Box(Modifier.fillMaxWidth().height(22.dp).background(Bench.c.surface).draggable(rememberDraggableState { move(it) }, Orientation.Vertical).semantics { contentDescription = "Resize results"; customActions = listOf(CustomAccessibilityAction("Larger") { move(-120f); true }, CustomAccessibilityAction("Smaller") { move(120f); true }) }, Alignment.Center) { Box(Modifier.size(38.dp, 5.dp).clip(CircleShape).background(Bench.c.line)) } }
 

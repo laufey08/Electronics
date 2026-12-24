@@ -73,8 +73,10 @@ object Decimate {
 object Ticks {
     fun linear(from: Double, to: Double, about: Int): List<Double> {
         if (!(to > from) || !(to - from).isFinite()) return emptyList()
-        val raw = (to - from) / about.coerceAtLeast(1); val p = Math.pow(10.0, Math.floor(Math.log10(raw))); val step = listOf(1.0, 2.0, 5.0, 10.0).first { it * p >= raw * 0.999 } * p
-        val first = Math.ceil(from / step - 1e-9).toLong(); val last = Math.floor(to / step + 1e-9).toLong(); return (first..last).map { val v = it * step; if (Math.abs(v) < step * 1e-9) 0.0 else v }
+        val raw = (to - from) / about.coerceAtLeast(1); val p = Math.pow(10.0, Math.floor(Math.log10(raw))); val steps = listOf(0.5, 1.0, 2.0, 5.0, 10.0); val i = steps.indices.first { it > 0 && steps[it] * p >= raw * 0.999 }
+        fun at(step: Double) = (Math.ceil(from / step - 1e-9).toLong()..Math.floor(to / step + 1e-9).toLong()).map { val v = it * step; if (Math.abs(v) < step * 1e-9) 0.0 else v }
+        // A range such as -480 to 490 would otherwise show nothing but 0.
+        return at(steps[i] * p).takeIf { it.size >= minOf(3, about) } ?: at(steps[i - 1] * p)
     }
     /** Whole decades, with [minor] marks at 2 to 9 when few decades are visible. Input and output are the values themselves. */
     fun log(from: Double, to: Double): Pair<List<Double>, List<Double>> {

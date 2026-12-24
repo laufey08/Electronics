@@ -27,8 +27,11 @@ class Nav(app: android.app.Application) : AndroidViewModel(app) {
 
 class MainActivity : ComponentActivity() {
     private val nav by viewModels<Nav>()
-    override fun onCreate(state: Bundle?) { super.onCreate(state); enableEdgeToEdge(); if (state == null) intent?.data?.let(nav::receive)
+    override fun onCreate(state: Bundle?) { super.onCreate(state); enableEdgeToEdge(); fastest(); if (state == null) intent?.data?.let(nav::receive)
         setContent { val look by nav.s.settings.look.collectAsState(null); look?.let { l -> BenchTheme(l) { Root(nav) } } } }
+    /** Asks for the fastest refresh the screen has at its present size: 144 Hz on a Xiaomi Pad 7. Some tablets otherwise hold new apps at 60. */
+    private fun fastest() { val d = if (android.os.Build.VERSION.SDK_INT >= 30) display else @Suppress("DEPRECATION") windowManager.defaultDisplay; val now = d?.mode ?: return
+        d.supportedModes.filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }.maxByOrNull { it.refreshRate }?.let { best -> window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId } } }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); intent.data?.let(nav::receive) }
     override fun onStop() { super.onStop(); nav.editor?.saveNow() }
 }

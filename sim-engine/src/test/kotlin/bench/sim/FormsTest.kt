@@ -16,5 +16,5 @@ class DecimateTest {
         val xs = d.filterIndexed { i, _ -> i % 2 == 0 }; assertEquals(xs.sorted(), xs)
     }
     @Test fun `zoomed in, the real points are used and the line leaves the screen`() { val d = Decimate.columns(DoubleArray(100) { it.toDouble() }, DoubleArray(100) { it * 2.0 }, 10.5, 12.5, 500); assertEquals(listOf(10.0, 20.0, 11.0, 22.0, 12.0, 24.0, 13.0, 26.0), d.toList()) }
-    @Test fun ticks() { assertEquals(listOf(0.0, 2.0, 4.0, 6.0, 8.0, 10.0), Ticks.linear(0.0, 10.0, 5)); assertEquals(listOf(1.0, 10.0, 100.0), Ticks.log(1.0, 100.0).first) }
+    @Test fun ticks() { assertEquals(listOf(-400.0, -200.0, 0.0, 200.0, 400.0), Ticks.linear(-480.0, 490.0, 4)); assertEquals(listOf(0.0, 2.0, 4.0, 6.0, 8.0, 10.0), Ticks.linear(0.0, 10.0, 5)); assertEquals(listOf(1.0, 10.0, 100.0), Ticks.log(1.0, 100.0).first) }
 }
