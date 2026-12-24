@@ -18,7 +18,7 @@ These are the things a computer without a screen, pen or graphics chip cannot ju
 
 **New in 0.2.0**
 
-14. **Open the 555 LED blinker and press play.** The LED should flash about seven times a second and balls should run along the wires. Set the speed ten times slower.
+14. **Open the 555 LED blinker and press play.** The LED should flash about seven times a second and light should run inside the wires. Set the speed ten times slower.
 15. **Hold the pen above a wire.** Its name and voltage should appear.
 16. **Gauge button:** put red on the 555's OUT pin and black on ground, then try the oscilloscope's channel 1 and *Fit signal*. About 6.8 Hz.
 17. **Turn a potentiometer while it runs.** The plate should show which side shrinks.

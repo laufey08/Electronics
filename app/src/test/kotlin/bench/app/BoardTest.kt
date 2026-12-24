@@ -1,6 +1,7 @@
 package bench.app
 
 import android.app.Application
+import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -27,7 +28,7 @@ import kotlin.test.Test
 class BoardTest {
     @get:Rule val rule = createComposeRule()
     private lateinit var m: EditorModel; private lateinit var b: BoardModel; private var menus = 0
-    private fun open(p: Project = Project("t", "Test")) { m = EditorModel(Services(ApplicationProvider.getApplicationContext(), engine), p); m.face = Face.BOARD; b = BoardModel(m); rule.setContent { BenchTheme(Look(haptics = false)) { BoardView(b, Rect.Zero, { _, _ -> menus++ }) } }; rule.waitForIdle() }
+    private fun open(p: Project = Project("t", "Test"), inset: () -> Rect = { Rect.Zero }) { m = EditorModel(Services(ApplicationProvider.getApplicationContext(), engine), p); m.face = Face.BOARD; b = BoardModel(m); rule.setContent { BenchTheme(Look(haptics = false)) { BoardView(b, inset(), { _, _ -> menus++ }) } }; rule.waitForIdle() }
     private val glass get() = rule.onNodeWithContentDescription("Breadboard,", substring = true)
     private fun at(p: V3) = b.orbit.screen(p)!!.let { Offset(it.x, it.y) }
     private fun hole(row: String, col: Int, board: Int = 0) = Hole(b.project.breadboard.boards[board].id, row, col)
@@ -35,6 +36,9 @@ class BoardTest {
     private fun tap(o: Offset) { glass.performTouchInput { click(o) }; rule.waitForIdle() }
     private fun drag(from: Offset, to: Offset) { glass.performTouchInput { down(from); for (i in 1..10) moveTo(from + (to - from) * (i / 10f)); up() }; rule.waitForIdle() }
     private fun put(def: String, x: Float, z: Float): PartId { val had = m.project.circuit.parts.keys; b.choose(BoardTool.Place(PartDefId(def))); tap(at(V3(x * PITCH, TOP, z * PITCH))); assertNull(m.message); b.choose(BoardTool.Hand); return (m.project.circuit.parts.keys - had).single() }
+
+    @Test fun `fit uses the room that panels leave`() { var inset by mutableStateOf(Rect(0f, 200f, 800f, 200f)); open { inset }; b.board(BoardType.HALF); rule.waitForIdle(); fun edges(): Rect { val (lo, hi) = b.extent; val c = listOf(lo.x, hi.x).flatMap { x -> listOf(lo.y, hi.y).flatMap { y -> listOf(lo.z, hi.z).map { at(V3(x, y, it)) } } }; return Rect(c.minOf { it.x }, c.minOf { it.y }, c.maxOf { it.x }, c.maxOf { it.y }) }
+        val was = edges(); assertTrue(was.right < b.orbit.w - 800, "$was"); inset = Rect(0f, 400f, 0f, 200f); rule.waitForIdle(); b.fitRequest++; rule.waitForIdle(); val now = edges(); assertTrue(now.top >= 399, "$now"); assertEquals(b.orbit.w / 2, now.center.x, 30f) }
 
     @Test fun `build a divider by hand and see what is joined`() { open(); b.board(BoardType.HALF); rule.waitForIdle()
         val r1 = put("resistor", 6f, 9f); val r2 = put("resistor", 14f, 9f); val e1 = b.project.breadboard.parts[0].leads.values.toList(); val e2 = b.project.breadboard.parts[1].leads.values.toList(); assertEquals("c", e1[0].row)

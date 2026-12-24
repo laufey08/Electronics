@@ -22,7 +22,7 @@ Two wires that cross are **not** joined. A wire that ends on another wire is. A 
 **Sheets.** A sheet with ports can be placed as a part on another sheet, so a filter you drew once can be reused.
 
 ## Run
-Press play. The circuit runs until you press stop: LEDs light up, small balls show the current, and knobs and switches work while it runs. This is the same in the schematic and on the breadboard.
+Press play. The circuit runs until you press stop: LEDs light up, pulses of light inside the wires show the current, and knobs and switches work while it runs. This is the same in the schematic and on the breadboard.
 
 A small bar appears while it runs: pause, one step, start again, the speed, and what is shown. Tap the speed for the run settings:
 
@@ -30,7 +30,7 @@ A small bar appears while it runs: pause, one step, start again, the speed, and 
 - **Start**: with empty capacitors, or already settled.
 - **Pause by itself after** a time you choose, and **Detail** for finer or quicker steps.
 
-The eye opens what is shown: current on or off, from + to − or the way the electrons go, balls, dashes or arrows, their speed, wires coloured by voltage, and a name on every node. The marks are a picture, not a measurement: they use a stretched scale.
+The eye opens what is shown: current on or off, from + to − or the way the electrons go, light, balls or dashes, their speed, wires coloured by voltage, and a name on every node. The marks are a picture, not a measurement: they use a stretched scale.
 
 **Turn a knob** and a small plate shows which way its contact moves, which side shrinks (▼) and which grows (▲). Light and temperature sensors show the same.
 
