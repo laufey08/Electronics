@@ -30,7 +30,7 @@ A small bar appears while it runs: pause, one step, start again, the speed, and 
 - **Start**: with empty capacitors, or already settled.
 - **Pause by itself after** a time you choose, and **Detail** for finer or quicker steps.
 
-The eye opens what is shown: current on or off, from + to − or the way the electrons go, light, balls or dashes, their speed, wires coloured by voltage, and a name on every node. The marks are a picture, not a measurement: they use a stretched scale.
+The eye opens what is shown: current on or off, from + to − or the way the electrons go, light, balls or dashes, their colour and speed, wires coloured by voltage, and a name on every node. The marks are a picture, not a measurement: they use a stretched scale.
 
 **Turn a knob** and a small plate shows which way its contact moves, which side shrinks (▼) and which grows (▲). Light and temperature sensors show the same.
 

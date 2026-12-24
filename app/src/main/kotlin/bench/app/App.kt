@@ -39,9 +39,9 @@ data class Place(val dock: Dock = Dock.BOTTOM, val x: Float = 0.02f, val y: Floa
 /** What travels along the wires to show the current. */
 enum class Marks { LIGHT, BALLS, DASHES }
 /** How a running circuit is shown, on the schematic and on the breadboard alike. */
-data class LiveLook(val flow: Boolean = true, /** Follow the electrons, from minus to plus, instead of the usual direction. */ val electrons: Boolean = false, val marks: Marks = Marks.LIGHT, val pace: Float = 1f, /** Colour the wires of the schematic by their voltage. */ val volts: Boolean = false, /** Light, turning and glowing parts. */ val parts: Boolean = true, val names: Boolean = false) {
-    fun save() = listOf(flow, electrons, marks, pace, volts, parts, names).joinToString(";")
-    companion object { fun load(t: String?): LiveLook { val p = t?.split(";")?.takeIf { it.size == 7 } ?: return LiveLook(); return LiveLook(p[0] == "true", p[1] == "true", Marks.entries.firstOrNull { it.name == p[2] } ?: Marks.LIGHT, p[3].toFloatOrNull()?.takeIf { it in 0.1f..5.01f } ?: 1f, p[4] == "true", p[5] == "true", p[6] == "true") } }
+data class LiveLook(val flow: Boolean = true, /** Follow the electrons, from minus to plus, instead of the usual direction. */ val electrons: Boolean = false, val marks: Marks = Marks.LIGHT, val pace: Float = 1f, /** Colour the wires of the schematic by their voltage. */ val volts: Boolean = false, /** Light, turning and glowing parts. */ val parts: Boolean = true, val names: Boolean = false, /** Colour of the current, 0 to 359, and how strong it is; 0 is white. */ val hue: Int = 42, val strength: Int = 100) {
+    fun save() = listOf(flow, electrons, marks, pace, volts, parts, names, hue, strength).joinToString(";")
+    companion object { fun load(t: String?): LiveLook { val p = t?.split(";")?.takeIf { it.size == 9 } ?: return LiveLook(); return LiveLook(p[0] == "true", p[1] == "true", Marks.entries.firstOrNull { it.name == p[2] } ?: Marks.LIGHT, p[3].toFloatOrNull()?.takeIf { it in 0.1f..5.01f } ?: 1f, p[4] == "true", p[5] == "true", p[6] == "true", p[7].toIntOrNull()?.takeIf { it in 0..359 } ?: 42, p[8].toIntOrNull()?.takeIf { it in 0..100 } ?: 100) } }
 }
 
 /** How a circuit runs when nothing in particular is being analysed. The same for both views, and remembered. */

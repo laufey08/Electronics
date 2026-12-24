@@ -1,5 +1,7 @@
 package bench.app
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
@@ -60,6 +62,8 @@ class ScreensTest {
     @Test fun sheetRunning() = running("tablet")
     @Test @Config(qualifiers = SHARP) fun sheetRunningDark() = running("dark", Look(ThemeChoice.DARK, haptics = false))
     @Test @Config(qualifiers = PHONE) fun sheetRunningPhone() = running("phone")
+    @Test @Config(qualifiers = SHARP) fun currentColour() { val l = LiveLook(marks = Marks.DASHES, volts = true, hue = 190, strength = 80); assertEquals(l, LiveLook.load(l.save())); assertEquals(LiveLook(), LiveLook.load("true;false;true;1.0;x")); assertEquals(LiveLook(hue = 42), LiveLook.load("true;false;LIGHT;1.0;false;true;false;999;100"))
+        var look by androidx.compose.runtime.mutableStateOf(LiveLook()); rule.mainClock.autoAdvance = false; show { LookPanel(look) { look = it } }; run(700); rule.onNodeWithContentDescription("Colour").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.53f, height / 2f)) }; run(500); assertTrue(look.hue in 150..230, "$look"); shot("current-colour"); rule.mainClock.autoAdvance = true }
     @Test @Config(qualifiers = SHARP) fun sweeping() { var p = Project("k", "Dimmer"); val e = Editor(s.library); fun put(d: String, x: Int, y: Int, rot: Int = 0, v: String? = null) { p = e.place(p, PartDefId(d), Placement(Pt(x, y), rot), values = v?.let { mapOf("value" to it) }.orEmpty()).first }
         put("vsource", -10, 0, v = "5"); put("potentiometer", 6, 0, v = "10k"); put("ldr", 20, 0); p = e.wire(p, listOf(Pt(-10, -3), Pt(-10, -8), Pt(6, -8), Pt(6, -3))); p = e.wire(p, listOf(Pt(9, 0), Pt(14, 0), Pt(14, -6), Pt(20, -6), Pt(20, -3))); for (x in listOf(-10, 6, 20)) p = e.label(p, Pt(x, 3), GROUND, LabelKind.GROUND)
         val m = EditorModel(s, p.withNets(s.library)); val rv = m.project.circuit.parts.values.first { it.refDes == "RV1" }; val dial = dialOf(s.library.of(m.project.circuit, rv), rv)!!; show { EditorScreen(m) {} }; rule.runOnUiThread { m.live.power() }; run(1500); rule.runOnUiThread { m.selection = setOf(Item.Sym(rv.id, 0)); m.turn(rv.id, dial, 0.7) }; run(400); shot("sweep")

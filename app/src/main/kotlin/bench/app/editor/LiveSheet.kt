@@ -1,5 +1,6 @@
 package bench.app.editor
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -10,6 +11,7 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.unit.*
 import bench.app.*
 import bench.app.design.*
+import bench.app.home.*
 import bench.board.*
 import bench.model.*
 import bench.schematic.*
@@ -47,9 +49,9 @@ fun DrawScope.liveSheet(m: EditorModel, v: Viewport, c: Palette, face: android.g
 
 /** How a path is drawn: how wide its light is, how much of it can be seen, and the wire around it when that is not there already. */
 class Vein(val width: Float, val alpha: Float, val shell: Color? = null, val outer: Float = 0f)
-private const val FADE = 10; private val HEAD = Color(0xFFFFFBE8); private val AMBER = Color(0xFFFFC94A)
+private const val FADE = 18
 /** The current on its way inside the wires: pulses of light with a tail, balls or dashes. The wire is dark inside, so that they stand out in any colour. */
-fun DrawScope.current(w: March, look: LiveLook, screen: (V3) -> Offset?, vein: (Int) -> Vein?) { val f = w.flow; val veins = f.paths.indices.map { if (f.paths[it].size < 2) null else vein(it) }
+fun DrawScope.current(w: March, look: LiveLook, screen: (V3) -> Offset?, vein: (Int) -> Vein?) { val f = w.flow; val tint = Color.hsl(look.hue.toFloat(), look.strength / 100f, 0.65f); val hot = lerp(tint, Color.White, 0.85f); val veins = f.paths.indices.map { if (f.paths[it].size < 2) null else vein(it) }
     fun Path.add(l: List<V3>) { l.mapNotNull(screen).takeIf { it.size > 1 }?.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
     fun line(p: Path, c: Color, wide: Float, cap: StrokeCap = StrokeCap.Round) = drawPath(p, c, style = Stroke(wide, cap = cap, join = StrokeJoin.Round))
     val whole = veins.mapIndexed { k, v -> v?.let { Path().apply { add(f.paths[k]) } } }
@@ -60,11 +62,11 @@ fun DrawScope.current(w: March, look: LiveLook, screen: (V3) -> Offset?, vein: (
     val bits = HashMap<Triple<Int, Int, Float>, Path>(); val heads = HashMap<Float, Path>()
     veins.forEachIndexed { k, v -> if (v == null) return@forEachIndexed; val wide = (v.width * 2).roundToInt(); fun to(level: Int) = bits.getOrPut(Triple(level, wide, v.alpha)) { Path() }
         when (look.marks) {
-            Marks.LIGHT -> { w.trails(k, 0.6f, FADE) { j, l -> to(j).add(l) }; w.marks(k) { p, _ -> screen(p)?.let { heads.getOrPut(v.alpha) { Path() }.addOval(Rect(it, v.width * 0.36f)) } } }
+            Marks.LIGHT -> { w.trails(k, 0.66f, FADE) { j, l -> to(j).add(l) }; w.marks(k) { p, _ -> screen(p)?.let { heads.getOrPut(v.alpha) { Path() }.addOval(Rect(it, v.width * 0.36f)) } } }
             Marks.DASHES -> w.trails(k, 0.4f, 1) { _, l -> to(FADE - 1).add(l) }
             Marks.BALLS -> w.marks(k) { p, _ -> screen(p)?.let { heads.getOrPut(v.alpha) { Path() }.addOval(Rect(it, v.width * 0.5f)) } } } }
-    for ((key, p) in bits.entries.sortedBy { it.key.first }) { val (level, wide, a) = key; val t = (level + 0.5f) / FADE; line(p, AMBER.copy(alpha = 0.38f * t * a), wide * 0.95f, StrokeCap.Butt); line(p, lerp(AMBER, HEAD, t * t * 0.8f).copy(alpha = t.pow(1.5f) * a), wide * 0.36f, if (look.marks == Marks.DASHES) StrokeCap.Round else StrokeCap.Butt) }
-    for ((a, p) in heads) drawPath(p, (if (look.marks == Marks.BALLS) AMBER else HEAD).copy(alpha = a)) }
+    for ((key, p) in bits.entries.sortedBy { it.key.first }) { val (level, wide, a) = key; val t = (level + 0.5f) / FADE; line(p, tint.copy(alpha = 0.45f * t * a), wide * 0.5f, StrokeCap.Butt); line(p, lerp(tint, hot, t * t * 0.8f).copy(alpha = t.pow(1.5f) * a), wide * 0.36f, if (look.marks == Marks.DASHES) StrokeCap.Round else StrokeCap.Butt) }
+    for ((a, p) in heads) drawPath(p, (if (look.marks == Marks.BALLS) tint else hot).copy(alpha = a)) }
 
 /** Grey at 0 V, orange above and blue below: a pair that colour-blind eyes tell apart. */
 private fun voltage(x: Double, top: Double, c: Palette): Color { val k = (abs(x) / top).toFloat().coerceIn(0f, 1f).pow(0.6f); return lerp(c.pin.copy(alpha = 1f), if (x >= 0) Color(if (c.dark) 0xFFFF9A3D else 0xFFD95F02) else Color(if (c.dark) 0xFF56A8FF else 0xFF1F6FD6), k) }
@@ -85,8 +87,14 @@ fun DrawScope.plate(text: TextMeasurer, style: TextStyle, s: String, at: Offset,
         Group("Current", "The marks show where current flows and which way. They move faster for more current, but on a stretched scale, so that a microampere and an ampere can be seen side by side. They are a picture, not a measurement.") {
             Item("Moving current", trailing = { Toggle(look.flow, "Moving current") { set(look.copy(flow = it)) } })
             if (look.flow) { Column(Modifier.padding(horizontal = Space.m, vertical = 8.dp), Arrangement.spacedBy(10.dp)) { Segmented(listOf(false to "From + to −", true to "Follow the electrons"), look.electrons, Modifier.fillMaxWidth()) { set(look.copy(electrons = it)) }; Segmented(listOf(Marks.LIGHT to "Light", Marks.BALLS to "Balls", Marks.DASHES to "Dashes"), look.marks, Modifier.fillMaxWidth()) { set(look.copy(marks = it)) }
-                Row { Txt("Speed of the marks", Bench.t.small, c.ink2, Modifier.weight(1f)); Txt("${(look.pace * 100).roundToInt()}%", Bench.t.numberSmall) }; Slide((ln(look.pace / 0.2f) / ln(25f)), { set(look.copy(pace = 0.2f * 25f.pow(it))) }, "Speed of the marks") } } }
+                Row { Txt("Speed of the marks", Bench.t.small, c.ink2, Modifier.weight(1f)); Txt("${(look.pace * 100).roundToInt()}%", Bench.t.numberSmall) }; Slide((ln(look.pace / 0.2f) / ln(25f)), { set(look.copy(pace = 0.2f * 25f.pow(it))) }, "Speed of the marks")
+                Knob("Colour", look.hue / 359f, rainbow, {}) { set(look.copy(hue = (it * 359).roundToInt())) }; Knob("Strength", look.strength / 100f, listOf(Color.White, Color.hsl(look.hue.toFloat(), 1f, 0.6f)), {}) { set(look.copy(strength = (it * 100).roundToInt())) }; Sample(look) } } }
         Group("Parts and wires") { Item("Lights and moving parts", trailing = { Toggle(look.parts, "Lights and moving parts") { set(look.copy(parts = it)) } }); Divider(); Item("Colour the schematic's wires by voltage", about = "Orange above 0 V, blue below", trailing = { Toggle(look.volts, "Colour the wires by voltage") { set(look.copy(volts = it)) } }); Divider(); Item("Name every node in the schematic", trailing = { Toggle(look.names, "Name every node") { set(look.copy(names = it)) } }) } } }
+
+/** A piece of wire that wears the choice while it is being made. */
+@Composable private fun Sample(look: LiveLook) { val c = Bench.c; val now by rememberUpdatedState(look); val march = remember { March(Flow(Tracks(listOf(Lane(0, 1, listOf(V3(0f, 0f, 0f), V3(48f, 0f, 0f)), 1.0)), emptyList(), emptyList())), 3f).apply { step(floatArrayOf(0.01f), 0.02f, 1f) } }; var beat by remember { mutableIntStateOf(0) }; val still = Bench.motion.reduced
+    LaunchedEffect(still) { var was = withFrameNanos { it }; while (!still) withFrameNanos { march.step(floatArrayOf(0.01f), ((it - was) / 1e9f).coerceIn(0f, 0.1f), now.pace * if (now.electrons) -1 else 1); was = it; beat++ } }
+    Canvas(Modifier.fillMaxWidth().height(28.dp)) { beat; val s = size.width / 50f; current(march, look, { Offset((it.x + 1) * s, size.height / 2) }) { Vein(8.dp.toPx(), 1f, c.wire, 13.dp.toPx()) } } }
 
 /** The instruments on the drawing: their probes sit on wires and pins of the main sheet. */
 @Stable class SheetLeads(private val m: EditorModel) : bench.app.board.Leads {

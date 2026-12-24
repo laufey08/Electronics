@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val rainbow = (0..12).map { Color.hsl((it * 30f).coerceAtMost(359f), 0.65f, 0.55f) }
+internal val rainbow = (0..12).map { Color.hsl((it * 30f).coerceAtMost(359f), 0.65f, 0.55f) }
 
 /** Pick a ready-made set of colours or mix your own. The whole page wears the choice while you make it; it is saved when you let go. */
 @Composable fun ThemeScreen(s: Services, onBack: () -> Unit) {
@@ -39,7 +39,7 @@ private val rainbow = (0..12).map { Color.hsl((it * 30f).coerceAtMost(359f), 0.6
     } }
 }
 
-@Composable private fun Knob(name: String, value: Float, track: List<Color>?, onDone: () -> Unit, onChange: (Float) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) { Txt(name, modifier = Modifier.width(104.dp)); Slide(value, onChange, name, Modifier.weight(1f), track = track, onDone = onDone) }
+@Composable internal fun Knob(name: String, value: Float, track: List<Color>?, onDone: () -> Unit, onChange: (Float) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) { Txt(name, modifier = Modifier.width(104.dp)); Slide(value, onChange, name, Modifier.weight(1f), track = track, onDone = onDone) }
 
 @Composable private fun Swatch(name: String, colours: Colours?, on: Boolean, onClick: () -> Unit) { val dark = Bench.c.dark; val p = remember(colours, dark) { colours?.palette(dark) ?: if (dark) DarkPalette else LightPalette }
     Column(Modifier.clip(RoundedCornerShape(Round.group)).selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick).padding(6.dp), Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally) {
