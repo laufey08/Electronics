@@ -59,3 +59,30 @@ Buffers: 74{240,244,245,541}
 CD4000: CD40{01,11,13,15,16,17,20,21,26,27,29,40,43,47,49,50,51,52,53,60,66,69,70,71,73,81,93,94}, CD45{11,18,38}
 Memory: 74LS189, 6116, 62256, 28C16, 28C256, 24C02, 24C256, 93C46
 Programmable: ATmega328P, ATtiny85; Arduino Uno > arduino_uno; Arduino Nano > arduino_nano
+
+[10.7 Input, output, sensors, modules]
+Switches: tactile ! comes in Run 2; latching ! comes in Run 2; toggle ! comes in Run 2; slide ! comes in Run 2; rocker ! comes in Run 2; DIP ! comes in Run 2; rotary ! comes in Run 2; limit ! comes in Run 2; reed ! comes in Run 2; 4x4 keypad ! comes in Run 2; rotary encoder ! comes in Run 2; joystick ! comes in Run 2
+Displays: 7-segment (1, 2, 4 digits, common anode and cathode) ! comes in Run 2; bargraph ! comes in Run 2; 8x8 matrix ! comes in Run 2; 16x2 and 20x4 LCD ! comes in Run 2; I2C LCD backpack ! comes in Run 2; SSD1306 OLED ! comes in Run 2; MAX7219 ! comes in Run 2; TM1637 ! comes in Run 2
+Sound: active and passive buzzer ! comes in Run 2; speaker ! comes in Run 2; electret microphone ! comes in Run 2; piezo disc ! comes in Run 2
+Motion: DC motor ! comes in Run 2; SG90 servo ! comes in Run 2; 28BYJ-48 and NEMA 17 steppers ! comes in Run 2; solenoid ! comes in Run 2; fan ! comes in Run 2
+Relays: 5 V and 12 V ! comes in Run 2; SPST ! comes in Run 2; SPDT ! comes in Run 2; DPDT ! comes in Run 2; relay module ! comes in Run 2
+Sensors: LM35 ! comes in Run 2; TMP36 ! comes in Run 2; DS18B20 ! comes in Run 2; DHT11 ! comes in Run 2; DHT22 ! comes in Run 2; BMP280 ! comes in Run 2; HC-SR04 ! comes in Run 2; PIR ! comes in Run 2; MPU6050 ! comes in Run 2; A3144 Hall ! comes in Run 2; ACS712 ! comes in Run 2; soil moisture ! comes in Run 2; MQ-2 ! comes in Run 2; sound ! comes in Run 2; TCRT5000 ! comes in Run 2; load cell with HX711 ! comes in Run 2
+Modules: DS3231 ! comes in Run 2; DS1307 ! comes in Run 2; SD card ! comes in Run 2; HC-05 ! comes in Run 2; nRF24L01 ! comes in Run 2; RC522 ! comes in Run 2; logic level shifter ! comes in Run 2
+
+[10.8 Power, wiring, mechanical]
+Supplies: AA ! comes in Run 2; AAA ! comes in Run 2; 9 V ! comes in Run 2; CR2032 ! comes in Run 2; 18650 ! comes in Run 2; LiPo ! comes in Run 2; battery holders ! comes in Run 2; bench supply ! comes in Run 2; USB ! comes in Run 2; barrel jack ! comes in Run 2; breadboard supply module ! comes in Run 2
+Wiring: solid jumpers ! comes in Run 2; male and female jumpers ! comes in Run 2; alligator leads ! comes in Run 2; probes ! comes in Run 2
+Connectors: pin headers ! comes in Run 2; sockets ! comes in Run 2; screw terminals ! comes in Run 2; JST-XH ! comes in Run 2; JST-PH ! comes in Run 2; USB-A ! comes in Run 2; USB-C ! comes in Run 2; micro USB ! comes in Run 2; 3.5 mm audio ! comes in Run 2; IDC ! comes in Run 2; BNC ! comes in Run 2; DB9 ! comes in Run 2
+Hardware: IC sockets ! comes in Run 2; heatsinks ! comes in Run 2; standoffs ! comes in Run 2; mounting holes ! comes in Run 2; test points ! comes in Run 2; jumpers ! comes in Run 2; perfboard ! comes in Run 2; fuse holders ! comes in Run 2
+
+[10.9 PCB footprints]
+Through-hole: axial ! comes in Run 3; radial ! comes in Run 3; disc ! comes in Run 3; DO-35 ! comes in Run 3; DO-41 ! comes in Run 3; DO-201AD ! comes in Run 3; TO-92 ! comes in Run 3; TO-126 ! comes in Run 3; TO-220 ! comes in Run 3; TO-247 ! comes in Run 3; TO-3 ! comes in Run 3; DIP-4 to DIP-40 ! comes in Run 3; SIP ! comes in Run 3; HC-49 ! comes in Run 3
+SMD passives: 0201 ! comes in Run 3; 0402 ! comes in Run 3; 0603 ! comes in Run 3; 0805 ! comes in Run 3; 1206 ! comes in Run 3; 1210 ! comes in Run 3; 2010 ! comes in Run 3; 2512 ! comes in Run 3; tantalum A to D ! comes in Run 3; electrolytic cans ! comes in Run 3
+SMD discretes: SOD-123 ! comes in Run 3; SOD-323 ! comes in Run 3; SMA ! comes in Run 3; SMB ! comes in Run 3; SMC ! comes in Run 3; SOT-23 ! comes in Run 3; SOT-23-5 ! comes in Run 3; SOT-23-6 ! comes in Run 3; SOT-223 ! comes in Run 3; SOT-89 ! comes in Run 3; DPAK ! comes in Run 3; D2PAK ! comes in Run 3
+SMD ICs: SOIC ! comes in Run 3; SSOP ! comes in Run 3; TSSOP ! comes in Run 3; MSOP ! comes in Run 3; QFP ! comes in Run 3; LQFP ! comes in Run 3; QFN ! comes in Run 3; DFN ! comes in Run 3; BGA ! comes in Run 3
+
+[10.10 Getting beyond this list]
+Feature: Import SPICE .lib, .mod, .sub, .cir, LTspice .asy symbols, KiCad symbols and footprints, and STEP bodies ! comes in Run 3
+Part creator: enter datasheet values, preview the curves, and compare them with the datasheet ! comes in Run 3
+Feature: "Similar part" suggestions, with every difference listed ! comes in Run 3
+Feature: Import and export part packs as files ! comes in Run 3

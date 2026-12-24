@@ -1,0 +1,34 @@
+# Decisions
+
+Choices made while building, in the order they came up. Each says why, and what it costs if it turns out to be wrong.
+
+## How the app is put together
+1. **All Android screens live in one `app` module; `core-model`, `library`, `schematic` and `sim-engine` are plain Kotlin.** The plain parts run and are tested on a laptop in seconds. Cost: `app` grows; it can be split later without touching the logic.
+2. **No Material design library and no navigation library.** The look is our own, and there are only a few screens. Cost: we maintain our own buttons and sheets.
+3. **ngspice runs in a second process, and Stop means ending that process.** After a fatal error ngspice cannot be used again, and some circuits never return. Ending the process is the only stop that always works. Cost: about a second to restart.
+4. **No permissions at all.** Files go in and out through Android's own pickers and share sheet.
+5. **Wires that cross do not connect. A wire that ends on another wire does.** This is the usual schematic convention and avoids accidental joints.
+
+## Simulation
+6. **`.step` and Monte Carlo are done by BENCH as separate runs**, because ngspice has no `.step`.
+7. **My own switch model, `bench_edge`.** ngspice may take a time step that jumps over the moment a threshold is crossed, which made 555-style oscillators run slow. The model makes the solver land on the crossing. Cost: slightly more steps.
+8. **Class-D audio (PAM8403) and stepper currents (A4988) are shown as averages**, not each switching pulse. Simulating every pulse would take minutes and look the same to the ear or the motor.
+9. **Not simulated inside otherwise working chips:** the SG3525 sync pin, the XR2206 symmetry pins, and CD4047 retriggering.
+10. **Serial and programmable chips can be drawn and wired but not simulated yet:** MCP3008, MCP4725, ADS1115, PCF8591, 28C16, 28C256, 24C02, 24C256, 93C46, ATmega328P, ATtiny85, Uno, Nano, WS2812B. They only do something when a program talks to them, so they come with the Arduino work in Run 2.
+11. **Values with a unit show "M" for mega (1 MΩ); values without one show "Meg".** In SPICE a bare M means milli. What you type always follows SPICE.
+
+## Library
+12. **Pin numbers are written from memory, then compared with KiCad's symbol library as a second source.** The build machine cannot reach the makers' datasheet sites. The app says which pinouts agree and which are unchecked, and PARTS.md lists them. Cost: a mistake in an unchecked part would matter when you wire a real one, so check its datasheet.
+13. **No part is labelled MANUFACTURER or FITTED.** No maker's model was used and no curve was fitted, so nothing may claim it. Everything is GENERIC or FUNCTIONAL.
+
+## Screen and touch
+14. **One finger on empty canvas draws a selection box; two fingers move the sheet.** Once the pen has been used, fingers move the sheet and the pen draws.
+15. **After a run the probe tool is chosen**, since measuring is what comes next.
+16. **The Schematic | Breadboard | PCB switch is hidden** until the other two views exist.
+17. **Custom colours:** you choose hue, strength and canvas brightness. BENCH works out the lightness so that text always has a contrast of at least 4.5 to 1. Exports always use the light palette, because they are printed.
+18. **Made for the Xiaomi Pad 7:** pictures are checked at its 3:2 screen in landscape, upright and split screen, assuming its usual scale of 2.5. The app asks for the fastest refresh rate the screen has. Phones and other tablets still work.
+
+## Building and testing
+19. **The code is checked against Android 10's Java functions, and text patterns against Android's stricter rules.** Both checks exist because the app once worked on the laptop and failed on Android.
+20. **The Filament 3D speed test (item 1.06) moved to the start of Run 2.** It needs a real graphics chip, which the build machine does not have, and nothing in Run 1 uses it. Cost: if Filament is too slow on the tablet we learn it in Run 2, before any 3D part is made.
+21. **The signing key lives in `~/.bench-signing`, outside the project.** `scripts/sign-release.sh` makes it on first use.

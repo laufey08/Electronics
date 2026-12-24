@@ -9,7 +9,7 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 
 612 parts: 598 simulate, 427 of them have a measured test, 478 have a pinout that is second-sourced or has only two pins, 58 pinouts are unchecked.
 
-Sections 10.7 to 10.10 belong to Runs 2 and 3. Their items will be added to the checklist when that run starts.
+155 listed items are still open; each says why.
 
 
 ## 10.2 Simulation models
@@ -314,7 +314,7 @@ Sections 10.7 to 10.10 belong to Runs 2 and 3. Their items will be added to the 
 | Bicolour | led_bi | yes | generic |  |  | unchecked | runs |
 | RGB common anode | led_rgb_ca | yes | generic |  |  | unchecked | runs |
 | RGB common cathode | led_rgb_cc | yes | generic |  |  | unchecked | runs |
-| WS2812B | WS2812B | yes | – |  |  | yes (2nd source) | – |
+| WS2812B | WS2812B | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
 | **NPN** | | | | | | | |
 | 2N2222A | 2N2222A | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
 | 2N3904 | 2N3904 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
@@ -473,10 +473,10 @@ Sections 10.7 to 10.10 belong to Runs 2 and 3. Their items will be added to the 
 | **Data converters** | | | | | | | |
 | ADC0804 | ADC0804 | yes | functional |  |  | unchecked | ADC0804 converts |
 | DAC0808 | DAC0808 | yes | functional |  |  | unchecked | DAC0808 current follows the code |
-| MCP3008 | MCP3008 | yes | – |  |  | yes (2nd source) | – |
-| MCP4725 | MCP4725 | yes | – |  |  | yes (2nd source) | – |
-| ADS1115 | ADS1115 | yes | – |  |  | yes (2nd source) | – |
-| PCF8591 | PCF8591 | yes | – |  |  | yes (2nd source) | – |
+| MCP3008 | MCP3008 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
+| MCP4725 | MCP4725 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
+| ADS1115 | ADS1115 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
+| PCF8591 | PCF8591 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
 | **Drivers** | | | | | | | |
 | ULN2003 | ULN2003 | yes | generic |  |  | yes (2nd source) | runs |
 | ULN2803 | ULN2803 | yes | generic |  |  | yes (2nd source) | runs |
@@ -709,16 +709,196 @@ Sections 10.7 to 10.10 belong to Runs 2 and 3. Their items will be added to the 
 | 74LS189 | 74LS189 | yes | functional |  |  | unchecked | analog switches, transceiver and memory |
 | 6116 | 6116 | yes | functional |  |  | unchecked | runs |
 | 62256 | 62256 | yes | functional |  |  | yes (2nd source) | runs |
-| 28C16 | 28C16 | yes | – |  |  | unchecked | – |
-| 28C256 | 28C256 | yes | – |  |  | yes (2nd source) | – |
-| 24C02 | 24C02 | yes | – |  |  | yes (2nd source) | – |
-| 24C256 | 24C256 | yes | – |  |  | yes (2nd source) | – |
-| 93C46 | 93C46 | yes | – |  |  | yes (2nd source) | – |
+| 28C16 | 28C16 | yes | – |  |  | unchecked | open: simulation comes with the Arduino work in Run 2 |
+| 28C256 | 28C256 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
+| 24C02 | 24C02 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
+| 24C256 | 24C256 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
+| 93C46 | 93C46 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
 | **Programmable** | | | | | | | |
-| ATmega328P | ATmega328P | yes | – |  |  | yes (2nd source) | – |
-| ATtiny85 | ATtiny85 | yes | – |  |  | yes (2nd source) | – |
-| Arduino Uno | arduino_uno | yes | – |  |  | yes (2nd source) | – |
-| Arduino Nano | arduino_nano | yes | – |  |  | yes (2nd source) | – |
+| ATmega328P | ATmega328P | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
+| ATtiny85 | ATtiny85 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
+| Arduino Uno | arduino_uno | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
+| Arduino Nano | arduino_nano | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
+
+## 10.7 Input, output, sensors, modules
+
+| Item | Part | Symbol | Model | 3D | Footprint | Pinout | Test |
+|---|---|---|---|---|---|---|---|
+| **Switches** | | | | | | | |
+| tactile | none | | | | | | open: comes in Run 2 |
+| latching | none | | | | | | open: comes in Run 2 |
+| toggle | none | | | | | | open: comes in Run 2 |
+| slide | none | | | | | | open: comes in Run 2 |
+| rocker | none | | | | | | open: comes in Run 2 |
+| DIP | none | | | | | | open: comes in Run 2 |
+| rotary | none | | | | | | open: comes in Run 2 |
+| limit | none | | | | | | open: comes in Run 2 |
+| reed | none | | | | | | open: comes in Run 2 |
+| 4x4 keypad | none | | | | | | open: comes in Run 2 |
+| rotary encoder | none | | | | | | open: comes in Run 2 |
+| joystick | none | | | | | | open: comes in Run 2 |
+| **Displays** | | | | | | | |
+| 7-segment (1, 2, 4 digits, common anode and cathode) | none | | | | | | open: comes in Run 2 |
+| bargraph | none | | | | | | open: comes in Run 2 |
+| 8x8 matrix | none | | | | | | open: comes in Run 2 |
+| 16x2 and 20x4 LCD | none | | | | | | open: comes in Run 2 |
+| I2C LCD backpack | none | | | | | | open: comes in Run 2 |
+| SSD1306 OLED | none | | | | | | open: comes in Run 2 |
+| MAX7219 | none | | | | | | open: comes in Run 2 |
+| TM1637 | none | | | | | | open: comes in Run 2 |
+| **Sound** | | | | | | | |
+| active and passive buzzer | none | | | | | | open: comes in Run 2 |
+| speaker | none | | | | | | open: comes in Run 2 |
+| electret microphone | none | | | | | | open: comes in Run 2 |
+| piezo disc | none | | | | | | open: comes in Run 2 |
+| **Motion** | | | | | | | |
+| DC motor | none | | | | | | open: comes in Run 2 |
+| SG90 servo | none | | | | | | open: comes in Run 2 |
+| 28BYJ-48 and NEMA 17 steppers | none | | | | | | open: comes in Run 2 |
+| solenoid | none | | | | | | open: comes in Run 2 |
+| fan | none | | | | | | open: comes in Run 2 |
+| **Relays** | | | | | | | |
+| 5 V and 12 V | none | | | | | | open: comes in Run 2 |
+| SPST | none | | | | | | open: comes in Run 2 |
+| SPDT | none | | | | | | open: comes in Run 2 |
+| DPDT | none | | | | | | open: comes in Run 2 |
+| relay module | none | | | | | | open: comes in Run 2 |
+| **Sensors** | | | | | | | |
+| LM35 | none | | | | | | open: comes in Run 2 |
+| TMP36 | none | | | | | | open: comes in Run 2 |
+| DS18B20 | none | | | | | | open: comes in Run 2 |
+| DHT11 | none | | | | | | open: comes in Run 2 |
+| DHT22 | none | | | | | | open: comes in Run 2 |
+| BMP280 | none | | | | | | open: comes in Run 2 |
+| HC-SR04 | none | | | | | | open: comes in Run 2 |
+| PIR | none | | | | | | open: comes in Run 2 |
+| MPU6050 | none | | | | | | open: comes in Run 2 |
+| A3144 Hall | none | | | | | | open: comes in Run 2 |
+| ACS712 | none | | | | | | open: comes in Run 2 |
+| soil moisture | none | | | | | | open: comes in Run 2 |
+| MQ-2 | none | | | | | | open: comes in Run 2 |
+| sound | none | | | | | | open: comes in Run 2 |
+| TCRT5000 | none | | | | | | open: comes in Run 2 |
+| load cell with HX711 | none | | | | | | open: comes in Run 2 |
+| **Modules** | | | | | | | |
+| DS3231 | none | | | | | | open: comes in Run 2 |
+| DS1307 | none | | | | | | open: comes in Run 2 |
+| SD card | none | | | | | | open: comes in Run 2 |
+| HC-05 | none | | | | | | open: comes in Run 2 |
+| nRF24L01 | none | | | | | | open: comes in Run 2 |
+| RC522 | none | | | | | | open: comes in Run 2 |
+| logic level shifter | none | | | | | | open: comes in Run 2 |
+
+## 10.8 Power, wiring, mechanical
+
+| Item | Part | Symbol | Model | 3D | Footprint | Pinout | Test |
+|---|---|---|---|---|---|---|---|
+| **Supplies** | | | | | | | |
+| AA | none | | | | | | open: comes in Run 2 |
+| AAA | none | | | | | | open: comes in Run 2 |
+| 9 V | none | | | | | | open: comes in Run 2 |
+| CR2032 | none | | | | | | open: comes in Run 2 |
+| 18650 | none | | | | | | open: comes in Run 2 |
+| LiPo | none | | | | | | open: comes in Run 2 |
+| battery holders | none | | | | | | open: comes in Run 2 |
+| bench supply | none | | | | | | open: comes in Run 2 |
+| USB | none | | | | | | open: comes in Run 2 |
+| barrel jack | none | | | | | | open: comes in Run 2 |
+| breadboard supply module | none | | | | | | open: comes in Run 2 |
+| **Wiring** | | | | | | | |
+| solid jumpers | none | | | | | | open: comes in Run 2 |
+| male and female jumpers | none | | | | | | open: comes in Run 2 |
+| alligator leads | none | | | | | | open: comes in Run 2 |
+| probes | none | | | | | | open: comes in Run 2 |
+| **Connectors** | | | | | | | |
+| pin headers | none | | | | | | open: comes in Run 2 |
+| sockets | none | | | | | | open: comes in Run 2 |
+| screw terminals | none | | | | | | open: comes in Run 2 |
+| JST-XH | none | | | | | | open: comes in Run 2 |
+| JST-PH | none | | | | | | open: comes in Run 2 |
+| USB-A | none | | | | | | open: comes in Run 2 |
+| USB-C | none | | | | | | open: comes in Run 2 |
+| micro USB | none | | | | | | open: comes in Run 2 |
+| 3.5 mm audio | none | | | | | | open: comes in Run 2 |
+| IDC | none | | | | | | open: comes in Run 2 |
+| BNC | none | | | | | | open: comes in Run 2 |
+| DB9 | none | | | | | | open: comes in Run 2 |
+| **Hardware** | | | | | | | |
+| IC sockets | none | | | | | | open: comes in Run 2 |
+| heatsinks | none | | | | | | open: comes in Run 2 |
+| standoffs | none | | | | | | open: comes in Run 2 |
+| mounting holes | none | | | | | | open: comes in Run 2 |
+| test points | none | | | | | | open: comes in Run 2 |
+| jumpers | none | | | | | | open: comes in Run 2 |
+| perfboard | none | | | | | | open: comes in Run 2 |
+| fuse holders | none | | | | | | open: comes in Run 2 |
+
+## 10.9 PCB footprints
+
+| Item | Part | Symbol | Model | 3D | Footprint | Pinout | Test |
+|---|---|---|---|---|---|---|---|
+| **Through-hole** | | | | | | | |
+| axial | none | | | | | | open: comes in Run 3 |
+| radial | none | | | | | | open: comes in Run 3 |
+| disc | none | | | | | | open: comes in Run 3 |
+| DO-35 | none | | | | | | open: comes in Run 3 |
+| DO-41 | none | | | | | | open: comes in Run 3 |
+| DO-201AD | none | | | | | | open: comes in Run 3 |
+| TO-92 | none | | | | | | open: comes in Run 3 |
+| TO-126 | none | | | | | | open: comes in Run 3 |
+| TO-220 | none | | | | | | open: comes in Run 3 |
+| TO-247 | none | | | | | | open: comes in Run 3 |
+| TO-3 | none | | | | | | open: comes in Run 3 |
+| DIP-4 to DIP-40 | none | | | | | | open: comes in Run 3 |
+| SIP | none | | | | | | open: comes in Run 3 |
+| HC-49 | none | | | | | | open: comes in Run 3 |
+| **SMD passives** | | | | | | | |
+| 0201 | none | | | | | | open: comes in Run 3 |
+| 0402 | none | | | | | | open: comes in Run 3 |
+| 0603 | none | | | | | | open: comes in Run 3 |
+| 0805 | none | | | | | | open: comes in Run 3 |
+| 1206 | none | | | | | | open: comes in Run 3 |
+| 1210 | none | | | | | | open: comes in Run 3 |
+| 2010 | none | | | | | | open: comes in Run 3 |
+| 2512 | none | | | | | | open: comes in Run 3 |
+| tantalum A to D | none | | | | | | open: comes in Run 3 |
+| electrolytic cans | none | | | | | | open: comes in Run 3 |
+| **SMD discretes** | | | | | | | |
+| SOD-123 | none | | | | | | open: comes in Run 3 |
+| SOD-323 | none | | | | | | open: comes in Run 3 |
+| SMA | none | | | | | | open: comes in Run 3 |
+| SMB | none | | | | | | open: comes in Run 3 |
+| SMC | none | | | | | | open: comes in Run 3 |
+| SOT-23 | none | | | | | | open: comes in Run 3 |
+| SOT-23-5 | none | | | | | | open: comes in Run 3 |
+| SOT-23-6 | none | | | | | | open: comes in Run 3 |
+| SOT-223 | none | | | | | | open: comes in Run 3 |
+| SOT-89 | none | | | | | | open: comes in Run 3 |
+| DPAK | none | | | | | | open: comes in Run 3 |
+| D2PAK | none | | | | | | open: comes in Run 3 |
+| **SMD ICs** | | | | | | | |
+| SOIC | none | | | | | | open: comes in Run 3 |
+| SSOP | none | | | | | | open: comes in Run 3 |
+| TSSOP | none | | | | | | open: comes in Run 3 |
+| MSOP | none | | | | | | open: comes in Run 3 |
+| QFP | none | | | | | | open: comes in Run 3 |
+| LQFP | none | | | | | | open: comes in Run 3 |
+| QFN | none | | | | | | open: comes in Run 3 |
+| DFN | none | | | | | | open: comes in Run 3 |
+| BGA | none | | | | | | open: comes in Run 3 |
+
+## 10.10 Getting beyond this list
+
+| Item | Part | Symbol | Model | 3D | Footprint | Pinout | Test |
+|---|---|---|---|---|---|---|---|
+| **Feature** | | | | | | | |
+| Import SPICE .lib, .mod, .sub, .cir, LTspice .asy symbols, KiCad symbols and footprints, and STEP bodies | none | | | | | | open: comes in Run 3 |
+| **Part creator** | | | | | | | |
+| enter datasheet values, preview the curves, and compare them with the datasheet | none | | | | | | open: comes in Run 3 |
+| **Feature** | | | | | | | |
+| "Similar part" suggestions, with every difference listed | none | | | | | | open: comes in Run 3 |
+| **Feature** | | | | | | | |
+| Import and export part packs as files | none | | | | | | open: comes in Run 3 |
 
 ## Parts beyond the list
 

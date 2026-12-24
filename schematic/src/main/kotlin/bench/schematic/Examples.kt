@@ -25,8 +25,8 @@ object Examples {
 
     val all = listOf(
         ex("rc", "RC low-pass filter", "Fast changes are smoothed, slow ones pass. Cut-off at 159 Hz.", listOf("V(in)", "V(out)")) {
-            part("V1", "vsource", 0, 6, v = arrayOf("value" to "PULSE(0 1 0 1u 1u 5m 10m)", "ac" to "1")); part("R1", "resistor", 7, 0, H, v = arrayOf("value" to "1k")); part("C1", "capacitor", 14, 6, v = arrayOf("value" to "1u"))
-            w(0, 3, 0, 0, 4, 0); w(10, 0, 14, 0, 14, 3); gnd(0, 9); gnd(14, 9); net("in", 0, 0); net("out", 14, 0); run(".tran 20m", ".ac dec 50 1 100k") },
+            part("V1", "vsource", 0, 6, v = arrayOf("value" to "PULSE(0 1 0 1u 1u 5m 10m)", "ac" to "1")); part("R1", "resistor", 7, 0, H, v = arrayOf("value" to "1k")); part("C1", "capacitor", 18, 6, v = arrayOf("value" to "1u"))
+            w(0, 3, 0, 0, 4, 0); w(10, 0, 18, 0, 18, 3); gnd(0, 9); gnd(18, 9); net("in", 0, 0); net("out", 18, 0); run(".tran 20m", ".ac dec 50 1 100k") },
         ex("rlc", "RLC resonance", "Energy swings between the coil and the capacitor. Resonance at 5.03 kHz, Q of 3.16.", listOf("V(out)")) {
             part("V1", "vsource", 0, 6, v = arrayOf("value" to "PULSE(0 1 0 1u 1u 1m 2m)", "ac" to "1")); part("R1", "resistor", 6, 0, H, v = arrayOf("value" to "10")); part("L1", "inductor", 14, 0, H, v = arrayOf("value" to "1m", "rser" to "0")); part("C1", "capacitor", 20, 6, v = arrayOf("value" to "1u"))
             w(0, 3, 0, 0, 3, 0); w(9, 0, 11, 0); w(17, 0, 20, 0, 20, 3); gnd(0, 9); gnd(20, 9); net("in", 0, 0); net("out", 20, 0); run(".tran 2m", ".ac dec 200 100 100k") },

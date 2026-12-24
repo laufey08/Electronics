@@ -35,7 +35,7 @@ def rows(label, ids):
         q = up(i, 'quality'); sim = up(i, 'spice') or up(i, 'logic')
         pk = up(i, 'packages'); two = pk and all(len([x for x in o.split() if x != 'NC']) <= 2 for o in pk.values())
         pin = 'yes (2nd source)' if i in checked else ('–' if not pk else 'two pins' if two else 'unchecked')
-        t = '; '.join(sorted(set(tested.get(i, [])))) or ('runs' if sim else '–')
+        t = '; '.join(sorted(set(tested.get(i, [])))) or ('runs' if sim else 'open: simulation comes with the Arduino work in Run 2')
         for k, v in (('parts', 1), ('sim', bool(sim)), ('measured', i in tested), ('pin', i in checked or bool(two)), ('nopin', pin == 'unchecked')): count[k] = count.get(k, 0) + (v if i not in seen else 0)
         seen.add(i); yield f'| {label} | {i} | yes | {q.lower() if sim else "–"} |  |  | {pin} | {t} |'; label = ''
 seen = set(); bad = []
@@ -56,5 +56,5 @@ if bad: sys.exit('no part for: ' + ', '.join(bad))
 more = [i for i, p in raw.items() if i not in seen and not p.get('abstract')]
 out += ['', '## Parts beyond the list', '', '| Item | Part | Symbol | Model | 3D | Footprint | Pinout | Test |', '|---|---|---|---|---|---|---|---|', *rows('Extra', more)]
 out[9:9] = [f'{count["parts"]} parts: {count["sim"]} simulate, {count["measured"]} of them have a measured test, {count["pin"]} have a pinout that is second-sourced or has only two pins, {count["nopin"]} pinouts are unchecked.', '',
-    'Sections 10.7 to 10.10 belong to Runs 2 and 3. Their items will be added to the checklist when that run starts.', '']
+    f'{sum("open: " in l for l in out)} listed items are still open; each says why.', '']
 open('PARTS.md', 'w').write('\n'.join(out) + '\n'); print(out[9])

@@ -1,0 +1,17 @@
+# Progress
+
+To resume: read this file, then `PLAN.md` section 10 (ticked items are done), `docs/SPEC-10-LIBRARY.md` (the library list; it overrides PLAN.md) and `DECISIONS.md`.
+
+**Now:** Run 1, final checks. Target device: Xiaomi Pad 7.
+
+## Seen working
+- Unit and circuit tests on the laptop build of the engine: `./gradlew test`.
+- On an Android 11 emulator without graphics: start, open an example, run it in the separate `:sim` process, results, share sheet with a valid PDF, and recovery after the `:sim` process was ended by force.
+
+## Not seen yet; needs the tablet
+Pictures on real Android, frame rate, touch, pen, palm rejection, vibration, speed on arm64.
+
+## Rules for whoever continues
+- Library files are JSON in `library/src/main/resources/library`. After changing pins run `python3 -I tools/check_pinouts.py <clone of gitlab.com/kicad/libraries/kicad-symbols> --write`.
+- `python3 tools/parts_md.py` rewrites PARTS.md; run the `sim-engine` tests first.
+- Rebuild the engine with `native/build-ngspice.sh linux|arm64|x86_64` after changing `native/`.

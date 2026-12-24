@@ -147,7 +147,7 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
 
     private fun qualityNote(q: ModelQuality) = when (q) {
         ModelQuality.GENERIC -> "typical behaviour, not one manufacturer's exact part"
-        ModelQuality.FUNCTIONAL -> "correct logic only; analog detail is simplified"
+        ModelQuality.FUNCTIONAL -> "does the ideal job; real-world detail is left out"
         ModelQuality.FITTED -> "fitted to datasheet curves"
         ModelQuality.MANUFACTURER -> ""
     }
