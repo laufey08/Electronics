@@ -3,7 +3,7 @@
 usage: python3 tools/parts_md.py          (run the sim-engine tests first; they write sim-engine/build/tested.txt)"""
 import json, os, re, sys
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); L = 'library/src/main/resources/library/'
-raw = {p['id']: p for f in ('basic', 'discrete', 'analog', 'mixed', 'logic') for p in json.load(open(L + f + '.json'))['parts']}
+raw = {p['id']: p for f in ('basic', 'discrete', 'analog', 'mixed', 'logic', 'io') for p in json.load(open(L + f + '.json'))['parts']}
 def up(i, k):
     p = raw[i]
     while p:

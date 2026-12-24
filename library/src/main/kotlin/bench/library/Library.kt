@@ -21,7 +21,7 @@ import kotlinx.serialization.json.Json
     val logic: List<String>? = null, val family: String? = null,
     /** Package name(s) to the terminal on each pin in order; "NC" for none. */
     val packages: Map<String, String>? = null,
-    val ratings: Map<String, Double> = emptyMap(), val pinout: PinoutSource? = null, val datasheet: String? = null, val keywords: List<String> = emptyList(),
+    val ratings: Map<String, Double> = emptyMap(), val pinout: PinoutSource? = null, val datasheet: String? = null, val keywords: List<String> = emptyList(), val shows: Map<String, String>? = null,
 )
 @Serializable data class RawFile(val symbols: Map<String, RawSymbol> = emptyMap(), val parts: List<RawPart> = emptyList(), val subcircuits: Map<String, List<String>> = emptyMap())
 
@@ -52,7 +52,7 @@ class PartLibrary(files: List<RawFile>, private val checked: Set<String> = empty
         return p.copy(name = p.name ?: p.id, category = p.category ?: b.category, group = p.group ?: b.group, prefix = p.prefix ?: b.prefix, description = p.description ?: b.description,
             fields = p.fields ?: b.fields, units = p.units ?: b.units, spice = p.spice ?: b.spice, quality = p.quality ?: b.quality, maker = p.maker ?: b.maker,
             data = b.data + p.data, model = p.model ?: b.model, uses = p.uses ?: b.uses, logic = p.logic ?: b.logic, family = p.family ?: b.family, packages = p.packages ?: b.packages,
-            ratings = b.ratings + p.ratings, keywords = b.keywords + p.keywords)
+            ratings = b.ratings + p.ratings, keywords = b.keywords + p.keywords, shows = p.shows ?: b.shows)
     }
 
     private fun words(s: String) = s.split(Regex("\\s+")).filter { it.isNotEmpty() }
@@ -76,7 +76,7 @@ class PartLibrary(files: List<RawFile>, private val checked: Set<String> = empty
             }
             return PartDefinition(PartDefId(p.id), p.name ?: p.id, p.category ?: error("no category"), p.prefix ?: error("no prefix"), p.description.orEmpty(), p.fields.orEmpty(), units,
                 lines?.let { SpiceBinding(it, texts + listOfNotNull(logic?.text), p.quality ?: error("a model needs a quality label")) }, packs, p.ratings, p.pinout ?: SECOND_SOURCE.takeIf { p.id in checked }, p.datasheet, keywords = p.keywords,
-                group = p.group ?: LOGIC.find(p.name ?: p.id)?.value?.let { if (it == "CD4") "CD4000" else it }.orEmpty())
+                group = p.group ?: LOGIC.find(p.name ?: p.id)?.value?.let { if (it == "CD4") "CD4000" else it }.orEmpty(), shows = p.shows.orEmpty())
         } catch (e: IllegalStateException) { throw IllegalStateException("${p.id}: ${e.message}", e) }
     }
 
@@ -104,7 +104,7 @@ class PartLibrary(files: List<RawFile>, private val checked: Set<String> = empty
         private val SMD = Regex("^(SO|TSSOP|SSOP|MSOP|SM|DPAK|D2PAK|QF|LQFP|TQFP|DFN|0|1|2)")
         private val json = Json { ignoreUnknownKeys = false }
         /** Order does not matter; parts may refer to anything in any file. */
-        val FILES = listOf("symbols", "basic", "discrete", "analog", "mixed", "logic")
+        val FILES = listOf("symbols", "basic", "discrete", "analog", "mixed", "logic", "io")
 
         /** Pin numbers that tools/check_pinouts.py found to agree with an independent list. */
         private val SECOND_SOURCE = PinoutSource("memory, and it agrees with KiCad's symbol library. Check the datasheet of the exact part you buy", checked = "2026-12-24")

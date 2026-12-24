@@ -65,6 +65,9 @@ class LiveReader(memory: ByteBuffer, names: List<String>, /** Pairs of signals t
     }
 }
 
+/** Something to see or hear on a running part: the voltage between two points inside it, times [scale]. [kind] tells how it is shown. */
+class Show(val kind: String, val plus: String, val minus: String, val scale: Double)
+
 /** What to simulate for a circuit that is plugged together, and how to change it while it runs. [project] is `Project.built`. */
 class LivePlan(val project: Project, private val lib: PartSource, /** Shorter steps than needed (below 1) show more, longer ones run faster. */ private val fineness: Double = 1.0) {
     private val deck = write(project)
@@ -73,7 +76,14 @@ class LivePlan(val project: Project, private val lib: PartSource, /** Shorter st
     private fun write(q: Project) = limited(q).let { p -> NetlistWriter(p, lib).write(DirectiveParser.parse(p.schematic.directives.map { it.text }.filter { !it.trim().startsWith(".ic", true) })) }
     val problems get() = deck.problems; val notes get() = deck.notes; val lines get() = deck.lines
     private val nets = project.circuit.nets.values.filter { it.sheet == Sheet.ROOT }; private val netOf = nets.flatMap { n -> n.pins.map { it to Names.node(n.name) } }.toMap()
-    val wanted: List<String> = (nets.map { Names.node(it.name) }.filter { it != "0" } + project.circuit.parts.values.filter { it.sheet == Sheet.ROOT }.flatMap { p -> pins(p).dropLast(1).map { Names.current(p.refDes, it) } }).distinct()
+    /** What the running parts show, by part and by name. */
+    val shows: Map<PartId, Map<String, Show>> = project.circuit.parts.values.filter { it.sheet == Sheet.ROOT && it.model == null }.mapNotNull { p -> val d = lib.of(project.circuit, p) ?: return@mapNotNull null
+        if (d.shows.isEmpty() || pins(p).none { netOf[PinRef(p.id, it)] != null }) null else p.id to d.shows.mapValues { (_, t) -> show(p, d, t) } }.toMap()
+    private fun show(p: Part, d: PartDefinition, text: String): Show { val w = text.split(' ', limit = 4); val ref = Names.element(p.refDes); val scope = ParamScope(project.circuit.params); val last = pins(p).last()
+        fun point(s: String) = when { s == "0" -> s; s.startsWith("I<") -> Names.current(p.refDes, TerminalId(s.drop(2).dropLast(1)))
+            s.startsWith("<") -> TerminalId(s.drop(1).dropLast(1)).let { t -> if (t != last) Names.inner(p.refDes, t) else netOf[PinRef(p.id, t)] ?: "nc_${ref}_${Names.node(t.v)}" }; else -> s.replace("@", ref) }
+        return Show(w[0], point(w[1]), point(w[2]), w.getOrNull(3)?.let { e -> runCatching { Expr.eval(e) { k -> scope.value(p.values[k] ?: d.fields.first { it.key == k }.default) } }.getOrNull() } ?: 1.0) }
+    val wanted: List<String> = (nets.map { Names.node(it.name) }.filter { it != "0" } + project.circuit.parts.values.filter { it.sheet == Sheet.ROOT }.flatMap { p -> pins(p).dropLast(1).map { Names.current(p.refDes, it) } } + shows.values.flatMap { it.values }.flatMap { listOf(it.plus, it.minus) }.filter { it != "0" }).distinct()
     private fun pins(p: Part) = lib.of(project.circuit, p)?.terminals?.toList().orEmpty()
     fun node(pin: PinRef): String? = netOf[pin]
     /** The current into a pin is one signal, or for the last pin the sum of the others turned round. */
