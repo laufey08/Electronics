@@ -36,10 +36,12 @@ data class Place(val dock: Dock = Dock.BOTTOM, val x: Float = 0.02f, val y: Floa
         return if (d == null || n.size != 6) Place() else Place(d, n[0], n[1], n[2], n[3], n[4], n[5]) } }
 }
 
+/** What travels along the wires to show the current. */
+enum class Marks { BALLS, DASHES, ARROWS }
 /** How a running circuit is shown, on the schematic and on the breadboard alike. */
-data class LiveLook(val flow: Boolean = true, /** Follow the electrons, from minus to plus, instead of the usual direction. */ val electrons: Boolean = false, val arrows: Boolean = true, val pace: Float = 1f, /** Colour the wires of the schematic by their voltage. */ val volts: Boolean = false, /** Light, turning and glowing parts. */ val parts: Boolean = true, val names: Boolean = false) {
-    fun save() = listOf(flow, electrons, arrows, pace, volts, parts, names).joinToString(";")
-    companion object { fun load(t: String?): LiveLook { val p = t?.split(";")?.takeIf { it.size == 7 } ?: return LiveLook(); return LiveLook(p[0] == "true", p[1] == "true", p[2] == "true", p[3].toFloatOrNull()?.takeIf { it in 0.1f..5.01f } ?: 1f, p[4] == "true", p[5] == "true", p[6] == "true") } }
+data class LiveLook(val flow: Boolean = true, /** Follow the electrons, from minus to plus, instead of the usual direction. */ val electrons: Boolean = false, val marks: Marks = Marks.BALLS, val pace: Float = 1f, /** Colour the wires of the schematic by their voltage. */ val volts: Boolean = false, /** Light, turning and glowing parts. */ val parts: Boolean = true, val names: Boolean = false) {
+    fun save() = listOf(flow, electrons, marks, pace, volts, parts, names).joinToString(";")
+    companion object { fun load(t: String?): LiveLook { val p = t?.split(";")?.takeIf { it.size == 7 } ?: return LiveLook(); return LiveLook(p[0] == "true", p[1] == "true", Marks.entries.firstOrNull { it.name == p[2] } ?: Marks.BALLS, p[3].toFloatOrNull()?.takeIf { it in 0.1f..5.01f } ?: 1f, p[4] == "true", p[5] == "true", p[6] == "true") } }
 }
 
 /** How a circuit runs when nothing in particular is being analysed. The same for both views, and remembered. */

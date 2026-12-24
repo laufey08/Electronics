@@ -20,6 +20,10 @@ class FlowTest {
 
     @Test fun `corners do not break a path, branches do`() { val e = Editor(lib); var p = Project("t", "T"); p = e.wire(p, listOf(Pt(0, 0), Pt(10, 0), Pt(10, 10), Pt(20, 10))); val t = p.sheetTracks(lib); assertEquals(1, t.lanes.size); assertEquals(4, t.lanes[0].path.size); assertEquals(3, t.lanes[0].wires.size); p = e.wire(p, listOf(Pt(10, 5), Pt(0, 5))); assertEquals(3, p.sheetTracks(lib).lanes.size) }
 
+    @Test fun `marks are evenly spaced and pass from one path into the next without a gap`() { val f = Flow(example("blink").sheetTracks(lib)); val m = March(f, 2.4f)
+        for (k in f.paths.indices) if (f.lengths[k] > 2.4f) { val n = f.lengths[k] / m.gaps[k]; assertEquals(n.roundToInt().toFloat(), n, 1e-3f); assertEquals(2.4f, m.gaps[k], 0.8f) }
+        repeat(37) { step -> m.step(FloatArray(f.paths.size) { 0.01f }, 0.03f, 1f); for (k in f.paths.indices) { val full = f.lengths[k] > 2.4f; var on = 0f; var n = 0; m.dashes(k, 0.45f) { p -> on += p.zipWithNext { a, b -> (b - a).length }.sum() }; m.marks(k) { _, _ -> n++ }; if (full) { assertEquals(f.lengths[k] * 0.45f, on, 1e-2f, "$step"); assertEquals((f.lengths[k] / m.gaps[k]).roundToInt(), n) } } } }
+
     @Test fun `marks go with the current and turn round with it`() { val e = Editor(lib); var p = Project("t", "T"); fun put(x: Int): PartId { val (q, id) = e.place(p, PartDefId("resistor"), Placement(Pt(x, 0))); p = q; return id }; put(0); put(12); p = e.wire(p, listOf(Pt(0, -3), Pt(0, -8), Pt(12, -8), Pt(12, -3))).withNets(lib); val f = Flow(p.sheetTracks(lib)); val (a, b) = f.tracks.taps.filter { it.second == Pt(0, -3) || it.second == Pt(12, -3) }.sortedBy { (it.second as Pt).x }.map { it.first }
         val k = f.tracks.lanes.indexOfFirst { it.wires.isNotEmpty() }; val m = March(f, 3f); fun go(i: Double): Pair<List<V3>, V3> { m.step(f.amps { if (it == a) i else if (it == b) -i else 0.0 }, 0.05f, 1f); val at = ArrayList<V3>(); var way = V3(0f, 0f, 0f); m.marks(k) { q, w -> at += q; if (q.y == -8f) way = w }; return at to way }
         // Taken out at the right resistor, so it runs from left to right.

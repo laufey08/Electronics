@@ -70,9 +70,8 @@ private val LOUPE = 168.dp
             // The haze around a light, which the eye sees and a plain picture leaves out.
             if (b.live.look.parts) for ((id, l) in b.live.looks) { val p = b.project.breadboard.parts.firstOrNull { it.part == id } ?: continue; val part = b.project.circuit.parts[id] ?: continue; val (rgb, k) = light(b.m.lib.of(b.project.circuit, part) ?: continue, l) ?: continue; val at = b.placer.where(p); val s = o.screen(V3(at.x * PITCH, TOP + 5f, at.z * PITCH)) ?: continue; val r = o.scale(s.z) * (7f + 9f * k); val col = Color(0xFF000000.toInt() or rgb)
                 drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.75f * k), col.copy(alpha = 0.28f * k), Color.Transparent), Offset(s.x, s.y), r), r, Offset(s.x, s.y)) }
-            // Dots on the wires in the direction of the current, faster for more of it. A picture to help understanding, not a measurement.
-            if (b.live.running && b.live.look.flow) b.live.march?.let { w -> b.live.beat; val path = Path(); for (k in w.flow.paths.indices) if (w.flow.paths[k].isNotEmpty()) w.marks(k) { q, d -> val a = o.screen(q) ?: return@marks; val e = o.screen(q + d) ?: return@marks; mark(path, Offset(a.x, a.y), Offset(e.x - a.x, e.y - a.y), (o.scale(a.z) * 1.1f).coerceIn(2.5.dp.toPx(), 8.dp.toPx()), b.live.look.arrows, b.live.look.electrons) }
-                drawPath(path, c.warn); drawPath(path, Color.White.copy(alpha = 0.8f), style = Stroke(1.dp.toPx())) }
+            // The current on the wires, faster for more of it. A picture to help understanding, not a measurement.
+            if (b.live.running && b.live.look.flow) b.live.march?.let { w -> b.live.beat; current(w, b.live.look, { p -> o.screen(p)?.let { Offset(it.x, it.y) } }, { p -> ((o.screen(p)?.let { o.scale(it.z) } ?: 0f) * 1.1f).coerceIn(2.5.dp.toPx(), 8.dp.toPx()) }) { true } }
             // What turning a knob does, above the part.
             if (b.held == null) explained(b.m)?.let { (part, d, s) -> val p = b.project.breadboard.parts.firstOrNull { it.part == part.id } ?: return@let; val pads = d.physical(part).pads; fun x(n: String) = p.leads.entries.firstOrNull { pads[it.key]?.v == n }?.let { b.placer.end(it.value) }?.let(o::screen)?.x
                 val flip = sides(s)?.let { t -> (x(t[0].from) ?: 0f) > (x(t[1].to) ?: 0f) } ?: false

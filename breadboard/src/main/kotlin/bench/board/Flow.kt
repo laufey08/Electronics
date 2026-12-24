@@ -44,6 +44,10 @@ class Flow(val tracks: Tracks) {
     /** The paths that can be seen: first the metal, then the parts. */
     val paths: List<List<V3>> = tracks.lanes.map { it.path } + tracks.through.map { it.second }
     val lengths = FloatArray(paths.size) { paths[it].zipWithNext { a, b -> (b - a).length }.sum() }
+    /** The point [d] along a path, and the direction there. */
+    fun spot(k: Int, d: Float): Pair<V3, V3> { val p = paths[k]; var s = 0; var gone = 0f; while (s < p.size - 2 && gone + (p[s + 1] - p[s]).length < d) { gone += (p[s + 1] - p[s]).length; s++ }; val leg = p[s + 1] - p[s]; val l = max(leg.length, 1e-6f); return p[s] + leg * ((d - gone) / l).coerceIn(0f, 1f) to leg * (1 / l) }
+    /** The path from [a] to [b], with its corners. */
+    fun piece(k: Int, a: Float, b: Float): List<V3> { val out = arrayListOf(spot(k, a).first); var gone = 0f; for ((p, q) in paths[k].zipWithNext()) { gone += (q - p).length; if (gone > a && gone < b) out += q }; return out + spot(k, b).first }
     private val ofWire = HashMap<String, Pair<Int, Int>>()
     init { val uf = UnionFind<Any>(); tracks.lanes.forEach { uf.join(it.from, it.to) }; val taps = tracks.taps.withIndex().groupBy { uf.find(it.value.second) }; val out = arrayOfNulls<Mix>(tracks.lanes.size)
         for ((root, ls) in tracks.lanes.withIndex().groupBy { uf.find(it.value.from) }) { val at = LinkedHashMap<Any, Int>(); fun n(x: Any) = at.getOrPut(x) { at.size }
@@ -69,13 +73,17 @@ private fun invert(m: Array<DoubleArray>): Array<DoubleArray> { val n = m.size; 
     return Array(n) { a[it].copyOfRange(n, 2 * n) } }
 
 /** Marks that travel along the paths, faster for more current. A picture to help understanding: real electrons crawl, and ten times the current moves the marks only a little faster, so that microamperes and amperes can be seen side by side. */
-class March(val flow: Flow, /** Between two marks. */ val gap: Float) {
-    private val at = FloatArray(flow.paths.size); var amps = FloatArray(flow.paths.size); private set
+class March(val flow: Flow, /** Between two marks, about. */ gap: Float) {
+    /** A whole number of marks fits on every path, so that one enters the next path exactly when one leaves. Very short paths only show a mark passing. */
+    val gaps = FloatArray(flow.paths.size) { val l = flow.lengths[it]; if (l < gap * 0.6f) gap else l / (l / gap).roundToInt() }
+    /** How far the marks have gone to the next one's place, 0 to 1. Paths in a row carry the same current, so they stay in step. */
+    private val at = FloatArray(flow.paths.size); private val nominal = gap; var amps = FloatArray(flow.paths.size); private set
     /** The largest current lately. Next to it a leak through a diode that is off is nothing, and showing it would only mislead. */ private var peak = 0f
-    fun step(now: FloatArray, seconds: Float, pace: Float) { amps = now; peak = max(peak * exp(-seconds / 2), now.maxOfOrNull { if (it.isFinite()) abs(it) else 0f } ?: 0f); for (k in at.indices) { val v = speed(now[k]) * pace * seconds; at[k] = ((at[k] + v) % gap + gap) % gap } }
+    fun step(now: FloatArray, seconds: Float, pace: Float) { amps = now; peak = max(peak * exp(-seconds / 2), now.maxOfOrNull { if (it.isFinite()) abs(it) else 0f } ?: 0f); for (k in at.indices) at[k] = (at[k] + speed(now[k]) * pace * seconds / nominal).mod(1f) }
     /** Every mark of a path: where it is and which way it goes. */
-    fun marks(k: Int, each: (V3, V3) -> Unit) { if (speed(amps[k]) == 0f) return; val p = flow.paths[k]; var d = at[k]; val way = sign(amps[k]); var s = 0; var gone = 0f
-        while (d < flow.lengths[k]) { while (s < p.size - 2 && gone + (p[s + 1] - p[s]).length < d) { gone += (p[s + 1] - p[s]).length; s++ }; val leg = p[s + 1] - p[s]; val l = leg.length; if (l > 1e-6f) each(p[s] + leg * ((d - gone) / l).coerceIn(0f, 1f), leg * (way / l)); d += gap } }
+    fun marks(k: Int, each: (V3, V3) -> Unit) { if (speed(amps[k]) == 0f) return; val way = sign(amps[k]); val end = flow.lengths[k]; var d = at[k] * gaps[k]; while (d < end) { val (p, dir) = flow.spot(k, d); each(p, dir * way); d += gaps[k] } }
+    /** The same as pieces of the path, each [share] of the way to the next. */
+    fun dashes(k: Int, share: Float, each: (List<V3>) -> Unit) { if (speed(amps[k]) == 0f) return; val g = gaps[k]; val end = flow.lengths[k]; var d = (at[k] - 1) * g; while (d < end) { val a = max(d, 0f); val b = min(d + g * share, end); if (b - a > 1e-3f) each(flow.piece(k, a, b)); d += g } }
     /** Lengths per second: nothing below a tenth of a microampere or a ten-thousandth of the largest current, twelve at an ampere. */
     fun speed(i: Float) = if (!i.isFinite() || abs(i) < max(1e-7f, peak * 1e-4f)) 0f else sign(i) * (1.5f + 1.5f * (log10(abs(i)) + 7).coerceIn(0f, 8f))
 }

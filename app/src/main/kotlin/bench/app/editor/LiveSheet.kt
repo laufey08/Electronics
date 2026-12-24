@@ -38,12 +38,23 @@ fun DrawScope.liveSheet(m: EditorModel, v: Viewport, c: Palette, face: android.g
         val lamp = light(def, live); if (lamp != null) { val (rgb, k) = lamp; val col = Color(0xFF000000.toInt() or rgb); drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.85f * k), col.copy(alpha = 0.35f * k), Color.Transparent), mid, r * (1.5f + k)), r * (1.5f + k), mid)
             m.draw.unit(p, y)?.let { u -> drawIntoCanvas { cv -> val n = cv.nativeCanvas; n.save(); n.translate(v.ox, v.oy); n.scale(s / CanvasPen.U.toFloat(), s / CanvasPen.U.toFloat()); m.draw.symbol(u, y.place, CanvasPen(n, c, face, tint = lerp(c.symbol, col, 0.35f + 0.65f * k)), Ink.SELECTED, true); n.restore() } } }
         live["heat"]?.let { h -> drawCircle(Brush.radialGradient(listOf(Color(0xFFE8501E).copy(alpha = 0.7f * h), Color.Transparent), mid, r * 1.7f), r * 1.7f, mid) } }
-    if (look.flow) { l.beat; val w = l.march ?: return; val box = v.box.grow(2.0); val size = (s * 0.42f).coerceIn(2.dp.toPx(), 7.dp.toPx()); val path = Path()
-        for (k in w.flow.paths.indices) { val q = w.flow.paths[k]; if (q.isEmpty() || !box.meets(Box(q.minOf { it.x }.toDouble(), q.minOf { it.y }.toDouble(), q.maxOf { it.x }.toDouble(), q.maxOf { it.y }.toDouble()))) continue; w.marks(k) { a, d -> mark(path, at(a.x.toDouble(), a.y.toDouble()), Offset(d.x, d.y), size, look.arrows, look.electrons) } }
-        drawPath(path, c.warn); drawPath(path, c.mat, style = Stroke(1f)) } }
+    if (look.flow) { l.beat; val w = l.march ?: return; val box = v.box.grow(2.0); val size = (s * 0.42f).coerceIn(2.dp.toPx(), 7.dp.toPx())
+        // Inside a symbol they would cover its signs, so they go in at one end and come out at the other.
+        val hides = w.flow.tracks.through.mapTo(HashSet()) { it.first.part }.let { t -> p.schematic.symbols.filter { it.part in t && it.sheet == m.sheet }.map { m.draw.body(p, it) }.filter(box::meets) }
+        current(w, look, { q -> if (hides.any { (q.x.toDouble() to q.y.toDouble()) in it }) null else at(q.x.toDouble(), q.y.toDouble()) }, { size }) { q -> box.meets(Box(q.minOf { it.x }.toDouble(), q.minOf { it.y }.toDouble(), q.maxOf { it.x }.toDouble(), q.maxOf { it.y }.toDouble())) } } }
 
-/** One mark: an arrowhead that points the way it goes, or a round dot. */
-fun mark(path: Path, at: Offset, way: Offset, size: Float, arrow: Boolean, back: Boolean) { val n = way.getDistance(); if (!arrow || n < 1e-3f) { path.addOval(Rect(at, size * 0.72f)); return }; val d = way * ((if (back) -size else size) / n); val side = Offset(-d.y, d.x) * 0.8f; val tip = at + d; val a = at - d * 0.8f + side; val b = at - d * 0.8f - side; path.moveTo(tip.x, tip.y); path.lineTo(a.x, a.y); path.lineTo(at.x - d.x * 0.35f, at.y - d.y * 0.35f); path.lineTo(b.x, b.y); path.close() }
+private val AMBER = Color(0xFFFFC02E); private val EDGE = Color(0xFF4A3200)
+/** The current on its way: balls, dashes or arrowheads along every path. [size] is about half the width of a mark at a point. */
+fun DrawScope.current(w: March, look: LiveLook, screen: (V3) -> Offset?, size: (V3) -> Float, seen: (List<V3>) -> Boolean) { val fill = Path(); val line = 1.dp.toPx()
+    for (k in w.flow.paths.indices) { val q = w.flow.paths[k]; if (q.size < 2 || !seen(q)) continue
+        when (look.marks) {
+            Marks.BALLS -> w.marks(k) { p, _ -> screen(p)?.let { fill.addOval(Rect(it, size(p) * 0.72f)) } }
+            Marks.ARROWS -> w.marks(k) { p, d -> val a = screen(p) ?: return@marks; val e = screen(p + d) ?: return@marks; arrow(fill, a, if (look.electrons) a - e else e - a, size(p)) }
+            Marks.DASHES -> { val wide = size(q[0]) * 0.8f; val dash = Path(); w.dashes(k, 0.45f) { l -> l.mapNotNull(screen).takeIf { it.size > 1 }?.forEachIndexed { i, o -> if (i == 0) dash.moveTo(o.x, o.y) else dash.lineTo(o.x, o.y) } }
+                drawPath(dash, EDGE, style = Stroke(wide + 2 * line, cap = StrokeCap.Round, join = StrokeJoin.Round)); drawPath(dash, AMBER, style = Stroke(wide, cap = StrokeCap.Round, join = StrokeJoin.Round)) } } }
+    drawPath(fill, EDGE, style = Stroke(2 * line)); drawPath(fill, AMBER) }
+/** An arrowhead that points the way it goes. */
+private fun arrow(path: Path, at: Offset, way: Offset, size: Float) { val n = way.getDistance(); if (n < 1e-3f) return; val d = way * (size / n); val side = Offset(-d.y, d.x) * 0.8f; val tip = at + d; val a = at - d * 0.8f + side; val b = at - d * 0.8f - side; path.moveTo(tip.x, tip.y); path.lineTo(a.x, a.y); path.lineTo(at.x - d.x * 0.35f, at.y - d.y * 0.35f); path.lineTo(b.x, b.y); path.close() }
 
 /** Grey at 0 V, orange above and blue below: a pair that colour-blind eyes tell apart. */
 private fun voltage(x: Double, top: Double, c: Palette): Color { val k = (abs(x) / top).toFloat().coerceIn(0f, 1f).pow(0.6f); return lerp(c.pin.copy(alpha = 1f), if (x >= 0) Color(if (c.dark) 0xFFFF9A3D else 0xFFD95F02) else Color(if (c.dark) 0xFF56A8FF else 0xFF1F6FD6), k) }
@@ -63,7 +74,7 @@ fun DrawScope.plate(text: TextMeasurer, style: TextStyle, s: String, at: Offset,
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(14.dp)) {
         Group("Current", "The marks show where current flows and which way. They move faster for more current, but on a stretched scale, so that a microampere and an ampere can be seen side by side. They are a picture, not a measurement.") {
             Item("Moving current", trailing = { Toggle(look.flow, "Moving current") { set(look.copy(flow = it)) } })
-            if (look.flow) { Column(Modifier.padding(horizontal = Space.m, vertical = 8.dp), Arrangement.spacedBy(10.dp)) { Segmented(listOf(false to "From + to −", true to "Follow the electrons"), look.electrons, Modifier.fillMaxWidth()) { set(look.copy(electrons = it)) }; Segmented(listOf(true to "Arrows", false to "Dots"), look.arrows, Modifier.fillMaxWidth()) { set(look.copy(arrows = it)) }
+            if (look.flow) { Column(Modifier.padding(horizontal = Space.m, vertical = 8.dp), Arrangement.spacedBy(10.dp)) { Segmented(listOf(false to "From + to −", true to "Follow the electrons"), look.electrons, Modifier.fillMaxWidth()) { set(look.copy(electrons = it)) }; Segmented(listOf(Marks.BALLS to "Balls", Marks.DASHES to "Dashes", Marks.ARROWS to "Arrows"), look.marks, Modifier.fillMaxWidth()) { set(look.copy(marks = it)) }
                 Row { Txt("Speed of the marks", Bench.t.small, c.ink2, Modifier.weight(1f)); Txt("${(look.pace * 100).roundToInt()}%", Bench.t.numberSmall) }; Slide((ln(look.pace / 0.2f) / ln(25f)), { set(look.copy(pace = 0.2f * 25f.pow(it))) }, "Speed of the marks") } } }
         Group("Parts and wires") { Item("Lights and moving parts", trailing = { Toggle(look.parts, "Lights and moving parts") { set(look.copy(parts = it)) } }); Divider(); Item("Colour the schematic's wires by voltage", about = "Orange above 0 V, blue below", trailing = { Toggle(look.volts, "Colour the wires by voltage") { set(look.copy(volts = it)) } }); Divider(); Item("Name every node in the schematic", trailing = { Toggle(look.names, "Name every node") { set(look.copy(names = it)) } }) } } }
 
