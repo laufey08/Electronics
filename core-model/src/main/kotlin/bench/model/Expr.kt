@@ -86,7 +86,7 @@ class Expr private constructor(private val src: String, private val lookup: (Str
     }
 
     companion object {
-        private val numberAt = Regex("""(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?[a-zA-ZµμΩ]*\d*""")
+        val numberAt = Regex("""(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?[a-zA-ZµμΩ]*\d*""")
         private val nameAt = Regex("""[A-Za-z_][A-Za-z0-9_.#]*""")
 
         fun eval(src: String, lookup: (String) -> Double): Double = Expr(src, lookup).all()

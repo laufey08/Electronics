@@ -7,11 +7,11 @@ class LibraryTest {
     private val lib = PartLibrary.bundled()
 
     @Test fun `every part has one consistent pin map`() {
-        assertTrue(lib.parts.size > 250, "only ${lib.parts.size} parts")
+        assertTrue(lib.parts.size > 400, "only ${lib.parts.size} parts")
         val wrong = ArrayList<String>()
         for (p in lib.parts.values) {
             val pins = p.units.flatMap { it.pins }
-            if (pins.groupBy { it.t }.any { it.value.size > 1 }) wrong += "${p.name}: a terminal is drawn twice"
+            if (pins.groupBy { it.t.v.lowercase() }.any { it.value.size > 1 }) wrong += "${p.name}: a terminal is drawn twice"
             for (u in p.units) if (u.pins.groupBy { it.x to it.y }.any { it.value.size > 1 }) wrong += "${p.name}: two pins in one place"
             // Every terminal must reach the simulator, and nothing else may.
             p.spice?.let { s ->

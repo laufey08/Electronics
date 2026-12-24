@@ -30,7 +30,7 @@ class Build(val name: String = "test") {
         fun plot(kind: String, run: Int = 0) = result.runs[run].plots.first { it.kind == kind }
         fun sig(kind: String, run: Int = 0) = Signals(project, lib, plot(kind, run))
         fun v(net: String) = sig("op").voltage(net)!!.re[0]
-        fun i(ref: String, t: String? = null) = sig("op").current(ref, t?.let(::TerminalId))!!.re[0]
+        fun i(ref: String, t: String? = null) = sig("op").current(ref, t)!!.re[0]
         fun wave(net: String, run: Int = 0) = Wave(plot("tran", run).sweep!!, sig("tran", run).voltage(net)!!.re)
         fun gain(net: String, run: Int = 0): Wave { val s = sig("ac", run).voltage(net)!!; return Wave(plot("ac", run).sweep!!, DoubleArray(s.size) { s.mag(it) }) }
     }

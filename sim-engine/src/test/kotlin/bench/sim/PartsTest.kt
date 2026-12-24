@@ -17,10 +17,13 @@ class PartsTest {
 
     @Test fun `every part runs in the engine`() = check(lib.parts.values.filter { it.spice != null }) { p ->
         // Bias every pin through a different resistor: enough to prove the model parses and the matrix solves.
-        val b = Build(p.name).add("V9", "vsource", "vs 0", "value" to "3")
+        val b = Build(p.name).add("V9", "vsource", "vs 0", "value" to "5")
         val t = p.terminals.toList()
-        b.add("UUT", p.id.v, t.withIndex().joinToString(" ") { (i, x) -> "${x.v}=x$i" })
-        t.indices.forEach { i -> b.add("R${i + 100}", "resistor", if (i % 2 == 0) "vs x$i" else "x$i 0", "value" to "${1 + i}k") }
+        // Chips get a proper supply, because half-powered logic has no defined state.
+        val rail = mapOf("VCC" to "vcc", "VDD" to "vcc", "V+" to "vcc", "GND" to "0", "VSS" to "0").takeIf { p.id.v.startsWith("74") || p.id.v.startsWith("CD") }.orEmpty()
+        b.add("V8", "vsource", "vcc 0", "value" to "5")
+        b.add("UUT", p.id.v, t.withIndex().joinToString(" ") { (i, x) -> "${x.v}=${rail[x.v] ?: "x$i"}" })
+        t.indices.filter { t[it].v !in rail }.forEach { i -> b.add("R${i + 100}", "resistor", if (i % 2 == 0) "vs x$i" else "x$i 0", "value" to "${1 + i}k") }
         b.run(".op"); null
     }
 
@@ -42,7 +45,7 @@ class PartsTest {
         within("hFE", i / (ic / d.getValue("hfe")), d.getValue("hfe"), 0.2) ?: within("Vbe", abs(o.v("b")), d.getValue("vbe"), 0.12) ?: run {
             val ft = d.getValue("ft"); val ift = d.getValue("ift")
             val a = Build().add("I1", "isource", if (pnp) "b 0" else "0 b", "value" to "${ift / d.getValue("hfe")}", "ac" to "1").add("V1", "vsource", "c 0", "value" to "${5 * s}").add("Q1", p.id.v, "C=c B=b E=0").run(".ac dec 40 ${ft / 1000} ${ft * 30}")
-            val g = a.sig("ac").current("Q1", TerminalId("C"))!!
+            val g = a.sig("ac").current("Q1", "C")!!
             within("fT", Build.Wave(a.plot("ac").sweep!!, DoubleArray(g.size) { g.mag(it) }).crossings(1.0, false).first(), ft, 0.35)
         }
     }

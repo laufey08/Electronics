@@ -11,7 +11,7 @@ data class Directives(
 ) { data class Meas(val analysis: String?, val name: String, val text: String) }
 
 object DirectiveParser {
-    val ANALYSES = setOf("op", "tran", "ac", "dc", "noise", "tf", "pz", "sens", "four")
+    val ANALYSES = setOf("op", "tran", "ac", "dc", "noise", "tf", "pz", "sens", "four", "loop")
     /** These can run programs or read files, so text from a project never reaches the engine with them in it. */
     private val refusedWords = setOf(".control", ".endc", ".exec", ".shell", ".system", ".csparam", ".end")
     private val measHead = Regex("""^\.meas(?:ure)?\s+(?:(tran|ac|dc|op|noise|tf)\s+)?(\w+)\s+(.+)$""", RegexOption.IGNORE_CASE)
@@ -35,7 +35,7 @@ object DirectiveParser {
         val pa = ArrayList<Param>(); val ci = ArrayList<String>(); val no = ArrayList<String>()
         var skipping = false
         for (l in texts.flatMap(::lines)) {
-            val word = l.substringBefore(' ').lowercase()
+            val word = l.takeWhile { !it.isWhitespace() }.lowercase()
             if (word == ".control") skipping = true
             if (skipping || word in refusedWords) { no += l; if (word == ".endc") skipping = false; continue }
             when {

@@ -103,6 +103,34 @@ class SweepsTest {
         assertEquals(0.1, s.current("R1")!!.re.max(), 0.001)
     }
 
+    @Test fun `measurement language and trace calculator`() {
+        val b = Build().add("V1", "vsource", "in 0", "value" to "SINE(0 10 50)").add("R1", "resistor", "in out", "value" to "1k").add("R2", "resistor", "out 0", "value" to "1k")
+        b.text(".meas t1 WHEN V(in)=5 RISE=2", ".meas dt TRIG V(in)=0 FALL=1 TARG V(in) VAL=0 FALL=2", ".meas f PARAM 1/dt", ".meas pw AVG V(in)*-I(V1) FROM 0 TO 40m", ".meas p FIND V(in,out) AT=5m", ".meas lastup WHEN V(in)=0 CROSS=LAST", ".meas c INTEG I(R1) FROM=0 TO=10m")
+        val m = b.run(".tran 0 41m 0 10u").result.runs[0].measured
+        fun eq(k: String, want: Double, tol: Double) = assertEquals(want, m[k]!!, tol, k)
+        eq("t1", 0.02 + 1.0 / 600, 2e-6); eq("dt", 0.02, 1e-6); eq("f", 50.0, 0.01); eq("pw", 0.025, 1e-5); eq("p", 5.0, 1e-3); eq("lastup", 0.04, 1e-6); eq("c", 5e-3 * 2 / PI * 0.01, 1e-8)
+        assertFailsWith<ExprException> { Trace.eval("V(in)+", b.run(".tran 1m").sig("tran")) }
+    }
+
+    @Test fun `spectrum, THD and WAV`() {
+        // A square wave's third harmonic is a third of its first, and its THD over 9 harmonics is 42.9 %.
+        val o = Build().add("V1", "vpulse", "a 0", "value" to "1", "low" to "-1", "width" to "0.5m", "period" to "1m", "rise" to "10n", "fall" to "10n").add("R1", "resistor", "a 0").run(".tran 0 8m 0 2u")
+        val w = o.wave("a"); val h = Fourier.harmonics(w.x, w.y, 1000.0)!!
+        assertEquals(4 / PI, h.amps[0], 2e-3); assertEquals(h.amps[0] / 3, h.amps[2], 2e-3); assertEquals(0.4289, h.thd, 2e-3)
+        for (win in Fourier.Window.entries) { val s = Fourier.spectrum(w.x, w.y, win); assertEquals(4 / PI, s.amp[s.freq.indices.minBy { abs(s.freq[it] - 1000) }], 0.01, win.label) }
+        val a = Wav.read(Wav.write(w.x, w.y, 8000)); assertEquals(8000, a.rate); assertEquals(64, a.samples.size); assertEquals(1.0, a.samples[1], 1e-3)
+        assertFailsWith<IllegalArgumentException> { Wav.read(ByteArray(100)) }
+        val played = Build().add("V1", "vpwl", "a 0", "value" to Wav.toPwl(a, 2.0)).add("R1", "resistor", "a 0").run(".tran 5m"); assertEquals(2.0, played.wave("a").at(1.0 / 8000), 1e-3)
+    }
+
+    @Test fun `loop gain with loading matches theory`() {
+        // Ideal amplifier A = 1000/(1+s/ω) with 1 kΩ output resistance driving a 9k/1k divider. Loaded loop gain at DC = 1000·1k/(1k+9k+1k) = 90.9.
+        val o = Build().add("V1", "vsource", "in 0", "value" to "0").add("E1", "vcvs", "+=x -=0 C+=in C-=fb", "value" to "1000").add("Rp", "resistor", "x y", "value" to "1k").add("Cp", "capacitor", "y 0", "value" to "159.155n")
+            .add("E2", "vcvs", "+=z -=0 C+=y C-=0", "value" to "1").add("Ro", "resistor", "z out", "value" to "1k").add("LP1", "loopprobe", "OUT=out IN=q").add("R1", "resistor", "q fb", "value" to "9k").add("R2", "resistor", "fb 0", "value" to "1k").run(".loop dec 50 1 1meg")
+        val m = LoopGain.margins(o.plot("ac")); val g = o.plot("ac")["loopgain"]!!
+        assertEquals(1000 / 11.0, g.mag(0), 0.1); assertEquals(1000.0 * 1000 / 11, m.crossover!!, 1500.0); assertEquals(90.6, m.phaseMargin!!, 1.0)
+    }
+
     @Test fun `other analyses`() {
         val dc = Build().add("V1", "vsource", "in 0", "value" to "0").add("R1", "resistor", "in a", "value" to "1k").add("D1", "1N4148", "A=a K=0").run(".dc V1 0 5 0.1")
         assertTrue(dc.sig("dc").voltage("a")!!.re.last() in 0.6..0.8)

@@ -28,16 +28,13 @@ class Plot(val kind: String, val vectors: Map<String, Vec>) {
     operator fun get(name: String): Vec? = vectors[name.lowercase()]
 }
 
-class RawRun(val plots: List<Plot>, val measured: Map<String, Double?>, val log: String, val ok: Boolean)
+class RawRun(val plots: List<Plot>, val log: String, val ok: Boolean)
 
 class EngineDiedException(val log: String) : Exception("The simulator stopped unexpectedly")
 
 /** Runs complete jobs on ngspice, cleaning up afterwards so one job cannot affect the next. */
 class SpiceEngine(private val codeModels: List<String>) {
     private var ready = false
-
-    /** [commands] are analyses without the leading dot, each followed by its measurements. */
-    data class Step(val command: String, val meas: List<Pair<String, String>> = emptyList())
 
     private fun open() {
         if (ready) return
@@ -47,10 +44,10 @@ class SpiceEngine(private val codeModels: List<String>) {
         ready = true
     }
 
-    fun run(lines: List<String>, steps: List<Step>, ltspice: Boolean = false): RawRun {
+    fun run(lines: List<String>, commands: List<String>, ltspice: Boolean = false): RawRun {
         open()
         NativeSpice.takeLog()
-        val log = StringBuilder(); val plots = ArrayList<Plot>(); val measured = LinkedHashMap<String, Double?>()
+        val log = StringBuilder(); val plots = ArrayList<Plot>()
         fun cmd(c: String): String {
             NativeSpice.command(c)
             val l = NativeSpice.takeLog().also { log.append(it) }
@@ -62,21 +59,16 @@ class SpiceEngine(private val codeModels: List<String>) {
             val failed = NativeSpice.circuit(lines.toTypedArray()) != 0
             log.append(NativeSpice.takeLog())
             if (NativeSpice.dead()) throw EngineDiedException(log.toString())
-            if (failed || FATAL.containsMatchIn(log)) return RawRun(plots, measured, log.toString(), false)
+            if (failed || FATAL.containsMatchIn(log)) return RawRun(plots, log.toString(), false)
             var ok = true
-            for (s in steps) {
+            for (c in commands) {
                 val before = NativeSpice.plots().toSet()
-                val out = cmd(s.command)
+                val out = cmd(c)
                 val new = NativeSpice.plots().filter { it !in before && it != "const" }.reversed()
                 if (FATAL.containsMatchIn(out) || new.isEmpty()) { ok = false; continue }
-                for ((name, text) in s.meas) {
-                    val m = cmd("meas $text")
-                    measured[name] = if ("failed" in m || "rror" in m) null else read(name)?.re?.lastOrNull()
-                }
-                val names = s.meas.mapTo(HashSet()) { it.first.lowercase() }
-                new.forEach { p -> plots += harvest(p, names) }
+                new.forEach { p -> plots += harvest(p) }
             }
-            return RawRun(plots, measured, log.toString(), ok)
+            return RawRun(plots, log.toString(), ok)
         } finally {
             if (!NativeSpice.dead()) { NativeSpice.command("destroy all"); NativeSpice.command("remcirc"); NativeSpice.takeLog() }
         }
@@ -88,8 +80,8 @@ class SpiceEngine(private val codeModels: List<String>) {
         return if (cx[0]) Vec(d.copyOfRange(0, d.size / 2), d.copyOfRange(d.size / 2, d.size)) else Vec(d)
     }
 
-    private fun harvest(plot: String, skip: Set<String>) = Plot(plot.trimEnd { it.isDigit() },
-        NativeSpice.vectors(plot).filter { it.lowercase() !in skip }.mapNotNull { v -> read("$plot.$v")?.let { v.lowercase() to it } }.toMap())
+    private fun harvest(plot: String) = Plot(plot.trimEnd { it.isDigit() },
+        NativeSpice.vectors(plot).mapNotNull { v -> read("$plot.$v")?.let { v.lowercase() to it } }.toMap())
 
     companion object {
         /** Messages after which there are no usable results. "Singular matrix" is not one: ngspice often recovers by itself, and says "aborted" when it does not. */

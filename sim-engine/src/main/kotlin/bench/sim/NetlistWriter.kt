@@ -69,6 +69,8 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
 
     private fun sheet(id: SheetId, scope: ParamScope, v: RunVariation, currents: Boolean): List<String> {
         val nodeOf = HashMap<PinRef, String>()
+        nets.values.filter { it.sheet == id }.groupBy { Names.node(it.name) }.values.filter { it.size > 1 }.forEach { same ->
+            problems += "The nets ${same.joinToString(" and ") { it.name }} would be joined, because SPICE ignores capitals and symbols. Rename one" }
         nets.values.filter { it.sheet == id }.forEach { n -> n.pins.forEach { nodeOf[it] = Names.node(n.name) } }
         val out = ArrayList<String>()
         for (part in circuit.parts.values.filter { it.sheet == id }.sortedBy { it.refDes }) {

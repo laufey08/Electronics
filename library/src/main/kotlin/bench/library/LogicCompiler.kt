@@ -10,6 +10,8 @@ package bench.library
  *   A ~ B : enable, ohms           analog switch
  *   RAM out | in | address | write | select
  *
+ * An output pin's name means the value the chip drives. Add _pin (A1_pin) to read the real voltage on it, for pins that work both ways.
+ *
  * {0-3} or {A,B,C} repeats a line; all groups in one line count together. A name that is not a pin is an internal signal.
  */
 object LogicCompiler {
@@ -68,23 +70,25 @@ object LogicCompiler {
         val inputs = LinkedHashSet<String>(); val assigned = HashSet<String>(); var consts = 0
         fun id() = "x${n++}"
         fun pin(p: String) = "p_" + p.lowercase()
+        // Internal signals get their own prefix, because ngspice ignores case and q1 may exist beside pin Q1.
+        fun dig(s: String) = (if (s in pins) "d_" else "n_") + s.lowercase()
         fun g(kind: String, a: List<String>, o: String) { out += if (a.size == 1) "a${n++} ${a[0]} $o $kind" else "a${n++} [${a.joinToString(" ")}] $o $kind" }
 
         val stmts = source.flatMap(::expand)
-        stmts.forEach { l -> if ('=' in l && !l.startsWith("RAM")) { val o = l.substringBefore('=').trim(); check(assigned.add(o)) { "$o is driven twice" } } }
+        stmts.forEach { l -> if (l.startsWith("RAM ")) assigned += l.removePrefix("RAM ").substringBefore('|').split(',').map { it.trim() } else if ('=' in l) { val o = l.substringBefore('=').trim(); check(assigned.add(o)) { "$o is driven twice" } } }
 
         /** The digital node carrying [e], creating gates as needed. */
         fun net(e: E): String = when (e) {
             is Const -> if (e.one) { consts = consts or 1; "one" } else { consts = consts or 2; "zero" }
             is Sig -> when {
-                e.name in assigned -> "d_" + e.name.lowercase()
-                e.name in pins -> { inputs += e.name; "d_" + e.name.lowercase() }
+                e.name in assigned -> dig(e.name)
+                e.name.removeSuffix("_pin") in pins -> { val p = e.name.removeSuffix("_pin"); inputs += p; "i_" + p.lowercase() }
                 else -> error("unknown signal ${e.name}")
             }
             is Not -> id().also { o -> if (e.a is Op) g("n" + e.a.gate, e.a.args.map(::net), o) else g("inv", listOf(net(e.a)), o) }
             is Op -> id().also { o -> g(e.gate, e.args.map(::net), o) }
         }
-        fun digital(o: String, src: String) { out += "a${n++} $src d_${o.lowercase()} buf" }
+        fun digital(o: String, src: String) { out += "a${n++} $src ${dig(o)} buf" }
         fun drive(o: String, d: String, en: String?, open: Boolean) {
             val p = pin(o); val h = id()
             out += "a${n++} [$d] [$h] dac"
@@ -98,8 +102,7 @@ object LogicCompiler {
                 val (o, i, a, w) = l.removePrefix("RAM ").split("|").map { s -> Parser(s.trim()).list().map { it } }
                 val sel = Parser(l.substringAfterLast('|').trim()).list()
                 fun v(x: List<E>) = x.joinToString(" ", "[", "]") { net(it) }
-                out += "a${n++} ${v(i)} ${o.joinToString(" ", "[", "]") { "d_" + (it as Sig).name.lowercase() }} ${v(a)} ${net(w[0])} ${v(sel)} ram"
-                assigned += o.map { (it as Sig).name }
+                out += "a${n++} ${v(i)} ${o.joinToString(" ", "[", "]") { dig((it as Sig).name) }} ${v(a)} ${net(w[0])} ${v(sel)} ram"
             }
             '~' in l -> {
                 val (a, rest) = l.split("~"); val (b, c) = rest.split(":")
@@ -112,28 +115,27 @@ object LogicCompiler {
                 val o = l.substringBefore('=').trim(); val body = l.substringAfter('=').trim()
                 val fn = Regex("""^(DFF|DLATCH|JKFF|TRI|OC)\((.*)\)$""").matchEntire(body)
                 val a = Parser(fn?.groupValues?.get(2) ?: body).list()
-                val own = "d_" + o.lowercase(); var en: String? = null; var open = false
+                val own = dig(o); var en: String? = null; var open = false
                 when (fn?.groupValues?.get(1)) {
                     null -> digital(o, net(a.single()))
                     "TRI" -> { digital(o, net(a[0])); en = net(a[1]) }
                     "OC" -> { digital(o, net(a.single())); open = true }
                     else -> out += "a${n++} ${a.joinToString(" ") { net(it) }} $own null ff_${fn.groupValues[1].lowercase()}"
                 }
-                if (o in pins) drive(o, if (fn != null && en == null && !open) own else own, en, open)
+                if (o in pins) drive(o, own, en, open)
             }
         }
-        val schmitt = allSchmitt
         for (i in inputs) {
             val level = "v(${pin(i)},${pin(gnd)})" + if (fam.ratio) "/max(v(${pin(vcc)},${pin(gnd)}),0.5)" else ""
             out += "b${n++} s_${i.lowercase()} 0 v=$level"
-            out += "a${n++} [s_${i.lowercase()}] [d_${i.lowercase()}] adc"
+            out += "a${n++} [s_${i.lowercase()}] [i_${i.lowercase()}] adc"
             out += if (fam.pull > 0) "r${n++} ${pin(i)} ${pin(vcc)} ${fam.pull}" else "r${n++} ${pin(i)} ${pin(gnd)} 1e9"
         }
         if (consts and 1 != 0) out += "aone one pu"
         if (consts and 2 != 0) out += "azero zero pd"
         // Internal gates take 1 ns; the family delay is spent in the last stage and in flip-flops.
         val last = "rise_delay=${fam.tpd} fall_delay=${fam.tpd}"
-        val (lo, hi) = if (schmitt) fam.schmitt.second to fam.schmitt.first else fam.low to fam.high
+        val (lo, hi) = if (allSchmitt) fam.schmitt.second to fam.schmitt.first else fam.low to fam.high
         out += listOf(".model adc adc_bridge(in_low=$lo in_high=$hi)", ".model dac dac_bridge(t_rise=2n t_fall=2n)", ".model buf d_buffer($last)", ".model inv d_inverter()",
             ".model pu d_pullup()", ".model pd d_pulldown()", ".model ram d_ram(read_delay=70n)") +
             listOf("and", "or", "xor", "nand", "nor", "nxor").map { ".model $it d_${if (it == "nxor") "xnor" else it}()" } +
