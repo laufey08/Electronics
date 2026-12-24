@@ -89,10 +89,12 @@ private enum class Mode { WAIT, PAN, MOVE, BOX, WIRE, PLACE, DONE, TURN }
             fun play(pic: Picture?, dx: Float = 0f, dy: Float = 0f) { if (pic == null) return; n.save(); n.translate(v.ox + dx, v.oy + dy); n.scale(u, u); pic.draw(n); n.restore() }
             play(sheetPicture); drag?.let { play(moving, it.x * v.scale, it.y * v.scale) }; if (!dragging) play(readings)
             val at = tip ?: if (m.tool is Tool.Place) Offset(size.width / 2, size.height / 2) else null
-            if (ghost != null && at != null) { val g = Pt(v.x(at.x).roundToInt(), v.y(at.y).roundToInt()); play(ghost, g.x * v.scale, g.y * v.scale) } }
+            if (ghost != null && at != null) { val t = m.tool as Tool.Place; val g = Pt(v.x(at.x).roundToInt(), v.y(at.y).roundToInt()); val to = m.landing(t.def, g, t.rot, t.mirror)
+                // The part is seen turning and snapping into a wire before it is let go.
+                n.save(); n.rotate(90f * (to.rot - t.rot), v.px(to.at.x.toDouble()), v.py(to.at.y.toDouble())); play(ghost, to.at.x * v.scale, to.at.y * v.scale); n.restore() } }
         val pts = m.path
         val snapped = tip?.takeIf { m.tool == Tool.Wire || m.tool == Tool.Bus || pts.isNotEmpty() || pen }?.let { m.snap(v.x(it.x), v.y(it.y), (22.dp.toPx() / v.scale).toDouble().coerceIn(0.6, 1.6)) }
-        val live = if (pts.isNotEmpty() && snapped != null) pts + m.route(pts.last(), snapped).drop(1) else pts
+        val live = if (pts.isNotEmpty() && snapped != null) m.preview(pts, snapped) else pts
         for (i in 1 until live.size) drawLine(c.select, Offset(v.px(live[i - 1].x.toDouble()), v.py(live[i - 1].y.toDouble())), Offset(v.px(live[i].x.toDouble()), v.py(live[i].y.toDouble())), max(2.dp.toPx(), v.scale * 0.2f), StrokeCap.Round)
         if (pts.size == 1) drawCircle(c.select, 5.dp.toPx(), Offset(v.px(pts[0].x.toDouble()), v.py(pts[0].y.toDouble())))
         // A ring marks a real connection point, so it is clear before touching down whether the wire will join.
@@ -134,7 +136,7 @@ private suspend fun AwaitPointerEventScope.gesture(m: EditorModel, v: Viewport, 
     val end = if (last == Offset.Unspecified) start else last; val quick = currentEvent.changes.first().uptimeMillis - t0 < 300
     when (mode) {
         Mode.PAN -> if (fingers >= 2 && quick && moved < slop * 1.5f) { haptics.done(); if (fingers == 2) m.undo() else m.redo() }
-        Mode.MOVE -> { val s = m.selection; if (by != Pt(0, 0)) m.edit("Move") { m.ed.move(it, s, by, m.sheet) } }
+        Mode.MOVE -> if (by != Pt(0, 0)) m.drop(by)
         Mode.BOX -> { val f = m.draw.inside(m.project, m.sheet, Box(v.x(min(start.x, end.x)), v.y(min(start.y, end.y)), v.x(max(start.x, end.x)), v.y(max(start.y, end.y)))); m.selection = if (m.adding || mods.isShiftPressed) m.selection + f else f; if (f.isNotEmpty()) haptics.done() }
         Mode.WIRE -> { val g = grid(end); val pts = m.path + m.route(m.path.last(), g).drop(1); m.finishWire(pts); if (m.connects(g)) haptics.done() }
         Mode.PLACE -> { val t = m.tool as Tool.Place; m.place(t.def, Pt(v.x(end.x).roundToInt(), v.y(end.y).roundToInt()), t.rot, t.mirror, t.saved); haptics.done() }

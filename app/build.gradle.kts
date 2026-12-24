@@ -12,8 +12,8 @@ android {
         applicationId = "app.bench.eda"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.1.2"
         // x86_64 is only for emulators: add -Pbench.emulator.
         ndk { abiFilters += "arm64-v8a"; if (project.hasProperty("bench.emulator")) abiFilters += "x86_64" }
         // Shared, because libngspice.so needs it too.

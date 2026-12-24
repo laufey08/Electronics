@@ -61,9 +61,11 @@ sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val o
     /** All units of a selected part, so moving half a chip does not surprise and deleting it is honest. */
     val selectedParts by derivedStateOf { selection.filterIsInstance<Item.Sym>().map { it.part }.distinct().mapNotNull { project.circuit.parts[it] } }
 
+    /** Where a part held at [at] will land: it snaps into a wire under it. */
+    fun landing(def: PartDefId, at: Pt, rot: Int, mirror: Boolean) = ed.onto(project, def, Placement(at, rot, mirror), sheet)
     fun place(def: PartDefId, at: Pt, rot: Int = 0, mirror: Boolean = false, saved: SavedPart? = null) {
         if (def.v == Sheet.PREFIX + sheet.v || inside(def.v.removePrefix(Sheet.PREFIX), sheet.v)) { message = "A sheet cannot contain itself"; return }
-        var id: PartId? = null; try { edit("Place part") { p -> val (q, n) = ed.place(p, def, Placement(at, rot, mirror), sheet); id = n; saved?.fill(q, n) ?: q } } catch (e: IllegalArgumentException) { message = e.message; return }; selection = project.schematic.symbols.filter { it.part == id }.map { Item.Sym(it.part, it.unit) }.toSet(); s.scope.launch { s.settings.used(def.v) } }
+        var id: PartId? = null; try { edit("Place part") { p -> val (q, n) = ed.place(p, def, landing(def, at, rot, mirror), sheet); id = n; saved?.fill(q, n) ?: q } } catch (e: IllegalArgumentException) { message = e.message; return }; selection = project.schematic.symbols.filter { it.part == id }.map { Item.Sym(it.part, it.unit) }.toSet(); s.scope.launch { s.settings.used(def.v) } }
     /** Whether sheet [outer] contains, at any depth, an instance of sheet [inner]. */
     private fun inside(outer: String, inner: String, depth: Int = 0): Boolean = depth < 50 && project.circuit.parts.values.filter { it.sheet.v == outer && it.definition.v.startsWith(Sheet.PREFIX) }.any { val d = it.definition.v.removePrefix(Sheet.PREFIX); d == inner || inside(d, inner, depth + 1) }
 
@@ -93,14 +95,21 @@ sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val o
         if (project.circuit.parts.values.any { it.id != id && it.refDes.equals(r, true) }) return "$r is already used"; part(id, "Rename") { it.copy(refDes = r) }; return null }
 
     /** The nearest pin, wire end or grid point, so a wire lands exactly where it was aimed. */
-    fun snap(x: Double, y: Double, reach: Double): Pt { val near = (pinPositions(project.circuit, project.schematic, s.library, sheet).map { it.second } + project.schematic.wires.filter { it.sheet == sheet }.flatMap { listOf(it.a, it.b) }).minByOrNull { Math.hypot(it.x - x, it.y - y) }
-        return near?.takeIf { Math.hypot(it.x - x, it.y - y) <= reach } ?: Pt(Math.round(x).toInt(), Math.round(y).toInt()) }
+    fun snap(x: Double, y: Double, reach: Double): Pt { fun far(q: Pt) = Math.hypot(q.x - x, q.y - y)
+        val near = (pinPositions(project.circuit, project.schematic, s.library, sheet).map { it.second } + project.schematic.wires.filter { it.sheet == sheet }.flatMap { listOf(it.a, it.b) }).minByOrNull(::far)
+        // A wire that is let go on a part means its nearest pin.
+        val on = if (tool == Tool.Wire || path.isNotEmpty()) project.schematic.symbols.firstOrNull { it.sheet == sheet && (x to y) in draw.body(project, it) } else null
+        return near?.takeIf { far(it) <= reach } ?: on?.let { y0 -> draw.unit(project, y0)?.pins?.map { y0.place.apply(Pt(it.x, it.y)) }?.minByOrNull(::far) } ?: Pt(Math.round(x).toInt(), Math.round(y).toInt()) }
     /** True where a wire has something to connect to, which ends the wire. */
     fun connects(p: Pt) = pinPositions(project.circuit, project.schematic, s.library, sheet).any { it.second == p } || project.schematic.wires.any { it.sheet == sheet && it.contains(p) } || project.schematic.labels.any { it.sheet == sheet && it.at == p }
     /** Leaves a pin in the direction it points; otherwise goes along the longer side first. */
     fun route(a: Pt, b: Pt): List<Pt> { val pin = project.schematic.symbols.filter { it.sheet == sheet }.firstNotNullOfOrNull { y -> draw.unit(project, y)?.pins?.firstOrNull { y.place.apply(Pt(it.x, it.y)) == a }?.let { y.place.at } }
         val out = pin?.let { Math.abs(a.x - it.x) > Math.abs(a.y - it.y) } ?: (Math.abs(b.x - a.x) >= Math.abs(b.y - a.y)); return ed.route(a, b, out) }
-    fun finishWire(pts: List<Pt>) { path = emptyList(); val bus = tool == Tool.Bus; if (pts.distinct().size > 1) edit(if (bus) "Draw bus" else "Draw wire") { if (bus) ed.bus(it, pts, sheet) else ed.wire(it, pts, sheet) } }
+    /** The wire as it will be drawn from [pts] to [to]. */
+    fun preview(pts: List<Pt>, to: Pt): List<Pt> = (pts + route(pts.last(), to).drop(1)).let { if (tool == Tool.Bus) it else ed.around(project, it, sheet) }
+    fun drop(by: Pt) { val sel = selection; edit("Move") { ed.drop(it, sel, by, sheet) } }
+    fun finishWire(pts: List<Pt>) { path = emptyList(); val bus = tool == Tool.Bus; val was = project; if (pts.distinct().size > 1) edit(if (bus) "Draw bus" else "Draw wire") { if (bus) ed.bus(it, pts, sheet) else ed.wire(it, pts, sheet) }
+        if (!bus && pts.distinct().size > 1 && project === was) message = "That wire would lie on top of a part or another wire, so it was left out. To join both ends of a part, draw the wire around it." }
 
     // ---- Saving ----
 

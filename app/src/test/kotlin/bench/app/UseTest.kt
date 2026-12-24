@@ -98,6 +98,18 @@ class UseTest {
         m.setAnalysis(".op"); run(); val was = amps(); val before = m.project; m.choose(Tool.Select); val k = m.draw.knobs(m.project, m.sheet).single(); val from = Offset(v.px(k.x), v.py(k.y))
         canvas.performTouchInput { down(from); repeat(10) { moveBy(Offset(0f, if (it == 9) -1f else -8f)) }; up() }; val pos = m.project.circuit.parts.getValue(pot.id).values["wiper"]; assertNotNull(pos); assertNotEquals("0.5", pos)
         rule.waitUntil(60_000) { org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle(); m.running == null && m.latest!!.project.circuit.parts.getValue(pot.id).values["wiper"] == pos }; assertTrue(abs(amps() - was) > 0.02e-3, "${amps()} was $was"); m.undo(); assertEquals(before.circuit.parts, m.project.circuit.parts) }
+    @Test fun `parts and wires laid over each other by hand join up`() { open(); fun id(def: String) = m.project.circuit.parts.values.first { it.definition.v == def }.id
+        fun net(def: String, t: String) = m.project.circuit.nets.values.firstOrNull { PinRef(id(def), TerminalId(t)) in it.pins }?.id
+        // An upright resistor put across a wire turns into it.
+        m.choose(Tool.Wire); drag(Pt(-20, 0), Pt(20, 0)); m.choose(Tool.Place(PartDefId("resistor"))); tap(0, 1); assertEquals(2, m.project.schematic.wires.size); assertNotNull(net("resistor", "1")); assertNotNull(net("resistor", "2")); assertNotEquals(net("resistor", "1"), net("resistor", "2"))
+        // A wire drawn right through a capacitor becomes two.
+        m.choose(Tool.Place(PartDefId("capacitor"), 3)); tap(0, 12); m.choose(Tool.Wire); drag(Pt(-20, 12), Pt(20, 12)); assertEquals(4, m.project.schematic.wires.size); assertNotEquals(net("capacitor", "1"), net("capacitor", "2"))
+        // A loose LED dragged onto a wire goes into it.
+        m.choose(Tool.Place(PartDefId("led_blue"))); tap(12, -9); m.choose(Tool.Select); m.selection = emptySet(); drag(Pt(12, -9), Pt(12, 0)); assertNotNull(net("led_blue", "A")); assertNotNull(net("led_blue", "K")); assertNotEquals(net("led_blue", "A"), net("led_blue", "K"))
+        // A wire let go on the body of a part joins its nearest pin.
+        m.choose(Tool.Place(PartDefId("inductor"), 3)); tap(0, -10); m.choose(Tool.Wire); drag(Pt(-20, -10), Pt(-1, -10)); val left = pinPositions(m.project.circuit, m.project.schematic, s.library, Sheet.ROOT).filter { it.first.part == id("inductor") }.minBy { it.second.x }.first; assertTrue(m.project.circuit.nets.values.any { left in it.pins })
+        // Only from pin to pin behind a part: nothing is drawn, and the reason is given.
+        val was = m.project; val ends = pinPositions(was.circuit, was.schematic, s.library, Sheet.ROOT).filter { it.first.part == id("inductor") }.map { it.second }.sortedBy { it.x }; m.message = null; drag(ends[0], ends[1]); assertSame(was, m.project); assertTrue(m.message!!.contains("around")) }
     @Test fun `a switch flips when touched`() { open(); m.choose(Tool.Place(PartDefId("switch"))); tap(0, 0); m.choose(Tool.Select); m.selection = emptySet(); val id = m.project.circuit.parts.keys.single(); fun state() = m.project.circuit.parts.getValue(id).values["state"]
         val was = state(); tap(0, 0); val now = state(); assertNotEquals(was, now); tap(0, 0); assertNotEquals(now, state()) }
 }

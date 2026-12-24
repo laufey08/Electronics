@@ -5,11 +5,11 @@ A project holds one circuit. You draw it, BENCH works out which pins are joined,
 
 ## Draw
 1. Tap **New project** on the home screen, or open an example.
-2. Open the library (the books icon), tap a category, then a part, then the sheet. Hold a part in the library to make it a favourite. A part dropped on a wire goes *into* the wire. While placing, use the rotate and mirror buttons in the hint bar.
+2. Open the library (the books icon), tap a category, then a part, then the sheet. Hold a part in the library to make it a favourite. Drop a part on a wire, or just beside it, and it turns and snaps *into* the wire. While placing, use the rotate and mirror buttons in the hint bar.
 3. Choose the wire tool and tap or drag from one pin to another. With the pen you can start on a pin without choosing the tool.
 4. Place a **ground** at the point that should count as 0 V. If you leave it out, BENCH picks one (the minus side of the first source) and tells you which.
 
-Two wires that cross are **not** joined. A wire that ends on another wire is. A wire never runs behind a part from one end to the other, because that would bypass the part.
+Two wires that cross are **not** joined. A wire that ends on another wire is. A wire never lies on top of a part: draw it along a small part and it stops at the pins on both sides, let it go on a part and it joins the nearest pin, draw it across the middle and it goes around. To join both ends of a part on purpose, draw the wire around it.
 
 **Loose pins are fine.** An open potentiometer wiper or an unused switch contact works as it would on a bench. Only the unused inputs of chips get a reminder, because on a real chip they pick up noise.
 

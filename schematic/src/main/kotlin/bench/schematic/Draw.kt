@@ -52,6 +52,14 @@ class SchematicDrawing(private val lib: PartSource) {
         Box(xs.minOrNull() ?: -1.0, ys.minOrNull() ?: -1.0, xs.maxOrNull() ?: 1.0, ys.maxOrNull() ?: 1.0)
     }
 
+    /** The part without its legs. */
+    fun body(p: Project, s: SchSymbol): Box = unit(p, s)?.let { place(body(it), s.place) } ?: box(p, s)
+    fun place(b: Box, at: Placement): Box { val (ax, ay) = at.at(b.x0, b.y0); val (bx, by) = at.at(b.x1, b.y1); return Box(min(ax, bx), min(ay, by), max(ax, bx), max(ay, by)) }
+    private val bodyOf = HashMap<SymbolUnit, Box>()
+    fun body(u: SymbolUnit): Box = bodyOf.getOrPut(u) { val pins = u.pins.map { it.x.toDouble() to it.y.toDouble() }.toSet()
+        val pts = read(u).flatMap { q -> (q.v as? DoubleArray)?.let { v -> if (q.kind == 'L' || q.kind == 'P') v.toList().chunked(2).map { it[0] to it[1] } else listOf(v[0] - v[2] to v[1] - v[2], v[0] + v[2] to v[1] + v[2]) }.orEmpty() }.filter { it !in pins }
+        if (pts.isEmpty()) bounds(u) else Box(pts.minOf { it.first }, pts.minOf { it.second }, pts.maxOf { it.first }, pts.maxOf { it.second }) }
+
     fun symbol(u: SymbolUnit, at: Placement, pen: Pen, ink: Ink = Ink.SYMBOL, small: Boolean = false, state: Int = 0) {
         for (r in read(u)) if (r.only < 0 || r.only == state) { val v = r.v; when (r.kind) {
             'L', 'P' -> { val a = v as DoubleArray; val o = DoubleArray(a.size); for (i in a.indices step 2) { val (x, y) = at.at(a[i], a[i + 1]); o[i] = x; o[i + 1] = y }; pen.line(o, ink, fill = r.kind == 'P') }
