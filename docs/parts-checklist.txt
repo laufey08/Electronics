@@ -1,0 +1,61 @@
+# Every item of SPEC-10-LIBRARY.md. tools/parts_md.py turns this into PARTS.md, and LibraryTest fails when an item has no part and no reason.
+#   Group: item, item        the item's name is also the part's id
+#   item > id id             the parts that cover it
+#   item ! reason            not done yet, and why
+[10.2 Simulation models]
+Passive: R with temperature and noise > resistor; C with ESR, ESL, leakage > capacitor_real; L with series resistance > inductor; L with saturation > inductor_sat; Coupled inductors, real transformer > transformer transformer_ct; Ideal transformer > transformer_ideal; Crystal > crystal_8m; Fuse > fuse; Memristor > memristor
+Lines: Lossless > tline; Lossy > tline_lossy; Uniform RC > urc; Coupled > cline
+Sources: V, any waveform > vsource vsine vpulse vexp vsffm vam vpwl; I, any waveform > isource; E F G H > vcvs cccs vccs ccvs; Behavioural > bv bi; Laplace > laplace; Table > table; Noise > vnoise; WAV and PWL files > vpwl
+Switches: Voltage-controlled, with hysteresis > sw_v; Current-controlled > sw_i; Time-controlled > sw_t
+Diodes: Junction > 1N4148; Schottky > 1N5819; Zener > 1N4733A; LED > led_red; Varactor > varactor; Photodiode > photodiode; TVS > P6KE15CA; Tunnel > tunnel_diode
+Transistors: Gummel-Poon > 2N3904; VBIC > npn_vbic; JFET > 2N3819; MESFET > mesfet; MOSFET level 1 > nmos_l1 pmos_l1; MOSFET level 2 > nmos_l2 pmos_l2; MOSFET level 3 > nmos_l3 pmos_l3; BSIM3 > nmos_l8 pmos_l8; BSIM4 > nmos_l14 pmos_l14; Power VDMOS > IRF540N IRF9540N
+Power: IGBT > igbt_600; SCR > C106; TRIAC > BT136; DIAC > DB3; UJT > 2N2646; PUT > 2N6027
+Op-amp models: Ideal > opamp_ideal; Single-pole > opamp_1pole; Full > LM741
+Blocks: Comparator > LM393; Schmitt trigger > schmitt; Regulator > 7805; Voltage reference > vref; Multiplier > multiplier; Integrator > integrator; Differentiator > differentiator; Summer > summer; Limiter > limiter; Sample-and-hold > samplehold; VCO > vco; PLL > pll; PWM controller > pwm
+Digital blocks: Gates > g_and g_nand g_or g_nor g_xor g_xnor g_not; Tri-state buffer > g_tri; Latches > g_sr g_dl; D flip-flop > g_dff; JK flip-flop > g_jk; T flip-flop > g_t; SR flip-flop > g_srff; Counter > g_cnt4; Register > g_reg4; RAM > g_ram; ROM > rom; State machine > fsm; Setup and hold checks > setup_hold
+Mixed-signal bridges: TTL > br_ttl; 5 V CMOS > br_cmos5; 3.3 V CMOS > br_cmos3
+Thermal: Junction temperature > thermal
+[10.3 Passive components]
+Resistors: Carbon film, metal film, wirewound, power, SMD > resistor; Network > resistor_network
+Variable: Potentiometer, linear and log > potentiometer; Trimmer > trimmer; Multi-turn > trimmer_multiturn; Slide > slide_pot; Rheostat > rheostat
+Special: NTC > ntc; PTC > ptc; LDR > ldr; Varistor > varistor; Shunt > shunt
+Capacitors: Ceramic > capacitor; Film > capacitor_film; Electrolytic > capacitor_electrolytic; Tantalum > capacitor_tantalum; Supercapacitor > supercapacitor; Trimmer > capacitor_trimmer; X safety > capacitor_x2; Y safety > capacitor_y2
+Inductors: Axial > inductor; Toroid > inductor_toroid; Shielded SMD > inductor_shielded; Common-mode choke > choke_cm; Ferrite bead > ferrite
+Transformers: Mains, single > transformer_mains; Mains, centre tap > transformer_ct; Audio > transformer_audio; Pulse > transformer_pulse; Flyback > transformer_flyback
+Timing: 32.768 kHz > crystal_32k; 8 MHz > crystal_8m; 12 MHz > crystal_12m; 16 MHz > crystal_16m; 20 MHz > crystal_20m; Ceramic resonator > resonator; Oscillator module > oscillator
+[10.4 Discrete semiconductors]
+Diodes: 1N4148, 1N914, {1N4001-1N4007}, {1N5400-1N5408}, UF4007, 1N34A
+Schottky: 1N5817, 1N5818, 1N5819, 1N5822, BAT85, SS14, SS34
+Zener: {1N4728-1N4764}A; BZX55 series > BZX55C2V4 BZX55C2V7 BZX55C3V0 BZX55C3V3 BZX55C3V6 BZX55C3V9 BZX55C4V3 BZX55C4V7 BZX55C5V1 BZX55C5V6 BZX55C6V2 BZX55C6V8 BZX55C7V5 BZX55C8V2 BZX55C9V1 BZX55C10 BZX55C11 BZX55C12 BZX55C13 BZX55C15 BZX55C16 BZX55C18 BZX55C20 BZX55C22 BZX55C24 BZX55C27 BZX55C30 BZX55C33
+Bridges and protection: W04, DB107; KBP > KBP206; GBJ > GBJ2510; P6KE > P6KE6.8CA P6KE12CA P6KE15CA P6KE18CA P6KE24CA P6KE33CA P6KE68CA P6KE200CA; SMAJ > SMAJ5CA SMAJ12CA SMAJ15CA SMAJ18CA SMAJ24CA SMAJ33CA SMAJ58CA
+LEDs: Red > led_red; Green > led_green; Blue > led_blue; Yellow > led_yellow; Orange > led_orange; White > led_white; UV > led_uv; IR > led_ir; Bicolour > led_bi; RGB common anode > led_rgb_ca; RGB common cathode > led_rgb_cc; WS2812B
+NPN: 2N2222A, 2N3904, 2N5551, BC337, BC547, BC549, S8050, S9013, S9014, C1815, BD139, TIP31C, TIP41C, TIP120, TIP122, 2N3055
+PNP: 2N2907A, 2N3906, 2N5401, BC327, BC557, S8550, S9012, S9015, A1015, BD140, TIP32C, TIP42C, TIP127, MJE2955
+N-MOSFET: 2N7000, BS170, BSS138, AO3400, IRF520N, IRF540N, IRF640N, IRF840, IRFZ44N, IRLZ44N, IRLB8721
+P-MOSFET: BS250, AO3401, IRF9520, IRF9540N, IRF4905
+JFET: 2N3819, 2N5457, 2N5460, J201, J310, BF245
+Thyristors and triggers: C106, 2N5060, BT151, TYN612, BT136, BTA16, DB3, 2N2646, 2N6027
+IGBT: 600 V > igbt_600; 1200 V > igbt_1200
+Optical: PC817, 4N25, 4N35, 6N137, 6N138, MOC3021, MOC3041, BPW34; Phototransistor > phototransistor; IR emitter > led_ir; IR receiver > ir_receiver
+[10.5 Analog and power ICs]
+Op-amps: LM741, LM358, LM324, TL071, TL072, TL074, TL081, TL082, NE5532, NE5534, RC4558, LM833, OP07, OP27, OPA2134, MCP6002, LMV358
+Instrumentation: INA128, AD620
+Comparators: LM393, LM339, LM311
+Audio: LM386, TDA2003, TDA2030, PAM8403
+Timers and oscillators: NE555, NE556, TLC555, ICL8038, XR2206, CD4046, LM567
+Linear regulators: 7805, 7806, 7809, 7812, 7815, 7905, 7912, 7915, LM317, LM337, LP2950; AMS1117 > AMS1117-3.3 AMS1117-5.0 AMS1117-ADJ
+Switching: LM2596 > LM2596-3.3 LM2596-5.0 LM2596-12 LM2596-ADJ; LM2577 > LM2577-ADJ; MC34063, TL494, UC3842, SG3525, MT3608
+References and charging: TL431; LM4040 > LM4040-2.5; TP4056
+Data converters: ADC0804, DAC0808, MCP3008, MCP4725, ADS1115, PCF8591
+Drivers: ULN2003, ULN2803, L293D, L298N, TB6612FNG, A4988, IR2110
+[10.6 Digital ICs]
+Gates: 74{00,02,04,08,10,11,14,20,27,30,32,86,125,126}
+Flip-flops and latches: 74{73,74,75,107,109,112,173,174,175,273,373,374,573,574}
+Counters: 74{90,93,160,161,163,190,191,192,193,390,393}
+Shift registers: 74{164,165,194,595}
+Decoders, encoders, multiplexers: 74{47,138,139,147,148,151,153,154,157,257}
+Arithmetic: 74{83,85,181,283}
+Buffers: 74{240,244,245,541}
+CD4000: CD40{01,11,13,15,16,17,20,21,26,27,29,40,43,47,49,50,51,52,53,60,66,69,70,71,73,81,93,94}, CD45{11,18,38}
+Memory: 74LS189, 6116, 62256, 28C16, 28C256, 24C02, 24C256, 93C46
+Programmable: ATmega328P, ATtiny85; Arduino Uno > arduino_uno; Arduino Nano > arduino_nano

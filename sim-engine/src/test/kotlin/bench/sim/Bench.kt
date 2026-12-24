@@ -3,6 +3,12 @@ package bench.sim
 import bench.library.PartLibrary
 import bench.model.*
 
+/** Which parts were measured by which test; tools/parts_md.py puts this into PARTS.md. Only meaningful after a run in which every test passed. */
+object Tested {
+    private val file = java.io.File("build/tested.txt").apply { parentFile.mkdirs() }
+    fun add(part: String) { Throwable().stackTrace.firstOrNull { ' ' in it.methodName && it.className.startsWith("bench.sim") }?.let { file.appendText("$part\t${it.methodName.substringBefore('$')}\n") } }
+}
+
 /** Builds circuits for tests by naming nets, without drawing them. */
 class Build(val name: String = "test") {
     val parts = LinkedHashMap<PartId, Part>(); val pins = LinkedHashMap<String, MutableSet<PinRef>>(); val text = ArrayList<String>(); val models = ArrayList<ImportedModel>()
@@ -24,7 +30,7 @@ class Build(val name: String = "test") {
         }
         return Project("t", name, Circuit(parts = parts.toMap()), SchematicLayout(sym, labels = labels, directives = text.mapIndexed { i, t -> Directive("d$i", Sheet.ROOT, Pt(0, 0), t) }), models = models).withNets(lib)
     }
-    fun run(command: String, spread: Spread? = null): Out { val p = project(); val r = sim.simulate(p, command, spread); java.io.File("build/decks").apply { mkdirs() }.resolve("$name.cir").writeText(r.deck.joinToString("\n")); check(r.ok) { r.problems.joinToString("\n") + "\n" + r.notes + "\n" + r.log.takeLast(1500) + "\n" + r.deck.joinToString("\n") }; return Out(p, r) }
+    fun run(command: String, spread: Spread? = null): Out { val p = project(); val r = sim.simulate(p, command, spread); java.io.File("build/decks").apply { mkdirs() }.resolve("$name.cir").writeText(r.deck.joinToString("\n")); check(r.ok) { r.problems.joinToString("\n") + "\n" + r.notes + "\n" + r.log.takeLast(1500) + "\n" + r.deck.joinToString("\n") }; parts.values.firstOrNull { it.refDes == "U1" }?.let { Tested.add(it.definition.v) }; return Out(p, r) }
 
     class Out(val project: Project, val result: SimResult) {
         fun plot(kind: String, run: Int = 0) = result.runs[run].plots.first { it.kind == kind }

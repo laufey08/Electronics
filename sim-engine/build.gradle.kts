@@ -28,4 +28,5 @@ tasks.test {
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     // ngspice keeps global state; separate JVMs would hide leaks between runs that the app would suffer from.
     maxParallelForks = 1
+    doFirst { layout.buildDirectory.file("tested.txt").get().asFile.delete() }
 }

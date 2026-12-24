@@ -159,7 +159,7 @@ class LogicTest {
     @Test fun `every logic chip follows its reference model`() {
         val special = setOf("CD4016", "CD4066", "CD4051", "CD4052", "CD4053", "74LS189", "6116", "62256") // tested below
         val ids = Build.lib.parts.keys.map { it.v }.filter { (it.startsWith("74") || it.startsWith("CD4") || it in special) && it !in special && !it.endsWith("245") && it !in setOf("CD4046", "CD4047", "CD4538") }
-        val bad = ids.mapNotNull { id -> runCatching { check(id) }.getOrElse { it.message?.let { m -> m.take(150) + m.lines().filter { l -> "stderr" in l }.take(4) } ?: "$it" }?.let { "$id: $it" } }
+        val bad = ids.mapNotNull { id -> runCatching { check(id) }.getOrElse { it.message?.let { m -> m.take(150) + m.lines().filter { l -> "stderr" in l }.take(4) } ?: "$it" }.also { if (it == null) Tested.add(id) }?.let { "$id: $it" } }
         assertTrue(ids.size > 180); assertEquals("", bad.joinToString("\n"), "${bad.size} of ${ids.size} failed")
     }
 

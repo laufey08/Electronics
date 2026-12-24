@@ -16,7 +16,8 @@ android {
         versionName = "0.1"
         // x86_64 is only for emulators: add -Pbench.emulator.
         ndk { abiFilters += "arm64-v8a"; if (project.hasProperty("bench.emulator")) abiFilters += "x86_64" }
-        externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
+        // Shared, because libngspice.so needs it too.
+        externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_shared" } }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     externalNativeBuild { cmake { path = file("../native/benchsim/CMakeLists.txt"); version = "3.22.1" } }

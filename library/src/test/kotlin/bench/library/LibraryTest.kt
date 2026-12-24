@@ -35,4 +35,9 @@ class LibraryTest {
         assertEquals("2N3904", lib.search("2n3904").first().name)
         assertTrue(lib.search("npn to-92").any { it.name == "BC547" }); assertTrue(lib.search("zener 5.1").isNotEmpty()); assertTrue(lib.search("xyzzy").isEmpty())
     }
+
+    @Test fun `every item of the specification has a part or a reason`() {
+        val r = ProcessBuilder("python3", "../tools/parts_md.py").redirectErrorStream(true).start(); val text = r.inputStream.bufferedReader().readText()
+        assertEquals(0, r.waitFor(), text)
+    }
 }

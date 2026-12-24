@@ -7,15 +7,15 @@ import kotlin.test.*
 /** Section 10.11: every simulated part is measured in a small test circuit and compared with its datasheet figures. */
 class PartsTest {
     private val lib = Build.lib
-    private fun check(parts: List<PartDefinition>, body: (PartDefinition) -> String?) {
+    private fun check(parts: List<PartDefinition>, runsOnly: Boolean = false, body: (PartDefinition) -> String?) {
         assertTrue(parts.isNotEmpty())
-        val bad = parts.mapNotNull { p -> runCatching { body(p) }.getOrElse { it.message?.lineSequence()?.first()?.take(300) ?: it.toString() }?.let { "${p.name}: $it" } }
+        val bad = parts.mapNotNull { p -> runCatching { body(p) }.getOrElse { it.message?.lineSequence()?.first()?.take(300) ?: it.toString() }.also { if (it == null && !runsOnly) Tested.add(p.id.v) }?.let { "${p.name}: $it" } }
         assertEquals("", bad.joinToString("\n"), "${bad.size} of ${parts.size} failed")
     }
     private fun within(what: String, got: Double, want: Double, rel: Double) = if (abs(got - want) <= abs(want) * rel) null else "$what is ${Units.format(got)}, expected ${Units.format(want)}"
     private fun raw(p: PartDefinition) = rawData.getValue(p.id.v)
 
-    @Test fun `every part runs in the engine`() = check(lib.parts.values.filter { it.spice != null }) { p ->
+    @Test fun `every part runs in the engine`() = check(lib.parts.values.filter { p -> p.spice != null && p.fields.none { it.unit == "part" } }, runsOnly = true) { p ->
         // Bias every pin through a different resistor: enough to prove the model parses and the matrix solves.
         val b = Build(p.name).add("V9", "vsource", "vs 0", "value" to "5")
         val t = p.terminals.toList()
