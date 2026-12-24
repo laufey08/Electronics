@@ -17,7 +17,7 @@ class SameResultTest {
     @Test fun `schematic and breadboard give the same voltages`() { val out = ArrayList<String>()
         for (e in Examples.all) { val drawn = e.build(lib).withNets(lib); if (drawn.circuit.sheets.size > 1) continue; val end = seconds[e.id] ?: 0.02; val built = Builder(lib).all(drawn).built(lib); val plan = LivePlan(built, lib); assertEquals(emptyList(), plan.problems, e.id); java.io.File("build/live-${e.id}.cir").writeText((plan.lines + plan.job().starts[0].command).joinToString("\n"))
             val memory = ByteBuffer.allocateDirect(64 shl 20); val head = LiveMemory(memory); head.rate = 1e6; val orders = LinkedBlockingQueue<String>(); val reader = LiveReader(memory, plan.wanted); val sum = HashMap<String, Stat>(); val t0 = System.nanoTime()
-            val names = drawn.circuit.nets.values.map { it.name }.filter { Names.node(it) in plan.wanted }
+            val names = /* A pin that touches nothing has no voltage of its own. */ drawn.circuit.nets.values.filter { it.pins.size > 1 }.map { it.name }.filter { Names.node(it) in plan.wanted }
             val run = Thread { engine.live(plan.job(), memory, orders) }.apply { start() }
             while (reader.time < end) { reader.poll { t, v -> if (t <= end) names.forEach { n -> sum.getOrPut(n) { Stat(end) }.add(t, v(reader.slot.getValue(Names.node(n))).toDouble()) } }; check(head.state < LiveMemory.ENDED) { e.id + ": " + head.message.takeLast(600) }; check(System.nanoTime() - t0 < 60e9.toLong()) { "${e.id} stuck at ${reader.time}" } }
             while (run.isAlive) { orders += SpiceEngine.END; NativeSpice.liveNudge(); run.join(5) }; val ms = (System.nanoTime() - t0) / 1e6

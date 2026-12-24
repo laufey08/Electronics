@@ -120,5 +120,6 @@ void loop() { }""", 1, """300 does not fit""")
     }
     /** One mistake gives one message, not a row of them. */
     @Test fun followUps() { for (t in listOf("void setup() { Servo s; s.attach(9); s.write(3); }\nvoid loop() { }", "void setup() { int x; int x; x = 3; }\nvoid loop() { }", "void setup() { digitalwrite(1, 2); }\nvoid loop() { }")) assertTrue(problems(t).size == 1, problems(t).toString()) }
+    @Test fun noSerial() { assertTrue(Compiler.build(Target(Chip.of("attiny85"), 8_000_000), listOf(Source("a.ino", "void setup() { Serial.begin(9600); }\nvoid loop() { }"))).problems.single().text.startsWith("The ATtiny85 has no serial port")) }
     @Test fun clean() { for (n in listOf("text", "pins", "master", "slave", "servo", "libraries")) { val l = problems(Run.sketch(n)); assertTrue(l.isEmpty(), "$n: $l") } }
 }

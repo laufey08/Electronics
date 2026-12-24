@@ -1,5 +1,5 @@
 // Potentiometer: outer pins to 5V and GND, middle pin to A0.
-// Open Serial to read the numbers, or switch it to Plot.
+// Open Serial to read the numbers, or switch it to Curves.
 
 void setup() {
   Serial.begin(9600);

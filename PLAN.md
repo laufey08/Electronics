@@ -496,16 +496,16 @@ Added on request:
 - [x] 2.23 Acceptance test: schematic and breadboard results match
 
 **2E. Microcontroller**
-- [ ] 2.24 AVR core: every ATmega328P instruction, tested with avr-gcc programs
-- [ ] 2.25 GPIO, pull-ups, interrupts, timers, PWM
-- [ ] 2.26 ADC, UART, I2C, SPI, EEPROM
-- [ ] 2.27 Intel HEX import with checksum validation
-- [ ] 2.28 Lockstep with the analog engine; output resistance, input thresholds
-- [ ] 2.29 Uno and Nano boards on the workbench
-- [ ] 2.30 Code editor with highlighting
-- [ ] 2.31 Serial monitor and plotter
-- [ ] 2.32 Breakpoints and register view
-- [ ] 2.33 Laptop compile script with pairing and signed requests
+- [x] 2.24 AVR core: every ATmega328P instruction, tested with avr-gcc programs
+- [x] 2.25 GPIO, pull-ups, interrupts, timers, PWM
+- [x] 2.26 ADC, UART, I2C, SPI, EEPROM
+- [x] 2.27 Intel HEX import with checksum validation
+- [x] 2.28 Lockstep with the analog engine; output resistance, input thresholds
+- [x] 2.29 Uno and Nano boards on the workbench
+- [x] 2.30 Code editor with highlighting
+- [x] 2.31 Serial monitor and plotter
+- [x] 2.32 Breakpoints and register view
+- [x] 2.33 ~~Laptop compile script~~ replaced by a compiler on the tablet (DECISIONS.md 58)
 - [ ] 2.34 Programmable parallel EEPROM
 - [ ] 2.35 Blink and PWM example, with PWM frequency and duty checked on the simulated scope
 

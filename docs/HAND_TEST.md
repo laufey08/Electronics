@@ -48,4 +48,13 @@ These are the things a computer without a screen, pen or graphics chip cannot ju
 34. **Tap a wire and choose *Height*,** then drag its bend: it should only go up and down. The same with *Along* and *Across*.
 35. **Place an Uno, a Nano and a stepper driver.** They are boards of their own now.
 
+**New in 0.3.0**
+
+36. **Put an Uno on the schematic, press the button with the pointed brackets, choose *Examples*, *Blink*, then *Upload*.** With a resistor and an LED at pin 13 it should blink once a second.
+37. **Type with the on-screen keyboard and, if you have one, a real one.** The line you type should stay in sight above the keyboard. Make a mistake on purpose and press the tick: it should name the right line.
+38. **Example *Echo*:** open *Serial*, type something and send it.
+39. **Tap a line number while a program runs.** Everything should stand still there. Then step, and go on.
+40. **Build the same circuit on the breadboard** and run it there. Tell me the pace shown in the bar (such as *0.8x*). It is the one number I cannot measure here.
+41. **Wires beside a capacitor, the legs of push buttons and potentiometers, and probes between tall parts:** these were wrong before. Nothing should float or go through a part.
+
 If something is wrong, a screenshot and the step number are enough.

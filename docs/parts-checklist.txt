@@ -58,7 +58,7 @@ Arithmetic: 74{83,85,181,283}
 Buffers: 74{240,244,245,541}
 CD4000: CD40{01,11,13,15,16,17,20,21,26,27,29,40,43,47,49,50,51,52,53,60,66,69,70,71,73,81,93,94}, CD45{11,18,38}
 Memory: 74LS189, 6116, 62256, 28C16, 28C256, 24C02, 24C256, 93C46
-Programmable: ATmega328P, ATtiny85; Arduino Uno > arduino_uno; Arduino Nano > arduino_nano
+Programmable: ATmega328P, ATmega32A, ATtiny85; Arduino Mega > arduino_mega; Arduino Uno > arduino_uno; Arduino Nano > arduino_nano
 
 [10.7 Input, output, sensors, modules]
 Switches: tactile ! comes in Run 2; latching ! comes in Run 2; toggle ! comes in Run 2; slide ! comes in Run 2; rocker ! comes in Run 2; DIP ! comes in Run 2; rotary ! comes in Run 2; limit ! comes in Run 2; reed ! comes in Run 2; 4x4 keypad ! comes in Run 2; rotary encoder ! comes in Run 2; joystick ! comes in Run 2

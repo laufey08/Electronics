@@ -1,9 +1,12 @@
 package bench.schematic
 
+import bench.firmware.Compiler
+import bench.firmware.Source
 import bench.model.*
+import bench.sim.Chips
 
 /** Draws an example with explicit positions, through the same edits a person makes. */
-private class Draft(lib: PartSource, id: String, name: String) {
+private class Draft(private val lib: PartSource, id: String, name: String) {
     val e = Editor(lib); var p = Project(id, name)
     fun part(ref: String, def: String, x: Int, y: Int, rot: Int = 0, mirror: Boolean = false, vararg v: Pair<String, String>) { p = e.place(p, PartDefId(def), Placement(Pt(x, y), rot, mirror), values = v.toMap(), ref = ref).first }
     /** Moves one unit of a multi-part chip. */
@@ -14,7 +17,10 @@ private class Draft(lib: PartSource, id: String, name: String) {
     fun net(n: String, x: Int, y: Int, rot: Int = 0) { p = e.label(p, Pt(x, y), n, LabelKind.NET, rot = rot) }
     fun vcc(n: String, x: Int, y: Int, rot: Int = 0) { p = e.label(p, Pt(x, y), n, LabelKind.POWER, rot = rot) }
     fun note(x: Int, y: Int, t: String) { p = e.directive(p, Pt(x, y), t) }
+    /** Puts a finished program on a chip. */
+    fun program(ref: String, name: String, text: String) { val part = p.circuit.parts.values.first { it.refDes == ref }; val hex = made.getOrPut(text) { Compiler.build(Chips.target(lib.of(p.circuit, part)!!, part)!!, listOf(Source(name, text))).image!!.hex }; p = p.copy(firmware = p.firmware + Firmware(part.id, name, hex, text).let { it.copy(made = it.files.hashCode()) }) }
     fun run(vararg c: String) { p = p.copy(analyses = c.map(::Analysis)) }
+    private companion object { /** The pictures of the examples are drawn often, the program is the same each time. */ val made = java.util.concurrent.ConcurrentHashMap<String, String>() }
 }
 
 class Example(val id: String, val title: String, val about: String, val traces: List<String>, val build: (PartSource) -> Project)
@@ -60,6 +66,10 @@ object Examples {
             part("U1", "NE555", 14, 6); part("R1", "resistor", 2, 0, v = arrayOf("value" to "1k")); part("R2", "resistor", 2, 9, v = arrayOf("value" to "10k")); part("C1", "capacitor_electrolytic", 2, 16, v = arrayOf("value" to "10u")); part("C2", "capacitor", 24, 11, v = arrayOf("value" to "10n")); part("R3", "resistor", 28, 8, v = arrayOf("value" to "330")); part("D1", "led_red", 28, 14); part("V1", "vsource", 36, 0, v = arrayOf("value" to "5"))
             w(2, -3, 2, -4, 36, -4, 36, -3); w(6, -4, 6, 3, 8, 3); w(22, -4, 22, 3, 20, 3); w(2, 3, 2, 6); w(2, 5, 8, 5); w(8, 7, 5, 7, 5, 12, 2, 12); w(8, 9, 5, 9); w(2, 12, 2, 13); w(20, 7, 24, 7, 24, 8); w(20, 5, 28, 5); w(28, 11, 28, 12)
             gnd(2, 19); gnd(20, 9); gnd(24, 14); gnd(28, 16); gnd(36, 3); net("cap", 5, 12); net("out", 28, 5); net("vcc", 36, -4); run(".tran 0 1 0 0.2m uic") },
+        ex("dimmer", "Arduino dimmer", "The Arduino reads a knob and dims an LED by switching it 490 times a second. Open its program and change it.", listOf("V(led)", "V(knob)")) {
+            part("U1", "arduino_uno", 0, 0); part("RV1", "potentiometer", -16, -3, v = arrayOf("value" to "10k")); part("R1", "resistor", 13, 5, H, v = arrayOf("value" to "330")); part("D1", "led_red", 20, 9)
+            w(-13, -3, -6, -3); w(-16, -6, -16, -9, -6, -9); w(-6, -7, -9, -7); w(6, 5, 10, 5); w(16, 5, 20, 5, 20, 7); gnd(-16, 0); gnd(-9, -7); gnd(20, 11); net("knob", -11, -3); net("led", 8, 5)
+            program("U1", "dimmer.ino", "// The knob sets how bright the LED is.\nconst int knob = A0;\nconst int led = 9;\n\nvoid setup() {\n  pinMode(led, OUTPUT);\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  int turn = analogRead(knob);   // 0 to 1023\n  analogWrite(led, turn / 4);    // 0 to 255\n  Serial.print(\"knob:\");\n  Serial.println(turn);\n  delay(50);\n}\n"); run(".tran 20m") },
         ex("counter", "Logic counter", "A 74HC163 counts clock pulses in binary. The reset line holds it at zero first.", listOf("V(clk)", "V(qa)", "V(qb)", "V(qc)", "V(qd)")) {
             part("U1", "74HC163", 16, 8); part("V1", "vsource", 34, 8, v = arrayOf("value" to "5")); part("V2", "vsource", -13, 18, v = arrayOf("value" to "PULSE(0 5 1u 5n 5n 1u 2u)")); part("V3", "vsource", 6, 20, v = arrayOf("value" to "PULSE(0 5 3.5u 5n 5n 1 2)"))
             w(10, 0, 1, 0, 1, 2); w(7, 0, 7, 6, 10, 6); w(10, 2, 7, 2); w(10, 4, 7, 4); w(10, 8, 4, 8, 4, 12, 10, 12); w(10, 10, 4, 10); w(10, 14, -13, 14, -13, 15); w(10, 16, 6, 16, 6, 17); w(22, 10, 26, 10); w(22, 12, 26, 12, 26, 13)

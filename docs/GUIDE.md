@@ -79,6 +79,22 @@ Hold the pen above a wire, or tap it, to read its name, such as `V(n001)`. A run
 - **Supply and generator:** one box for DC, sine, square, triangle, ramp and pulse, with a current limit.
 - **Too much current or heat:** you get a warning with the value and the limit first. After that the part burns out, until you tap *Replace*. You can turn this off in the run settings.
 
+## Microcontrollers
+Place an **Arduino Uno, Nano or Mega**, or a bare ATmega328P, ATmega32A or ATtiny85. The button with the pointed brackets opens its program. Everything happens on the tablet, without a network.
+
+1. **Write**, or take one from *Examples* in the **...** menu. `.ino`, `.h` and `.cpp` files can be opened and shared.
+2. **Check** (the tick) looks for mistakes. Tap one to go to its line.
+3. **Upload** puts the program on the chip and starts the circuit. Below you see how much of the chip's memory it fills.
+
+- **Serial** shows what the chip sends and lets you answer. *Curves* draws the numbers: print them as `light:300 temp:21`.
+- **Stop at a line:** tap its number. The whole circuit stands still there, so you can measure in peace. Then go on, or step to the next line.
+- **Inside** shows the variables, the pins and the registers of the running chip.
+- **Finished programs** made elsewhere can be loaded as a `.hex` file. A HEX file made here also works on a real chip.
+
+The language is the usual Arduino one, with `Serial`, `Wire`, `SPI`, `Servo`, `EEPROM`, `Stepper`, `LiquidCrystal`, `String`, classes and simple templates. Libraries that are not built in can be added as files if they are plain enough. Inline assembler works for simple cases.
+
+A tablet has to calculate every pin change. Slow signals run in real time; a pin that switches a hundred thousand times a second does not, and the bar at the top then shows the real pace.
+
 ## Measure
 The results can stand at the bottom, left, right, or in a floating window: use the panel button in their top bar. Drag the edge between the circuit and the results to share the space. Drag the window by its bar and resize it by its corner. BENCH remembers the place.
 

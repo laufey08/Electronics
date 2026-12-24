@@ -15,7 +15,7 @@ object Chips {
     const val LOOSE = "~"
     /** A board has many pins, and most are not used. Without them a live run is much faster. [watched] are pins that a probe touches; an edge there must be seen exactly. */
     fun loose(p: Project, lib: PartSource, watched: Set<PinRef>): Set<PinRef> { val joined = p.circuit.nets.values.filter { it.pins.size > 1 }.flatMapTo(HashSet()) { it.pins }
-        return p.circuit.parts.values.filter { it.sheet == Sheet.ROOT }.flatMap { x -> lib.of(p.circuit, x)?.let { inside(it) }?.pins?.filterKeys { it[0] != 'Z' }?.values.orEmpty().map { PinRef(x.id, TerminalId(it)) } }.filterTo(HashSet()) { it !in joined && it !in watched && !it.terminal.v.contains("RESET") } }
+        return p.circuit.parts.values.filter { it.sheet == Sheet.ROOT }.flatMap { x -> lib.of(p.circuit, x)?.let { inside(it) }?.pins?.filterKeys { it[0] != 'Z' }?.values.orEmpty().map { PinRef(x.id, TerminalId(it)) } }.filterTo(HashSet()) { it !in joined && it !in watched && !it.terminal.v.contains("RESET") && it.terminal.v != "AREF" } }
 
     /** The line `*!chip ref chip hertz name=node…`, see world.h for the names. */
     class Use(val ref: String, val chip: Chip, val hz: Double, val spec: String, private val nodes: Map<String, String>) {

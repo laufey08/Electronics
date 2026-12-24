@@ -74,3 +74,19 @@ Choices made while building, in the order they came up. Each says why, and what 
 55. **A copy keeps only the wires between its own parts and those to the supply rails.** A wire to any other part would silently join two circuits. A copy appears in the view where it was pasted, like any part placed there. One pasted in the schematic waits to be built on the breadboard.
 56. **A note stands on the bench or on a part.** On a part it moves with it and goes when the part is taken off.
 57. **ngspice may not change the process's signal handlers.** It set SIGILL to "end the process" after each calculation, which Java relies on on some computers. The tests died at random because of it.
+
+## Microcontrollers (0.3.0)
+58. **Programs are compiled on the tablet, by a compiler of our own.** PLAN 3.1 sent code to a laptop. That needs a network and a second machine, and avr-gcc itself is GPL and far too large to carry. Ours takes the part of Arduino C++ that sketches use and makes real AVR machine code, so the same HEX file also runs on a real chip. The laptop script (2.33) is therefore dropped. Checked against avr-gcc: the same programs must print the same, including thousands of random ones.
+59. **The chip is simulated instruction by instruction,** with its timers, converter and serial ports, also written for BENCH. Checked against simavr with random programs. simavr and avr-gcc only ran on the build machine; nothing of them is in the app.
+60. **Chip and circuit take turns.** The chip runs ahead until one of its pins changes, and the circuit is calculated exactly up to that moment. A pin is a voltage behind a resistance of about 25 Ω, not an ideal switch, so an overloaded pin sags as in reality. A breakpoint stops the time of the whole circuit.
+61. **The start-up pause and the bootloader are left out.** A real Uno waits about 65 ms after power-up, and up to a second more for a new program. In a slowed-down circuit that would look like a fault.
+62. **While running live, chip pins that touch nothing are not calculated by the circuit engine.** Their level is still shown. This made an Uno several times faster. One-time analyses calculate every pin.
+63. **The USB cable is a 5 V supply behind half an ohm,** and the voltage regulators are simple ones: they hold their voltage, drop out and limit their current, but do not heat up.
+64. **The engine is only steered when a circuit has a microcontroller.** All other circuits are calculated exactly as ngspice alone would. The engine's search for the starting voltages is never steered, or some circuits hang.
+65. **Three small limits of the compiler are on purpose:** `%f` in `printf` prints `?` as on a real Uno, numbers below 1.2e-38 become zero, and `Serial` does not exist on the ATtiny85, which has no serial port.
+66. **The text of a program is part of the project** and of Undo. *Upload* keeps the finished HEX beside it, so a project opens and runs without compiling again. When the text has changed since, the app says so.
+67. **On an upright tablet the program stands below the circuit, otherwise beside it.** Each remembers its own place.
+
+## Probes and wire tips
+68. **A test probe that cannot stand at a pin is put on an extension lead.** The tip comes down beside the parts, never through one. If there is no free place around the pin, a thin lead with a clip bridges the distance, as you would do on a real bench.
+69. **A hole that a body covers is drawn darker** and takes no wire, because nothing could reach it.

@@ -154,6 +154,7 @@ PCF8591
 24C256
 93C46
 ATmega328P
+ATmega32A
 ATtiny85
 arduino_uno
 arduino_nano

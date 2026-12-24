@@ -66,7 +66,7 @@ class PlaceTest {
         val all = lib.parts.values.flatMap { d -> d.packages.map { it.id }.ifEmpty { listOf("") }.map { d to it } }.distinctBy { it.second }.sortedBy { it.second }
         var p = Project("s", "Shelf", breadboard = BreadboardLayout(List(12) { Board("b$it", BoardType.FULL, 0, it * 22) })); var free = -12f; var x = 3f; var row = 0
         for ((d, k) in all) { val id = PartId("p" + p.circuit.parts.size); val part = Part(id, d.prefix + p.circuit.parts.size, d.id, pkg = k.ifEmpty { null }); p = p.copy(circuit = p.circuit.copy(parts = p.circuit.parts + (id to part))); val s = shapeOf(d, part)
-            if (s.legs is Free) { val b = Placer(p, lib).find(part, 80f, free + s.size.z / PITCH / 2, 0)!!; assertNull(b.why, d.id.v); free += s.size.z / PITCH + 4; p = p.copy(breadboard = p.breadboard.copy(parts = p.breadboard.parts + b.part)); continue }
+            if (s.legs is Free) { val b = Placer(p, lib).find(part, 100f, free + s.size.z / PITCH / 2, 0)!!; assertNull(b.why, d.id.v); free += s.size.z / PITCH + 4; p = p.copy(breadboard = p.breadboard.copy(parts = p.breadboard.parts + b.part)); continue }
             var spot: Spot? = null
             while (spot == null || !spot.ok) { val w = s.size.x / PITCH; if (x + w > 61) { x = 3f; row++ }; assertTrue(row < 12, "$k does not fit anywhere"); spot = Placer(p, lib).find(part, x + w / 2, row * 22 + (if (s.legs is Fixed && s.legs.pins.any { it.z < -2 }) 5.5f else 9f), 0, 1); x += if (spot!!.ok) w + 1.5f else 1f }
             p = p.copy(breadboard = p.breadboard.copy(parts = p.breadboard.parts + spot.part)) }

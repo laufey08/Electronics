@@ -21,7 +21,7 @@ ngspice is a mixture of licences, so three things were done on purpose.
 
 - **GPL parts are deleted before building.** `native/build-ngspice.sh` removes the XSPICE `table` models, `tclspice.c` and the Verilog and VHDL adapters, and stops if they are still there.
 - **LGPL parts stay in their own file.** The KLU solver and the parameter code (`numparam`) are LGPL. They are inside `libngspice.so`, which is a separate library that can be replaced.
-- **One change was made.** ngspice's handler for memory faults (`SIGSEGV`) is removed, because it breaks Android's own. The script holds the exact edit.
+- **Small changes were made:** the signal handlers are removed because they break Android's own, one memory fault is corrected, and time steps can be shortened for microcontrollers. The script and `native/bench_live.c` hold the exact edits.
 
 **If you give the app to other people**, the LGPL asks you to also offer the source of `libngspice.so`: the ngspice 47 archive plus `native/build-ngspice.sh`. Using it yourself needs nothing.
 
@@ -31,7 +31,10 @@ ngspice's archive also contains example circuits and manufacturers' models. None
 
 - Part symbols, the part library and all simulation models. The models use typical values, not a manufacturer's file.
 - The wire, ground, supply, mirror and bus icons.
-- Example circuits.
+- Example circuits and example programs.
+- The AVR chips, the compiler and the Arduino functions. Chip data (register addresses, memory sizes) was read from avr-libc's headers, which are BSD-licensed. Function names are Arduino's, the code behind them is ours.
+
+avr-gcc and simavr (both GPL) were used on the build machine to compare results. Nothing of them is in the app.
 
 KiCad's symbol library was used on the build machine to compare pin numbers (`tools/check_pinouts.py`). Only the list of part names that agree is in the app; no KiCad file is.
 
