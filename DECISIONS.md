@@ -59,3 +59,10 @@ Choices made while building, in the order they came up. Each says why, and what 
 40. **Moving marks show current on a stretched scale**, or a microampere would stand still beside an ampere. Current below a ten-thousandth of the largest one is not drawn: a leak through an LED that is off looked like a real current. The marks are pulses of light inside the wire, evenly spaced, and one enters the next wire exactly when one leaves. Their tail shows the direction even while paused. Balls and dashes can be chosen.
 41. **The schematic's ammeter is a clamp around the wire**, so nothing has to be cut open. On the breadboard it goes in line, as a real one does, because learning that matters there.
 42. **What a knob does is read from the same formulas the simulator gets**, so the picture cannot disagree with the result.
+43. **The light over the bench has its own setting** and does not follow the dark theme: a bench in the dark is hard to read, whatever the colour of the buttons.
+44. **On the breadboard, a finger on a knob turns it; a finger on the body moves the part.** The supply's own two knobs work the same way.
+45. **A part with two legs is placed by its two holes, everything else as a ghost that is moved and turned until "Set it in".** Legs have a real reach. Too far apart is refused with the distance, not stretched.
+46. **Bodies cannot go through each other.** The test uses the turned rectangle under each body and gives 0.45 mm, so neighbouring rows still work.
+47. **A lock holds the place, not the value,** separately in each view. A drag that starts on a locked thing moves the view. A part on a board that is moved goes along in its holes. Rotating, taking off and deleting ask to unlock first.
+48. **A schematic wire ends at every junction and pin.** Deleting or moving one stretch then leaves the others alone. When a branch is deleted, the straight wire becomes one piece again. Older drawings are split when they are opened.
+49. **The oscilloscope's trace cannot be dragged out of sight,** and with *Ground: probe* each channel is the difference to one shared clip. The clip draws no current and is not tied to earth, unlike a real one.

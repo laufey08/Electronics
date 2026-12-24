@@ -1,5 +1,6 @@
 package bench.app
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import android.app.Application
@@ -67,6 +68,16 @@ class ScreensTest {
     @Test @Config(qualifiers = SHARP) fun lightAndTable() { val r = Studio(20, 80, 10, false, 212, 45, 40); assertEquals(r, Studio.load(r.save())); assertEquals(Studio(), Studio.load("1;2")); assertEquals(Studio(), Studio.load("900;x;-1;true;150;8;84")); var room by androidx.compose.runtime.mutableStateOf(Studio()); var saved = 0
         rule.mainClock.autoAdvance = false; show(Look(ThemeChoice.DARK, haptics = false)) { bench.app.board.RoomPanel(room) { x, done -> room = x; if (done) saved++ } }; run(700); rule.onNodeWithText("Wood").performClick(); run(300); assertEquals(30, room.hue); assertEquals(70, room.light); assertEquals(1, saved)
         rule.onNodeWithContentDescription("Brightness").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.9f, height / 2f)) }; run(500); assertTrue(room.light > 80, "$room"); assertEquals(30, room.hue); shot("room"); rule.mainClock.autoAdvance = true }
+    /** A drag used to carry the trace off the screen, and a pinch without power wiped it. */
+    @Test @Config(qualifiers = SHARP) fun scopeScreen() { val m = example("blink"); val l = m.live; m.leads.pick(null); m.edit("Probe") { it.copy(schematic = it.schematic.copy(probes = listOf(SheetProbe("CH1", it.schematic.wires[0].a)))) }
+        var t = 0.0; while (t < 0.2) { l.scope.add(t) { i -> if (i == 0) (2.5 + 2 * kotlin.math.sin(2 * Math.PI * 300 * t)).toFloat() else if (i == 4) 2.5f else Float.NaN }; t += 1e-5 }; l.tune(bench.board.ScopeSet(level = 2.5)); rule.mainClock.autoAdvance = false
+        val mod = androidx.compose.ui.Modifier; show { bench.app.board.Instruments(m.leads, false, {}, mod.size(900.dp, 560.dp), mod, null, false, {}, {}) }; run(700); val screen = rule.onNodeWithContentDescription("Oscilloscope screen", substring = true); fun ch() = l.set.channels[0]
+        fun seen() = bench.board.Scope.measure(l.capture!!, 0)!!
+        fun drag(x: Float, y: Float) { screen.performTouchInput { val c = androidx.compose.ui.geometry.Offset(width / 2f, height / 2f); down(c); for (i in 1..10) moveTo(c + androidx.compose.ui.geometry.Offset(x, y) * (i / 10f)); up() }; run(200) }
+        drag(0f, 200f); assertTrue(ch().shift < -0.8, "${ch()}"); repeat(6) { drag(0f, 250f) }; assertEquals(0, bench.board.Scope.out(ch(), seen()), "${ch()}"); repeat(9) { drag(0f, -250f) }; assertEquals(0, bench.board.Scope.out(ch(), seen()), "${ch()}"); shot("scope-dragged")
+        drag(-300f, 0f); assertTrue(l.set.delay > 1e-3, "${l.set}"); repeat(20) { drag(500f, 0f) }; assertTrue(l.set.delay < -0.05); assertEquals(4.0, seen().swing, 0.1, "still a full picture"); assertTrue(l.capture != null)
+        screen.performTouchInput { pinch(androidx.compose.ui.geometry.Offset(300f, 200f), androidx.compose.ui.geometry.Offset(100f, 200f), androidx.compose.ui.geometry.Offset(400f, 200f), androidx.compose.ui.geometry.Offset(700f, 200f)) }; run(300); assertTrue(l.capture != null, "the power is off, and the picture stays")
+        l.auto(); run(400); assertEquals(0.0, l.set.delay); rule.onNodeWithText("Ground: 0 V").assertExists(); rule.onNodeWithText("Ground: probe").performScrollTo().performClick(); run(500); assertTrue(l.set.clip); assertEquals(0.0, seen().mean, 0.05); assertEquals(Tool.Touch("GND"), m.tool); shot("scope-ground"); rule.mainClock.autoAdvance = true }
     /** Turning the voltage used to push the slider away from the finger, because the live reading beside it grew and shrank. */
     @Test @Config(qualifiers = SHARP) fun supplyWhileRunning() { runBlocking { s.settings.setResultsPlace(Place()); s.settings.setRun(RunSetup(burn = false)); s.settings.setRoom(Studio()) }; val m = example("blink"); m.face = Face.BOARD; runBlocking { bench.app.board.BoardModel(m).buildAll() }; val v = m.project.circuit.parts.values.first { it.refDes == "V1" }.id; m.selection = setOf(Item.Sym(v, 0)); fun text() = m.project.circuit.parts.getValue(v).values["value"]
         show { EditorScreen(m) {} }; fun slider() = rule.onAllNodesWithContentDescription("Voltage of V1").onLast().getUnclippedBoundsInRoot()

@@ -122,5 +122,5 @@ private fun handle(id: String): Offset { val a = (-70f + 28f * PROBES.keys.index
 fun DrawScope.sheetProbes(m: EditorModel, v: Viewport, c: Palette, text: TextMeasurer, style: TextStyle, moving: Pair<String, Offset>?) { if (m.sheet != Sheet.ROOT) return
     for (id in PROBES.keys) { val at = if (moving?.first == id) moving.second else m.project.sheetProbe(id)?.let { Offset(v.px(it.x.toDouble()), v.py(it.y.toDouble())) } ?: continue; val d = handle(id); val l = PEN.toPx(); val col = Color(0xFF000000.toInt() or PROBES.getValue(id)); val edge = if (c.dark) Color.White.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.45f)
         drawLine(edge, at, at + d * l * 0.45f, 3.dp.toPx(), StrokeCap.Round); drawLine(edge, at + d * l * 0.42f, at + d * l, 13.dp.toPx(), StrokeCap.Round); drawLine(col, at + d * l * 0.42f, at + d * l, 10.dp.toPx(), StrokeCap.Round); drawCircle(col, 3.5.dp.toPx(), at)
-        if (id.startsWith("CH")) { val t = text.measure(id.drop(2), style.copy(color = Color.Black)); drawText(t, topLeft = at + d * l * 0.72f - Offset(t.size.width / 2f, t.size.height / 2f)) } } }
+        if (id.startsWith("CH") || id == "GND") { val t = text.measure(if (id == "GND") "G" else id.drop(2), style.copy(color = Color.Black)); drawText(t, topLeft = at + d * l * 0.72f - Offset(t.size.width / 2f, t.size.height / 2f)) } } }
 val PEN = 46.dp

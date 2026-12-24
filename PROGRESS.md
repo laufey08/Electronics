@@ -2,7 +2,7 @@
 
 To resume: read this file, then `PLAN.md` section 10 (ticked items are done), `docs/SPEC-10-LIBRARY.md` (the library list; it overrides PLAN.md) and `DECISIONS.md`.
 
-**Now:** Run 2 (3D breadboard) on branch `run-2`. Target device: Xiaomi Pad 7. Last version sent: 0.1.3, without the breadboard.
+**Now:** Run 2 (3D breadboard) on branch `run-2`. Target device: Xiaomi Pad 7. Last version sent: 0.2.1.
 
 ## Goals now, in this order
 Requests made while Run 2 was being built. Ticked means: passes its tests on the laptop build. The 3D picture has only been seen on a slow emulator, never on a real graphics chip.
@@ -14,7 +14,8 @@ Requests made while Run 2 was being built. Ticked means: passes its tests on the
 - [x] Lights and moving current in both views, with settings (direction, speed, arrows, voltage colours).
 - [x] Wires pin to pin and bendable, highlighting, dragging, any number of boards. Built and tested by gestures; not yet sent.
 - [x] E. All test suites green, commit, push.
-- [ ] F. Send a signed APK with pictures. **First one with the breadboard, so it comes before G.**
+- [x] F. Send a signed APK with pictures: 0.2.0, the first one with the breadboard.
+- [x] F2. 0.2.1, from what came back after the first use on the tablet: crash on leaving the breadboard (3D objects were freed in the wrong order), knobs that turn on the board itself, light and table of the 3D view, typing a number beside every slider, a bar that stands still while a slider moves, placing by two holes or as a ghost, bodies that cannot overlap, locks, wires deleted stretch by stretch.
 - [ ] G. 7-segment and other displays, motor, buzzer, relay, lamp, animated in both views.
 
 After that, the rest of Run 2 from PLAN.md: logic analyser and Bode plotter (2.18, 2.19), Differences screen and schematic from breadboard (2.20, 2.22), the rest of library 10.7 and 10.8, Arduino (2E), 100-part benchmark, guide part 2 and release (2F). Then Run 3: PCB.

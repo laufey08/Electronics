@@ -7,7 +7,7 @@ A zip file of UTF-8 JSON documents. Written and read by `core-model/.../ProjectF
 | `manifest.json` | `app` ("bench"), `format` (1), project `id` and `name` |
 | `circuit.json` | parts, nets, sheets, reusable values. This is what every view shares |
 | `schematic.json` | symbols, wires, labels, SPICE text, buses. Whole grid units, y downwards |
-| `breadboard.json` | boards, placed parts, jumpers. Positions are hole addresses |
+| `breadboard.json` | boards, placed parts, jumpers. Positions are hole addresses. `locked` holds a part or board in place |
 | `pcb.json` | outline, footprints, tracks, vias, areas. Whole nanometres |
 | `analyses.json` | SPICE commands, in order, each on or off |
 | `models.json` | imported model files, in full |

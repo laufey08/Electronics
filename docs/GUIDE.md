@@ -9,6 +9,8 @@ A project holds one circuit. You draw it, BENCH works out which pins are joined,
 3. Choose the wire tool and tap or drag from one pin to another. With the pen you can start on a pin without choosing the tool.
 4. Place a **ground** at the point that should count as 0 V. If you leave it out, BENCH picks one (the minus side of the first source) and tells you which.
 
+A tap on a wire selects the stretch up to the next junction, so deleting the wire to ground leaves the loop above it whole.
+
 Two wires that cross are **not** joined. A wire that ends on another wire is. A wire never lies on top of a part: draw it along a small part and it stops at the pins on both sides, let it go on a part and it joins the nearest pin, draw it across the middle and it goes around. To join both ends of a part on purpose, draw the wire around it.
 
 **Loose pins are fine.** An open potentiometer wiper or an unused switch contact works as it would on a bench. Only the unused inputs of chips get a reminder, because on a real chip they pick up noise.
@@ -53,6 +55,8 @@ If a run fails, BENCH says what happened, which part or node it probably is, and
 The gauge button opens them in the schematic; on the breadboard they are behind the wave button. Choose a probe, then tap a wire, pin or hole. Drag a probe by its grip to move it. Hold a part and choose *Measure across* to put red and black on its two ends.
 
 - **Volts** needs both probes. **Ω** works with the power off, as in reality.
+- **Moving the scope picture:** drag it. Up and down moves the chosen channel, sideways goes back and forth in time, pinching changes the time per square. The trace always stays in sight, and *Fit signal* brings everything back.
+- **Ground of the scope:** *0 V* measures from the circuit's own zero, which BENCH chooses if you drew no ground. *Probe* gives the scope a ground clip of its own that you put where you like, so you can also see the voltage across a part in the middle of a circuit. A real scope's clip is usually joined to earth, so there you cannot put it just anywhere.
 - **Amperes** in the schematic is a clamp: put red on the wire. On the breadboard the meter goes in line, so take the wire away and put the probes at its two ends.
 - The oscilloscope has four channels. *Fit signal* finds sensible settings.
 
@@ -60,7 +64,10 @@ Hold the pen above a wire, or tap it, to read its name, such as `V(n001)`. A run
 
 ## Breadboard
 - **Boards:** the grid button adds one, as many as you like. Hold a board to move it or add another like it.
-- **Parts:** take one from the library, or let the blocks button build your schematic, all at once or step by step.
+- **Parts:** take one from the library, or let the blocks button build your schematic, all at once or step by step. For a part with two legs, tap its two holes, or drag from one to the other. Anything else waits as a ghost: drag it, rotate it, then tap *Set it in*.
+- **Knobs:** drag a knob on the board itself, or the slider in the bar, or tap the number and type the value.
+- **Lock:** the padlock keeps a part, the supply or a board where it is. Its knobs and switches still work, and a drag across it turns the view. Hold an empty spot to lock or unlock everything. Schematic parts can be locked the same way.
+- **Light and table:** the sun button sets how bright and warm the light is, where it comes from, and the table.
 - **Wires:** choose the wire tool and drag from pin to pin, or tap both. Drag the middle of a wire to bend it, its ends to plug them elsewhere. A selected wire has buttons for square corners, straightening and height.
 - **Select:** tap a part once for the part, again for one of its pins. Tap a hole to see everything it is joined to. Drag a part to move it. Its wires stay where they are, as on a real board.
 - **Look around:** one finger beside the parts turns the view, two fingers move and zoom.

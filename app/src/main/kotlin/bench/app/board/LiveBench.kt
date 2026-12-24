@@ -46,7 +46,9 @@ interface Leads { val live: LiveBench; val project: Project; /** The probe that 
     var meterMode by mutableStateOf(MeterMode.VDC); var meter by mutableStateOf<String?>(null); private set
     private val tally = Tally(); private var slots = IntArray(PROBES.size) { AIR }; private var ampSlot = AIR
     /** On a drawing current is measured with a clamp around the wire, so nothing has to be cut open. */ private var clamp: List<Pair<Int, Double>>? = null
-    fun arm() { scope.arm(); capture = null }
+    fun arm() { scope.arm(); capture = scope.sweep(set) }
+    /** New settings show at once, also when time stands still. */
+    fun tune(s: ScopeSet) { set = s; capture = scope.sweep(s) }
     /** Fits the screen to the signals that are there. */
     fun auto() { val wide = scope.sweep(set.copy(time = set.time.coerceAtLeast(1e-6), sweep = Repeat.AUTO)) ?: return; var s = Scope.auto(set.copy(sweep = Repeat.AUTO), List(4) { Scope.measure(wide, it) })
         // The first look may have been too short or too long to count periods; looking again with a better guess settles it.
@@ -95,7 +97,7 @@ interface Leads { val live: LiveBench; val project: Project; /** The probe that 
             if (slots.isEmpty()) { slots = IntArray(PROBES.size) { i -> touching[i].firstNotNullOfOrNull { netOf[it] }?.let { if (it == "0") GROUNDED else reader!!.slot[it] } ?: AIR }; ampSlot = reader!!.slot[Meter.CURRENT] ?: AIR; tally.reset() }
             val l = link!!; val r = reader!!; val a = alive!!; val head = LiveMemory(l.memory); val rate = if (paused) 0.0 else setup.speed; if (head.rate != rate) head.rate = rate
             if (r.poll { t, v -> fun at(i: Int) = slots[i].let { if (it >= 0) v(it) else if (it == GROUNDED) 0f else Float.NaN }
-                    scope.add(t, ::at); val c = clamp; if (c != null) tally.add(t, c.sumOf { (s, k) -> v(s) * k }) else if (ampSlot >= 0) tally.add(t, v(ampSlot).toDouble()) else tally.add(t, (at(RED) - at(RED + 1)).toDouble()) }) { running = true; time = base + r.time; if (time >= stopAt) { paused = true; stopAt = Double.POSITIVE_INFINITY }; val broke = a.update(); looks = a.looks; troubles = a.troubles; if (r.time > 0.05) tries = 0
+                    scope.add(t) { at(if (it == 4) GND else it) }; val c = clamp; if (c != null) tally.add(t, c.sumOf { (s, k) -> v(s) * k }) else if (ampSlot >= 0) tally.add(t, v(ampSlot).toDouble()) else tally.add(t, (at(RED) - at(RED + 1)).toDouble()) }) { running = true; time = base + r.time; if (time >= stopAt) { paused = true; stopAt = Double.POSITIVE_INFINITY }; val broke = a.update(); looks = a.looks; troubles = a.troubles; if (r.time > 0.05) tries = 0
                 if (broke.isNotEmpty() && !drawn && setup.burn) { broken = broken + broke.associateBy { it.part }; m.message = broke.first().say + ". It burned out." } }
             capture = scope.sweep(set)
             val t = System.nanoTime(); if (t - slow > 250_000_000L) { slow = t; if (a.settle()) { march?.let { steady = it.flow.amps(a::steady) }; fresh++ }; read() }
@@ -110,5 +112,5 @@ interface Leads { val live: LiveBench; val project: Project; /** The probe that 
     private fun stop(why: String) { on = false; held = emptyMap(); m.message = why }
     private fun why(log: String): String { val l = log.lowercase(); return when { "singular" in l -> "This circuit has no single answer. Look for a supply that is short-circuited or two supplies joined together"; "timestep" in l || "converge" in l -> "The simulator could not find a way past this moment. Look for a short circuit"; else -> "The simulator stopped: " + (log.lines().lastOrNull { "rror" in it } ?: log.lines().lastOrNull { it.isNotBlank() } ?: "no reason given").trim().take(160) } }
 
-    companion object { private const val AIR = -2; private const val GROUNDED = -1; private const val RED = 4; const val OPEN = "Open, no connection" }
+    companion object { private const val AIR = -2; private const val GROUNDED = -1; private const val RED = 4; private const val GND = 6; const val OPEN = "Open, no connection" }
 }

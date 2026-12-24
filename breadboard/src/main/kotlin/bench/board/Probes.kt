@@ -5,7 +5,7 @@ import bench.sim.*
 
 /** Every pin that sits on the same metal as a hole. */
 fun Project.pinsAt(h: Hole, lib: PartSource): List<PinRef> { val on = touching(h, lib); return breadboard.parts.flatMap { b -> val p = circuit.parts[b.part] ?: return@flatMap emptyList(); val map = lib.of(circuit, p)?.physical(p)?.pads ?: return@flatMap emptyList(); b.leads.filter { it.value in on }.mapNotNull { map[it.key] }.distinct().map { PinRef(p.id, it) } } }
-val PROBES = linkedMapOf("CH1" to 0xF2C230, "CH2" to 0x35BFE0, "CH3" to 0xE066C0, "CH4" to 0x55C878, "RED" to 0xD8322A, "BLACK" to 0x26282B)
+val PROBES = linkedMapOf("CH1" to 0xF2C230, "CH2" to 0x35BFE0, "CH3" to 0xE066C0, "CH4" to 0x55C878, "RED" to 0xD8322A, "BLACK" to 0x26282B, /** The ground clip of the oscilloscope. */ "GND" to 0x9AA3A8)
 fun Project.probe(id: String) = breadboard.probes.firstOrNull { it.id == id }
 fun Project.probe(id: String, at: Hole?) = copy(breadboard = breadboard.copy(probes = breadboard.probes.filter { it.id != id } + listOfNotNull(at?.let { Probe(id, it) })))
 

@@ -26,4 +26,16 @@ These are the things a computer without a screen, pen or graphics chip cannot ju
 19. **Lay a jumper from pin to pin, bend it, make it square, move its end.** Drag a resistor. Add a second board.
 20. **Take the LED's resistor away and bridge it with a wire.** You should get a warning, then smoke.
 
+**New in 0.2.1**
+
+21. **Go from the breadboard back to the schematic a few times.** This crashed before.
+22. **Sun button on the breadboard:** change the light, its warmth and the table.
+23. **Place a resistor:** tap two holes. Then try two holes at opposite ends of the board: it should say how far the legs reach.
+24. **Place a potentiometer or a chip:** drag it, rotate it, then *Set it in*. Try to put it onto another part: refused.
+25. **Turn the knob of the potentiometer with your finger on the board,** and the two knobs of the supply. While it runs, the slider in the bar should stay under your finger. Tap the number to type a value.
+26. **Lock a part** with the padlock and drag across it. It should stay, and its knob should still turn.
+27. **In the schematic, delete the short wire to ground.** The loop above it should stay whole.
+
+28. **Drag the oscilloscope's picture** up, down and sideways. The signal should stay in sight. Then choose *Ground: probe* and put it on another pin.
+
 If something is wrong, a screenshot and the step number are enough.
