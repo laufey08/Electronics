@@ -44,7 +44,7 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
                 CanvasMenu(m, menu, v) { menu = null }
                 // On an upright tablet the toolbar reaches under the panels, so they stop above it.
                 val under = if (roomy) 12.dp else if (m.tool == Tool.Select && m.selection.isEmpty()) 76.dp else 138.dp
-                if (wide) { SidePanel(left, true, top + 68.dp, under) { LibraryPanel(m, Modifier.fillMaxSize()) { m.choose(Tool.Place(it.id)) } }; SidePanel(right, false, top + 68.dp, under) { Inspector(m, Modifier.fillMaxSize()) } }
+                if (wide) { SidePanel(left, true, top + 68.dp, under) { LibraryPanel(m, Modifier.fillMaxSize()) { m.choose(it) } }; SidePanel(right, false, top + 68.dp, under) { Inspector(m, Modifier.fillMaxSize()) } }
                 Tools(m, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).then(if (wide && m.showResults) Modifier else Modifier.navigationBarsPadding()), wide, roomy, { panel = Panel.LIBRARY }) { panel = Panel.INSPECTOR }
             }
             if (wide && m.showResults) { Grip { d -> share = (share - with(dens) { d.toDp() } / height).coerceIn(0.2f, 0.8f) }; Results(m, Modifier.fillMaxWidth().height(resultsH).navigationBarsPadding()) { m.showResults = false } } }
@@ -53,7 +53,7 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
         if (roomy) Box(Modifier.align(Alignment.TopCenter).padding(top = top + 8.dp)) { Hint(m, true) {} }
         Sheet(panel == Panel.SETUP, "Analysis", { panel = null }, 0.88f) { AnalysisSetup(m) { panel = null; m.run() } }
         Sheet(panel == Panel.CHECKS, "Wiring checks", { panel = null }, 0.6f) { Checks(m) { panel = null } }
-        if (!wide) { Sheet(panel == Panel.LIBRARY, "Library", { panel = null }, 0.9f) { LibraryPanel(m, Modifier.fillMaxSize()) { m.choose(Tool.Place(it.id)); panel = null } }; Sheet(panel == Panel.INSPECTOR, if (m.selection.isEmpty()) "Circuit" else "Inspector", { panel = null }, 0.8f) { Inspector(m, Modifier.weight(1f, false)) } }
+        if (!wide) { Sheet(panel == Panel.LIBRARY, "Library", { panel = null }, 0.9f) { LibraryPanel(m, Modifier.fillMaxSize()) { m.choose(it); panel = null } }; Sheet(panel == Panel.INSPECTOR, if (m.selection.isEmpty()) "Circuit" else "Inspector", { panel = null }, 0.8f) { Inspector(m, Modifier.weight(1f, false)) } }
         Toast(m, Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide && m.showResults) resultsH + 92.dp else 92.dp).navigationBarsPadding())
         Prompts(m)
     }
@@ -89,7 +89,7 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
 
 /** What the current tool expects, or what can be done with the selection. */
 @Composable private fun Hint(m: EditorModel, wide: Boolean, onInspector: () -> Unit) {
-    val t = m.tool; val hint = when (t) { is Tool.Place -> "Tap to place ${m.s.library.find(t.def)?.name ?: "the sheet"}"; Tool.Wire -> if (m.path.isEmpty()) "Tap or drag from a pin" else "Tap each corner. The wire ends when it reaches something."; Tool.Bus -> "Draws a thick line for a group of signals. Connect members by name."; Tool.Probe -> "Tap a wire for voltage, a part for current. Hold for power."; Tool.Ground -> "Tap where 0 V should be"; Tool.Net, Tool.Power, Tool.Port -> "Tap where the label belongs"; Tool.Text -> "Tap where the text belongs"; Tool.Select -> null }
+    val t = m.tool; val hint = when (t) { is Tool.Place -> "Tap to place ${t.saved?.name ?: m.s.library.find(t.def)?.name ?: "the sheet"}"; Tool.Wire -> if (m.path.isEmpty()) "Tap or drag from a pin" else "Tap each corner. The wire ends when it reaches something."; Tool.Bus -> "Draws a thick line for a group of signals. Connect members by name."; Tool.Probe -> "Tap a wire for voltage, a part for current. Hold for power."; Tool.Ground -> "Tap where 0 V should be"; Tool.Net, Tool.Power, Tool.Port -> "Tap where the label belongs"; Tool.Text -> "Tap where the text belongs"; Tool.Select -> null }
     if (hint != null || m.selection.isNotEmpty()) FloatBar { Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
         if (hint != null) { Txt(hint, Bench.t.small, Bench.c.ink2, Modifier.padding(horizontal = 12.dp).widthIn(max = 420.dp)); if (t is Tool.Place) { IconBtn(Glyph.ROTATE_CW, "Rotate") { m.rotate() }; IconBtn(Glyph.FLIP, "Mirror") { m.mirror() } }; Button("Done", kind = Btn.PLAIN) { m.choose(Tool.Select) } }
         else { IconBtn(Glyph.ROTATE_CW, "Rotate") { m.rotate() }; IconBtn(Glyph.FLIP, "Mirror") { m.mirror() }; IconBtn(Glyph.COPY, "Duplicate") { m.duplicate() }; IconBtn(Glyph.TRASH, "Delete", tint = Bench.c.danger) { m.delete() }

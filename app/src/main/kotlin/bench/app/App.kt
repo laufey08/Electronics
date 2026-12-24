@@ -47,6 +47,11 @@ class Services(val context: Context, runner: DeckRunner? = null) {
     val dir = File(context.filesDir, "projects"); val store = ProjectStore(dir)
     val index = Room.databaseBuilder(context, Index::class.java, "index").fallbackToDestructiveMigration(true).build().projects()
     val settings = Settings(context)
+    /** The user's own parts, read once and kept up to date here. */
+    private val mine = SavedParts(File(context.filesDir, "parts")); val myParts = MutableStateFlow(emptyList<SavedPart>())
+    init { scope.launch(Dispatchers.IO) { myParts.value = mine.all() } }
+    suspend fun keep(p: SavedPart) = withContext(Dispatchers.IO) { mine.save(p); myParts.value = mine.all() }
+    suspend fun forget(p: SavedPart) = withContext(Dispatchers.IO) { mine.remove(p.id); myParts.value = mine.all() }
     val client = runner as? SimClient ?: if (runner == null) SimClient(context) else null
     val simulator by lazy { Simulator(library, runner ?: client!!) }
     /** One simulation at a time; others wait here in order. */

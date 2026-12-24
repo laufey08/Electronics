@@ -42,6 +42,7 @@ class ScreensTest {
     @Test @Config(qualifiers = UPRIGHT) fun editorUpright() { val m = example("ce"); show { EditorScreen(m) {} }; shot("upright-editor"); m.go(); shot("upright-results") }
     @Test @Config(qualifiers = HALF) fun editorHalfScreen() { val m = example("ce"); show { EditorScreen(m) {} }; shot("half-editor"); m.go(); shot("half-results") }
     @Test fun selection() { val m = example("bridge"); show { EditorScreen(m) {} }; rule.runOnIdle { m.showPart("D1") }; shot("editor-selected"); rule.onNodeWithContentDescription("Analysis setup").performClick(); shot("setup") }
+    @Test fun myParts() { val m = example("bridge"); val d = m.project.circuit.parts.values.first { it.refDes == "D1" }; runBlocking { s.keep(SavedPart.of(m.project, d, "t2", "Bench supply diode")) }; show { LibraryPanel(m) {} }; shot("my-parts"); runBlocking { s.forget(s.myParts.value.single()) } }
     @Test fun gallery() { show { GalleryScreen {} }; shot("gallery") }
     @Test fun settings() { show(Look(ThemeChoice.DARK, haptics = false)) { SettingsScreen(s, {}) {} }; shot("settings-dark") }
 

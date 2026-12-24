@@ -11,14 +11,14 @@ import kotlinx.coroutines.sync.withLock
 
 sealed interface Tool {
     data object Select : Tool; data object Wire : Tool; data object Bus : Tool; data object Probe : Tool; data object Ground : Tool; data object Net : Tool; data object Power : Tool; data object Text : Tool; data object Port : Tool
-    data class Place(val def: PartDefId, val rot: Int = 0, val mirror: Boolean = false) : Tool
+    data class Place(val def: PartDefId, val rot: Int = 0, val mirror: Boolean = false, val saved: SavedPart? = null) : Tool
 }
 
 /** A finished simulation with the circuit it belongs to, since the drawing may change afterwards. */
 class Done(val id: Int, val command: String, val project: Project, val result: SimResult, val seconds: Double)
 
 /** What a dialog is asking for. */
-sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val old: Label? = null) : Prompt; data class Note(val at: Pt, val old: Directive? = null) : Prompt; data class Rename(val old: String) : Prompt; data object Sheet : Prompt; data class Edit(val part: PartId, val key: String) : Prompt }
+sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val old: Label? = null) : Prompt; data class Note(val at: Pt, val old: Directive? = null) : Prompt; data class Rename(val old: String) : Prompt; data object Sheet : Prompt; data class Keep(val part: PartId) : Prompt; data class Edit(val part: PartId, val key: String) : Prompt }
 
 /** The state of one open project. Every change goes through [edit], so undo, autosave and net names can never be forgotten. */
 @Stable class EditorModel(val s: Services, start: Project, val recovered: Boolean = false) {
@@ -58,9 +58,9 @@ sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val o
     /** All units of a selected part, so moving half a chip does not surprise and deleting it is honest. */
     val selectedParts by derivedStateOf { selection.filterIsInstance<Item.Sym>().map { it.part }.distinct().mapNotNull { project.circuit.parts[it] } }
 
-    fun place(def: PartDefId, at: Pt, rot: Int = 0, mirror: Boolean = false) {
+    fun place(def: PartDefId, at: Pt, rot: Int = 0, mirror: Boolean = false, saved: SavedPart? = null) {
         if (def.v == Sheet.PREFIX + sheet.v || inside(def.v.removePrefix(Sheet.PREFIX), sheet.v)) { message = "A sheet cannot contain itself"; return }
-        var id: PartId? = null; edit("Place part") { p -> ed.place(p, def, Placement(at, rot, mirror), sheet).also { id = it.second }.first }; selection = project.schematic.symbols.filter { it.part == id }.map { Item.Sym(it.part, it.unit) }.toSet(); s.scope.launch { s.settings.used(def.v) } }
+        var id: PartId? = null; try { edit("Place part") { p -> val (q, n) = ed.place(p, def, Placement(at, rot, mirror), sheet); id = n; saved?.fill(q, n) ?: q } } catch (e: IllegalArgumentException) { message = e.message; return }; selection = project.schematic.symbols.filter { it.part == id }.map { Item.Sym(it.part, it.unit) }.toSet(); s.scope.launch { s.settings.used(def.v) } }
     /** Whether sheet [outer] contains, at any depth, an instance of sheet [inner]. */
     private fun inside(outer: String, inner: String, depth: Int = 0): Boolean = depth < 50 && project.circuit.parts.values.filter { it.sheet.v == outer && it.definition.v.startsWith(Sheet.PREFIX) }.any { val d = it.definition.v.removePrefix(Sheet.PREFIX); d == inner || inside(d, inner, depth + 1) }
 

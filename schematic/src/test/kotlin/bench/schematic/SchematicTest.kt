@@ -150,4 +150,17 @@ class NetLookupTest {
     @Test fun `any point of a wire knows its net`() { val p = Examples.all.first { it.id == "rc" }.build(lib); val d = SchematicDrawing(lib)
         assertEquals("out", d.netAt(p, Sheet.ROOT, Pt(12, 0))?.name); assertEquals("in", d.netAt(p, Sheet.ROOT, Pt(0, 1))?.name); assertEquals(GROUND, d.netAt(p, Sheet.ROOT, Pt(0, 9))?.name); assertNull(d.netAt(p, Sheet.ROOT, Pt(50, 50)))
         assertEquals(p.schematic.wires.size, d.wireNets(p, Sheet.ROOT).size) }
+
+    @Test fun `a saved part brings its values and model along`() {
+        val lib = bench.library.PartLibrary.bundled(); val ed = Editor(lib); val dir = java.nio.file.Files.createTempDirectory("parts").toFile(); val store = SavedParts(dir)
+        val file = ImportedModel("my.lib", ".model MYNPN NPN(BF=321)"); val (a, q) = ed.place(Project("a", "a", models = listOf(file)), PartDefId("2N3904"), Placement(Pt(0, 0)))
+        val part = a.circuit.parts.getValue(q).copy(model = ModelRef("MYNPN", listOf("C", "B", "E").map(::TerminalId)))
+        store.save(SavedPart.of(a, part, "x1", "Hot transistor")); java.io.File(dir, "bad.json").writeText("{"); val back = store.all().single()
+        fun put(p: Project) = ed.place(p, back.definition, Placement(Pt(0, 0))).let { (n, id) -> back.fill(n, id) to id }
+        val (b, id) = put(Project("b", "b")); assertEquals(listOf(file), b.models); assertEquals(part.model, b.circuit.parts.getValue(id).model)
+        assertEquals(1, put(b).first.models.size, "a second copy shares the file")
+        assertFailsWith<IllegalArgumentException> { put(Project("c", "c", models = listOf(ImportedModel("my.lib", ".model OTHER NPN")))) }
+        assertFailsWith<IllegalArgumentException> { put(Project("d", "d", models = listOf(ImportedModel("z.lib", ".model mynpn NPN")))) }
+        store.remove("x1"); assertEquals(0, store.all().size)
+    }
 }

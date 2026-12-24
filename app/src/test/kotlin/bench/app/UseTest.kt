@@ -73,6 +73,10 @@ class UseTest {
     @Test fun `the device check passes and the big test circuit is valid`() { val out = ArrayList<String>(); runBlocking { simulate(s) { out += it } }; println(out.joinToString("\n")); assertEquals(5, out.size); assertTrue(out.all { it.startsWith("OK") }, out.joinToString("\n"))
         val p = bigCircuit(s); assertEquals(201, p.circuit.parts.size); assertEquals(emptyList(), Erc(s.library).check(p).filter { it.error }.map { it.what }); val r = s.simulator.simulate(p, ".tran 1m"); assertTrue(r.ok, r.problems.toString()) }
 
+    @Test fun `my own part is saved, placed with its values and removed`() { open(Examples.all.first().build(s.library)); m.showPart("R1"); val r = m.selectedParts.single(); m.value(r.id, "value", "3.3k")
+        runBlocking { s.keep(SavedPart.of(m.project, m.selectedParts.single(), "t1", "My pull-up")) }; val own = s.myParts.value.single(); m.place(own.definition, Pt(40, 0), saved = own); assertEquals("3.3k", m.selectedParts.single().values["value"]); assertNotEquals(r.id, m.selectedParts.single().id)
+        runBlocking { s.forget(own) }; assertEquals(emptyList(), s.myParts.value) }
+
     @Test fun `saved projects come back after the app is closed`() = runBlocking { open(Examples.all.first().build(s.library).copy(id = "keep")); m.showPart("R1"); m.value(m.selectedParts.single().id, "value", "2.2k"); m.saveNow(); rule.waitUntil(10_000) { s.store.file("keep").exists() && runCatching { s.store.load("keep").project.circuit.parts.values.first { it.refDes == "R1" }.values["value"] }.getOrNull() == "2.2k" }
         val again = Services(s.context, engine); again.index.ids(); again.reindex(); assertTrue("keep" in again.index.ids()) }
 

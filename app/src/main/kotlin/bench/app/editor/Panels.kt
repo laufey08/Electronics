@@ -30,23 +30,27 @@ import kotlinx.coroutines.launch
 fun qualityText(q: ModelQuality) = when (q) { ModelQuality.MANUFACTURER -> "Manufacturer model"; ModelQuality.FITTED -> "Fitted to datasheet"; ModelQuality.GENERIC -> "Typical values"; ModelQuality.FUNCTIONAL -> "Simplified behaviour" }
 fun qualityNote(q: ModelQuality) = when (q) { ModelQuality.MANUFACTURER -> "Published by the maker of the part."; ModelQuality.FITTED -> "Adjusted until it matched curves in the datasheet."; ModelQuality.GENERIC -> "Built from typical figures. Real parts vary, and extremes of temperature or current may differ."; ModelQuality.FUNCTIONAL -> "Does what the part does, but leaves out details such as exact timing, supply current or noise." }
 
-@Composable fun LibraryPanel(m: EditorModel, modifier: Modifier = Modifier, onPick: (PartDefinition) -> Unit) {
+@Composable fun LibraryPanel(m: EditorModel, modifier: Modifier = Modifier, onPick: (Tool.Place) -> Unit) {
     val lib = m.s.library; var q by remember { mutableStateOf("") }; var cat by remember { mutableStateOf<String?>(null) }; val scope = rememberCoroutineScope()
     val fav by m.s.settings.favourites.collectAsState(emptySet()); val recent by m.s.settings.recents.collectAsState(emptyList())
+    val mine by m.s.myParts.collectAsState(); var drop by remember { mutableStateOf<SavedPart?>(null) }
+    drop?.let { d -> Ask("Remove ${d.name}?", "It leaves your library. Projects that already use it keep it.", { drop = null }) { Button("Remove", Modifier.fillMaxWidth(), kind = Btn.DANGER) { scope.launch { m.s.forget(d) }; drop = null }; Button("Keep it", Modifier.fillMaxWidth(), kind = Btn.PLAIN) { drop = null } } }
     val sheets = m.project.circuit.sheets.values.filter { it.id != Sheet.ROOT && it.id != m.sheet }.map { it.asPart() }
     val found = remember(q, cat) { if (q.isBlank() && cat == null) emptyList() else lib.search(q, cat) }
     Column(modifier) {
         Field(q, { q = it }, "Search parts", Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s), "Search ${lib.parts.size} parts", glyph = Glyph.SEARCH, keyboard = KeyboardOptionsSearch, trailing = if (q.isEmpty()) null else ({ IconBtn(Glyph.X, "Clear search") { q = "" } }))
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 96.dp)) {
-            fun rows(title: String, l: List<PartDefinition>) { if (l.isEmpty()) return; item(key = "h$title") { Txt(title, Bench.t.smallStrong, Bench.c.ink2, Modifier.padding(start = Space.l, top = Space.m, bottom = 4.dp).semantics { heading() }) }; items(l, key = { title + it.id.v }) { d -> PartRow(d, d.id.v in fav, { scope.launch { m.s.settings.toggleFavourite(d.id.v) } }) { onPick(d) } } }
+            fun rows(title: String, l: List<PartDefinition>) { if (l.isEmpty()) return; item(key = "h$title") { Txt(title, Bench.t.smallStrong, Bench.c.ink2, Modifier.padding(start = Space.l, top = Space.m, bottom = 4.dp).semantics { heading() }) }; items(l, key = { title + it.id.v }) { d -> PartRow(d, d.id.v in fav, { scope.launch { m.s.settings.toggleFavourite(d.id.v) } }) { onPick(Tool.Place(d.id)) } } }
+            val own = if (cat != null) emptyList() else mine.filter { q.isBlank() || q.trim().lowercase() in it.name.lowercase() }.mapNotNull { p -> lib.find(p.definition)?.let { p to it } }
+            if (own.isNotEmpty()) { item(key = "hmine") { Txt("My parts", Bench.t.smallStrong, Bench.c.ink2, Modifier.padding(start = Space.l, top = Space.m, bottom = 4.dp).semantics { heading() }) }; items(own, key = { "m" + it.first.id }) { (p, d) -> MyPartRow(p, d, { drop = p }) { onPick(Tool.Place(d.id, saved = p)) } } }
             if (q.isBlank() && cat == null) {
                 rows("Sheets in this project", sheets); rows("Favourites", fav.mapNotNull { lib.find(PartDefId(it)) }.sortedBy { it.name }); rows("Recent", recent.mapNotNull { lib.find(PartDefId(it)) }.take(8))
                 item { Txt("Categories", Bench.t.smallStrong, Bench.c.ink2, Modifier.padding(start = Space.l, top = Space.m, bottom = 4.dp).semantics { heading() }) }
                 items(lib.categories, key = { "c$it" }) { k -> Item(k, value = lib.parts.values.count { it.category == k }.toString(), chevron = true, onClick = { cat = k }) }
             } else {
                 if (cat != null) item { Item(cat!!, glyph = Glyph.CHEVRON_LEFT, about = "All categories", onClick = { cat = null }) }
-                if (found.isEmpty()) item { Txt("Nothing matches \"$q\"${cat?.let { " in $it" } ?: ""}. Try a type number such as 2N3904, or a word such as regulator.", Bench.t.body, Bench.c.ink2, Modifier.padding(Space.l)) }
-                items(found, key = { "f" + it.id.v }) { d -> PartRow(d, d.id.v in fav, { scope.launch { m.s.settings.toggleFavourite(d.id.v) } }) { onPick(d) } } }
+                if (found.isEmpty() && own.isEmpty()) item { Txt("Nothing matches \"$q\"${cat?.let { " in $it" } ?: ""}. Try a type number such as 2N3904, or a word such as regulator.", Bench.t.body, Bench.c.ink2, Modifier.padding(Space.l)) }
+                items(found, key = { "f" + it.id.v }) { d -> PartRow(d, d.id.v in fav, { scope.launch { m.s.settings.toggleFavourite(d.id.v) } }) { onPick(Tool.Place(d.id)) } } }
         }
     }
 }
@@ -55,6 +59,9 @@ private val KeyboardOptionsSearch = androidx.compose.foundation.text.KeyboardOpt
 @Composable private fun PartRow(d: PartDefinition, fav: Boolean, onFav: () -> Unit, onPick: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClick = onPick).padding(start = Space.m), Arrangement.spacedBy(Space.m), Alignment.CenterVertically) {
     SymbolPreview(d.units[0], Modifier.size(44.dp)); Column(Modifier.weight(1f)) { Txt(d.name, Bench.t.head, max = 1); Txt(d.description.ifEmpty { d.category }, Bench.t.small, Bench.c.ink2, max = 2) }
     IconBtn(Glyph.STAR, if (fav) "Remove ${d.name} from favourites" else "Add ${d.name} to favourites", tint = if (fav) Bench.c.select else Bench.c.ink2.copy(alpha = 0.6f), fill = fav, onClick = onFav) }
+
+@Composable private fun MyPartRow(p: SavedPart, d: PartDefinition, onDrop: () -> Unit, onPick: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClick = onPick).padding(start = Space.m), Arrangement.spacedBy(Space.m), Alignment.CenterVertically) {
+    SymbolPreview(d.units[0], Modifier.size(44.dp)); Column(Modifier.weight(1f)) { Txt(p.name, Bench.t.head, max = 1); Txt("${d.name}${p.model?.let { ", model ${it.name}" } ?: ""}", Bench.t.small, Bench.c.ink2, max = 2) }; IconBtn(Glyph.X, "Remove ${p.name} from my parts", tint = Bench.c.ink2, onClick = onDrop) }
 
 @Composable fun Inspector(m: EditorModel, modifier: Modifier = Modifier) {
     val one = m.selectedParts.singleOrNull()
@@ -101,6 +108,7 @@ fun evaluate(p: Project, text: String): Pair<Double?, String?> = try { val v = U
     if (d != null && d.ratings.isNotEmpty()) Group("Limits", "Absolute maximum ratings. BENCH's figures are typical; check the datasheet before you build.") { d.ratings.entries.forEachIndexed { i, (k, v) -> if (i > 0) Divider(); Item(k, value = Units.format(v)) } }
     if (d != null && d.packages.isNotEmpty()) Group("Package", if (d.pinoutSource == null) "The pin numbers of this part have not been checked against a datasheet yet." else "Pinout from ${d.pinoutSource!!.document}.") { Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.s), Arrangement.spacedBy(6.dp)) { d.packages.forEach { k -> Chip(k.id, (part.pkg ?: d.packages[0].id) == k.id) { m.part(part.id, "Change package") { it.copy(pkg = k.id) } } } }
         val pads = (d.packages.firstOrNull { it.id == part.pkg } ?: d.packages[0]).pads; Txt(pads.entries.joinToString("   ") { "${it.key} ${it.value?.v ?: "–"}" }, Bench.t.numberSmall, Bench.c.ink2, Modifier.padding(start = Space.l, end = Space.l, bottom = Space.m)) }
+    if (d != null && !part.definition.v.startsWith(Sheet.PREFIX)) Button("Save as my part", kind = Btn.TINTED, glyph = Glyph.STAR) { m.prompt = Prompt.Keep(part.id) }
     EditRow(m)
     if (importing && d != null) ModelImport(m, part, d) { importing = false }
 }

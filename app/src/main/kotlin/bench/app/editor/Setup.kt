@@ -8,6 +8,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import bench.app.design.*
 import bench.model.*
 import bench.schematic.*
@@ -46,6 +47,8 @@ import bench.sim.*
         null -> {}
         is Prompt.Name -> { val (title, hint) = when (q.kind) { LabelKind.POWER -> "Supply name" to "Supplies with this name are connected on every sheet, for example 5V."; LabelKind.PORT -> "Port name" to "A port becomes a pin when this sheet is placed as a part."; else -> "Net name" to "Labels with the same name are connected on this sheet." }
             NameAsk(title, hint, q.old?.name ?: if (q.kind == LabelKind.POWER) "5V" else "", ::close) { n -> val ok = n.isNotBlank() && n.length <= 40 && n.none { it.isWhitespace() || it in "(){}=,;*\"'" }; if (!ok) "Use one word without brackets or commas" else { if (q.old != null) m.edit("Rename net") { m.ed.renameLabel(it, q.old.id, n) } else m.edit("Place label") { m.ed.label(it, q.at, n, q.kind, m.sheet) }; close(); null } } }
+        is Prompt.Keep -> { val part = m.project.circuit.parts[q.part]; if (part == null) close() else { val mine by m.s.myParts.collectAsState(); NameAsk("Save as my part", "Keeps this part with its values and model in your library, for every project.", "", ::close) { n -> val t = n.trim(); when { t.isEmpty() || t.length > 60 -> "Give it a short name"; mine.any { it.name.equals(t, true) } -> "You already have a part with this name"
+            else -> { m.s.scope.launch { try { m.s.keep(SavedPart.of(m.project, part, m.s.newId(), t)); m.message = "Saved $t to My parts" } catch (e: Exception) { m.message = "The part could not be saved: ${e.message}" } }; close(); null } } } } }
         is Prompt.Note -> { var t by remember(q) { mutableStateOf(q.old?.text ?: "") }; Ask("SPICE text", "Lines starting with a dot are instructions. Anything else is a note.", ::close) { Field(t, { t = it }, "SPICE text", Modifier.fillMaxWidth(), ".meas tran peak MAX V(out)", lines = 8, keyboard = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false))
             Button("Save", Modifier.fillMaxWidth()) { if (q.old != null) m.edit("Edit text") { m.ed.setDirective(it, q.old.id, t) } else if (t.isNotBlank()) m.edit("Place text") { m.ed.directive(it, q.at, t, m.sheet) }; close() } } }
         is Prompt.Rename -> NameAsk("Project name", "", q.old, ::close) { n -> if (n.isBlank()) "Give it a name" else { m.edit("Rename project") { it.copy(name = n.trim().take(80)) }; close(); null } }

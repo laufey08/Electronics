@@ -135,7 +135,7 @@ private suspend fun AwaitPointerEventScope.gesture(m: EditorModel, v: Viewport, 
         Mode.MOVE -> { val s = m.selection; if (by != Pt(0, 0)) m.edit("Move") { m.ed.move(it, s, by, m.sheet) } }
         Mode.BOX -> { val f = m.draw.inside(m.project, m.sheet, Box(v.x(min(start.x, end.x)), v.y(min(start.y, end.y)), v.x(max(start.x, end.x)), v.y(max(start.y, end.y)))); m.selection = if (m.adding || mods.isShiftPressed) m.selection + f else f; if (f.isNotEmpty()) haptics.done() }
         Mode.WIRE -> { val g = grid(end); val pts = m.path + m.route(m.path.last(), g).drop(1); m.finishWire(pts); if (m.connects(g)) haptics.done() }
-        Mode.PLACE -> { val t = m.tool as Tool.Place; m.place(t.def, Pt(v.x(end.x).roundToInt(), v.y(end.y).roundToInt()), t.rot, t.mirror); haptics.done() }
+        Mode.PLACE -> { val t = m.tool as Tool.Place; m.place(t.def, Pt(v.x(end.x).roundToInt(), v.y(end.y).roundToInt()), t.rot, t.mirror, t.saved); haptics.done() }
         Mode.WAIT -> if (secondary) menu(IntOffset(start.x.roundToInt(), start.y.roundToInt()), item, g0) else tap(m, start, g0, item, mods.isShiftPressed || mods.isCtrlPressed, v, haptics)
         Mode.DONE -> {} }
     drag(null); box(null); if (m.path.isEmpty() && m.tool !is Tool.Place) tip(null)
@@ -148,7 +148,7 @@ private fun tap(m: EditorModel, o: Offset, g: Pt, item: Item?, add: Boolean, v: 
         Tool.Wire, Tool.Bus -> if (m.path.isEmpty()) m.path = listOf(g) else { val pts = m.path + m.route(m.path.last(), g).drop(1); if (g == m.path.last() || m.connects(g)) { m.finishWire(pts); h.done() } else m.path = pts }
         Tool.Ground -> { m.edit("Place ground") { m.ed.label(it, g, GROUND, LabelKind.GROUND, m.sheet) }; h.done() }
         Tool.Net -> m.prompt = Prompt.Name(LabelKind.NET, g); Tool.Power -> m.prompt = Prompt.Name(LabelKind.POWER, g); Tool.Port -> m.prompt = Prompt.Name(LabelKind.PORT, g); Tool.Text -> m.prompt = Prompt.Note(g)
-        is Tool.Place -> { m.place(t.def, Pt(v.x(o.x).roundToInt(), v.y(o.y).roundToInt()), t.rot, t.mirror); h.done() } }
+        is Tool.Place -> { m.place(t.def, Pt(v.x(o.x).roundToInt(), v.y(o.y).roundToInt()), t.rot, t.mirror, t.saved); h.done() } }
 }
 
 private fun record(f: (android.graphics.Canvas) -> Unit) = Picture().apply { f(beginRecording(1, 1)); endRecording() }
