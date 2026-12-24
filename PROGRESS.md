@@ -11,6 +11,9 @@ Knobs and switches on the schematic, the library as an icon grid, a results pane
 - Unit and circuit tests on the laptop build of the engine: `./gradlew test`.
 - On an Android 11 emulator without graphics: start, open an example, run it in the separate `:sim` process, results, share sheet with a valid PDF, and recovery after the `:sim` process was ended by force.
 
+- Version 0.1.1 on the same emulator: update over the old version, Check this device with the isolated simulator, recovery after a forced crash, Stop during a long run, placing parts from the icon library, a run without ground or wires, and the floating results window.
+- Only in automatic tests so far: turning knobs, flipping switches, the left and right results positions, hostile project files.
+
 ## Not seen yet; needs the tablet
 Pictures on real Android, frame rate, touch, pen, palm rejection, vibration, speed on arm64.
 
