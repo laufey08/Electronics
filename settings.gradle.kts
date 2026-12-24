@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "bench"
-include(":core-model", ":library", ":sim-engine")
+include(":core-model", ":library", ":sim-engine", ":schematic")

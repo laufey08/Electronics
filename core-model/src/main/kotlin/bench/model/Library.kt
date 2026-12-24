@@ -63,9 +63,18 @@ fun interface PartSource { fun find(id: PartDefId): PartDefinition? }
 
 /** The definition of a part, building one on the fly for a part that is an instance of a sheet. */
 fun PartSource.of(circuit: Circuit, part: Part): PartDefinition? {
+    if (part.definition.v.startsWith(BOX)) return boxPart(part.definition)
     if (!part.definition.v.startsWith(Sheet.PREFIX)) return find(part.definition)
     val sheet = circuit.sheets[SheetId(part.definition.v.removePrefix(Sheet.PREFIX))] ?: return null
     return sheet.asPart()
+}
+
+/** A part that exists only through an imported model: "box:NAME|pin,pin,pin". */
+const val BOX = "box:"
+private fun boxPart(id: PartDefId): PartDefinition? {
+    val (name, pins) = id.v.removePrefix(BOX).split('|').takeIf { it.size == 2 } ?: return null
+    val ports = pins.split(',').filter { it.isNotEmpty() }.distinct(); if (ports.isEmpty() || ports.size > 200) return null
+    return Sheet(SheetId(name), name, ports).asPart().copy(id = id, category = "Imported", prefix = "U")
 }
 
 fun Sheet.asPart(): PartDefinition {

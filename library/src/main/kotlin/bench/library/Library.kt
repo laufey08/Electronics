@@ -92,7 +92,7 @@ class PartLibrary(files: List<RawFile>) : PartSource {
         if (u.symbol == null) return box(u.title, words(u.left), words(u.right), u.name)
         val s = symbols[u.symbol] ?: error("unknown symbol ${u.symbol}")
         val rename = words(u.pins).associate { it.substringBeforeLast("=") to it.substringAfterLast("=") }
-        val pins = s.pins.map { l -> val (n, x, y) = words(l); SymbolPin(TerminalId(rename[n] ?: n), x.toInt(), y.toInt(), rename[n] ?: n) }
+        val pins = s.pins.map { l -> val (n, x, y) = words(l); SymbolPin(TerminalId(rename[n] ?: n), x.toInt(), y.toInt()) }
         (rename.keys - s.pins.map { words(it)[0] }.toSet()).firstOrNull()?.let { error("symbol ${u.symbol} has no pin $it") }
         return SymbolUnit(u.name, pins, s.art)
     }

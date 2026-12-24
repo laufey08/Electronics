@@ -1,0 +1,13 @@
+plugins { alias(libs.plugins.kotlin.jvm) }
+kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }
+java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+dependencies {
+    api(project(":core-model")); api(project(":library")); api(project(":sim-engine"))
+    testImplementation(libs.kotlin.test)
+}
+tasks.test {
+    dependsOn(":sim-engine:hostBridge")
+    systemProperty("java.library.path", project(":sim-engine").layout.buildDirectory.dir("host").get().asFile.path)
+    systemProperty("bench.codemodels", rootProject.file("native/out/linux/lib").path)
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+}

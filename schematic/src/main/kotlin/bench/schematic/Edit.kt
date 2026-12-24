@@ -1,0 +1,197 @@
+package bench.schematic
+
+import bench.model.*
+import kotlin.math.abs
+
+/** Anything on the sheet that can be selected. */
+sealed interface Item {
+    data class Sym(val part: PartId, val unit: Int) : Item
+    data class W(val id: String) : Item
+    data class L(val id: String) : Item
+    data class D(val id: String) : Item
+    data class B(val id: String) : Item
+}
+
+/** Every edit is a plain function from one project to the next, so undo, tests and the screen all share it. */
+class Editor(private val lib: PartSource) {
+    private fun Project.sch(f: SchematicLayout.() -> SchematicLayout) = copy(schematic = schematic.f())
+    fun nets(p: Project) = p.withNets(lib)
+
+    private fun freeId(p: Project, prefix: String): String {
+        val used = with(p.schematic) { wires.map { it.id } + labels.map { it.id } + directives.map { it.id } + buses.map { it.id } }.toHashSet()
+        return generateSequence(used.size + 1) { it + 1 }.map { "$prefix$it" }.first { it !in used }
+    }
+    private fun freePart(p: Project): PartId = generateSequence(p.circuit.parts.size + 1) { it + 1 }.map { PartId("p$it") }.first { it !in p.circuit.parts }
+    fun freeRef(p: Project, prefix: String): String {
+        val used = p.circuit.parts.values.mapTo(HashSet()) { it.refDes.lowercase() }
+        return generateSequence(1) { it + 1 }.map { "$prefix$it" }.first { it.lowercase() !in used }
+    }
+
+    /** Adds a part. All its units are drawn: extra ones (the second half of a dual op-amp, the power pins) go in a row to the right. */
+    fun place(p: Project, def: PartDefId, at: Placement, sheet: SheetId = Sheet.ROOT, values: Map<String, String> = emptyMap(), ref: String? = null): Pair<Project, PartId> {
+        val id = freePart(p)
+        val part0 = Part(id, "", def, sheet, values)
+        val d = lib.of(p.circuit, part0) ?: error("Unknown part ${def.v}")
+        val part = part0.copy(refDes = ref ?: freeRef(p, d.prefix))
+        var x = 0
+        val syms = d.units.mapIndexed { i, u ->
+            val w = extent(u); if (i > 0) x += w / 2 + 2
+            SchSymbol(id, i, sheet, at.copy(at = at.at + Pt(x, 0))).also { x += w / 2 + 2 }
+        }
+        return p.copy(circuit = p.circuit.copy(parts = p.circuit.parts + (id to part))).sch { copy(symbols = symbols + syms) } to id
+    }
+    private fun extent(u: SymbolUnit) = (u.pins.maxOfOrNull { abs(it.x) } ?: 2) * 2
+
+    fun setPart(p: Project, id: PartId, f: (Part) -> Part) = p.circuit.parts[id]?.let { p.copy(circuit = p.circuit.copy(parts = p.circuit.parts + (id to f(it)))) } ?: p
+    fun setValue(p: Project, id: PartId, key: String, value: String) = setPart(p, id) { it.copy(values = it.values + (key to value)) }
+
+    /** Right-angle path. The first leg goes sideways when [sideways], else up or down. */
+    fun route(a: Pt, b: Pt, sideways: Boolean): List<Pt> = if (a.x == b.x || a.y == b.y) listOf(a, b) else listOf(a, if (sideways) Pt(b.x, a.y) else Pt(a.x, b.y), b)
+
+    fun wire(p: Project, path: List<Pt>, sheet: SheetId = Sheet.ROOT): Project = path.zipWithNext().filter { it.first != it.second }
+        .fold(p) { q, (a, b) -> q.sch { copy(wires = wires + Wire(freeId(q, "w"), sheet, a, b)) } }.let { tidy(it, sheet) }
+    fun bus(p: Project, path: List<Pt>, sheet: SheetId = Sheet.ROOT): Project = path.zipWithNext().filter { it.first != it.second }.fold(p) { q, (a, b) -> q.sch { copy(buses = buses + BusLine(freeId(q, "b"), sheet, a, b)) } }
+    fun label(p: Project, at: Pt, name: String, kind: LabelKind, sheet: SheetId = Sheet.ROOT, rot: Int = 0): Project {
+        val q = p.sch { copy(labels = labels + Label(freeId(p, "l"), sheet, at, name, kind, rot)) }
+        return if (kind == LabelKind.PORT) syncPorts(q, sheet) else q
+    }
+    fun renameLabel(p: Project, id: String, name: String): Project {
+        val l = p.schematic.labels.firstOrNull { it.id == id } ?: return p
+        return p.sch { copy(labels = labels.map { if (it.id == id) it.copy(name = name) else it }) }.let { if (l.kind == LabelKind.PORT) syncPorts(it, l.sheet) else it }
+    }
+    fun directive(p: Project, at: Pt, text: String, sheet: SheetId = Sheet.ROOT) = p.sch { copy(directives = directives + Directive(freeId(p, "d"), sheet, at, text)) }
+    fun setDirective(p: Project, id: String, text: String) = p.sch { copy(directives = if (text.isBlank()) directives.filter { it.id != id } else directives.map { if (it.id == id) it.copy(text = text) else it }) }
+
+    /** A sheet's connections to the outside are its port labels, in the order they were added. */
+    private fun syncPorts(p: Project, sheet: SheetId): Project {
+        val s = p.circuit.sheets[sheet] ?: return p
+        val now = p.schematic.labels.filter { it.sheet == sheet && it.kind == LabelKind.PORT }.map { it.name }.distinct()
+        return p.copy(circuit = p.circuit.copy(sheets = p.circuit.sheets + (sheet to s.copy(ports = s.ports.filter { it in now } + now.filter { it !in s.ports }))))
+    }
+    fun addSheet(p: Project, name: String): Pair<Project, SheetId> {
+        val id = generateSequence(1) { it + 1 }.map { SheetId("s$it") }.first { it !in p.circuit.sheets }
+        return p.copy(circuit = p.circuit.copy(sheets = p.circuit.sheets + (id to Sheet(id, name)))) to id
+    }
+
+    private fun pins(p: Project, syms: Collection<SchSymbol>) = syms.flatMapTo(LinkedHashSet()) { s ->
+        val d = p.circuit.parts[s.part]?.let { lib.of(p.circuit, it) }; d?.units?.getOrNull(s.unit)?.pins.orEmpty().map { s.place.apply(Pt(it.x, it.y)) } }
+
+    /** Moves the selection. Wires that end on a moved pin or label stretch along, staying square. */
+    fun move(p: Project, sel: Set<Item>, by: Pt, sheet: SheetId): Project = if (by == Pt(0, 0)) p else transform(p, sel, sheet) { it.copy(at = it.at + by) }
+    fun rotate(p: Project, sel: Set<Item>, sheet: SheetId): Project { val c = centre(p, sel) ?: return p
+        return transform(p, sel, sheet) { Placement(c + turn(it.at - c), it.rot + 1, it.mirror) } }
+    fun mirror(p: Project, sel: Set<Item>, sheet: SheetId): Project { val c = centre(p, sel) ?: return p
+        return transform(p, sel, sheet) { Placement(Pt(2 * c.x - it.at.x, it.at.y), -it.rot, !it.mirror) } }
+    private fun turn(d: Pt) = Pt(-d.y, d.x)
+
+    fun centre(p: Project, sel: Set<Item>): Pt? {
+        val pts = with(p.schematic) { symbols.filter { Item.Sym(it.part, it.unit) in sel }.map { it.place.at } + wires.filter { Item.W(it.id) in sel }.flatMap { listOf(it.a, it.b) } + labels.filter { Item.L(it.id) in sel }.map { it.at } + directives.filter { Item.D(it.id) in sel }.map { it.at } + buses.filter { Item.B(it.id) in sel }.flatMap { listOf(it.a, it.b) } }
+        // A single symbol turns about its own origin, so four turns bring it back exactly.
+        return if (pts.isEmpty()) null else if (pts.size == 1) pts[0] else Pt((pts.minOf { it.x } + pts.maxOf { it.x }).floorDiv(2), (pts.minOf { it.y } + pts.maxOf { it.y }).floorDiv(2))
+    }
+
+    private fun transform(p: Project, sel: Set<Item>, sheet: SheetId, f: (Placement) -> Placement): Project {
+        fun g(a: Pt) = f(Placement(a)).at
+        val s = p.schematic
+        val moving = s.symbols.filter { it.sheet == sheet && Item.Sym(it.part, it.unit) in sel }
+        val moved = HashMap<Pt, Pt>()
+        for (m in moving) { val u = p.circuit.parts[m.part]?.let { lib.of(p.circuit, it) }?.units?.getOrNull(m.unit) ?: continue
+            for (q in u.pins) moved[m.place.apply(Pt(q.x, q.y))] = f(m.place).apply(Pt(q.x, q.y)) }
+        s.labels.filter { it.sheet == sheet && Item.L(it.id) in sel }.forEach { moved.putIfAbsent(it.at, g(it.at)) }
+        val picked = s.wires.filter { it.sheet == sheet && Item.W(it.id) in sel }; val others = s.wires.filter { it.sheet == sheet && Item.W(it.id) !in sel }
+        val still = pins(p, s.symbols.filter { it.sheet == sheet && it !in moving }) + s.labels.filter { it.sheet == sheet && Item.L(it.id) !in sel }.map { it.at }
+        for (w in picked) { moved.putIfAbsent(w.a, g(w.a)); moved.putIfAbsent(w.b, g(w.b))
+            (still + others.flatMap { listOf(it.a, it.b) }).filter { w.contains(it) }.forEach { moved.putIfAbsent(it, g(it)) } }
+        val joints = still + others.flatMap { listOf(it.a, it.b) } + moved.keys
+        var n = p
+        val wires = ArrayList<Wire>(); val extra = ArrayList<Pair<Pt, Pt>>()
+        for (w in s.wires) {
+            if (w.sheet != sheet) { wires += w; continue }
+            if (Item.W(w.id) in sel) { wires += w.copy(a = g(w.a), b = g(w.b)); continue }
+            // An end that also touches a part that stays put must stay with it.
+            val a = moved[w.a]?.takeIf { w.a !in still } ?: w.a; val b = moved[w.b]?.takeIf { w.b !in still } ?: w.b
+            // Whatever joined the middle of this wire must still reach it, even if the wire has shrunk past the joint.
+            fun keepJoints(vararg now: Wire) { if (a == w.a && b == w.b) return
+                for (q in joints) if (q != w.a && q != w.b && w.contains(q) && now.none { it.contains(q) }) route(q, if (b == w.b) b else a, true).zipWithNext().forEach { extra += it } }
+            if (a.x == b.x || a.y == b.y) { wires += w.copy(a = a, b = b).also { keepJoints(it) }; continue }
+            // The half at the moving end takes the bend, so the rest of the drawing stays put.
+            val flat = w.a.y == w.b.y; val aMoved = a != w.a
+            val corner = if (flat == aMoved) Pt(a.x, b.y) else Pt(b.x, a.y)
+            wires += w.copy(a = a, b = corner); extra += corner to b
+            keepJoints(w.copy(a = a, b = corner), w.copy(a = corner, b = b))
+        }
+        // Things that touched directly (two pins, a pin on a ground symbol, a pin on the middle of a wire) get a wire when one moves away.
+        for ((from, to) in moved) if (from != to && (from in still || others.any { from != it.a && from != it.b && it.contains(from) })) route(from, to, from.y == to.y).zipWithNext().forEach { extra += it }
+        n = n.sch { copy(
+            symbols = symbols.map { if (it.sheet == sheet && Item.Sym(it.part, it.unit) in sel) it.copy(place = f(it.place)) else it }, wires = wires,
+            labels = labels.map { if (it.sheet == sheet && Item.L(it.id) in sel) f(Placement(it.at, it.rot)).let { q -> it.copy(at = q.at, rot = q.rot.mod(4)) } else it },
+            directives = directives.map { if (it.sheet == sheet && Item.D(it.id) in sel) it.copy(at = g(it.at)) else it },
+            buses = buses.map { if (it.sheet == sheet && Item.B(it.id) in sel) it.copy(a = g(it.a), b = g(it.b)) else it }) }
+        extra.filter { it.first != it.second }.forEach { (a, b) -> n = n.sch { copy(wires = this.wires + Wire(freeId(n, "w"), sheet, a, b)) } }
+        return tidy(n, sheet)
+    }
+
+    /** Removes zero-length and repeated wires, and joins pieces that continue in a straight line with nothing else at the joint. */
+    fun tidy(p: Project, sheet: SheetId): Project {
+        var ws = p.schematic.wires.filter { it.sheet == sheet && it.a != it.b }.distinctBy { setOf(it.a, it.b) }
+        val pins = pins(p, p.schematic.symbols.filter { it.sheet == sheet }); val marks = p.schematic.labels.filter { it.sheet == sheet }.mapTo(HashSet()) { it.at }
+        val kept = HashSet<Pt>()
+        while (true) {
+            val ends = HashMap<Pt, MutableList<Wire>>(); ws.forEach { ends.getOrPut(it.a) { ArrayList() } += it; ends.getOrPut(it.b) { ArrayList() } += it }
+            val joint = ends.entries.firstOrNull { (pt, l) -> l.size == 2 && l[0].id != l[1].id && pt !in pins && pt !in marks && pt !in kept && (l[0].a.x == l[0].b.x) == (l[1].a.x == l[1].b.x) && (l[0].a.y == l[0].b.y) == (l[1].a.y == l[1].b.y) &&
+                (l[0].a.x == l[0].b.x || l[0].a.y == l[0].b.y) && ws.none { w -> w !in l && w.contains(pt) } } ?: break
+            val (u, v) = joint.value; val far = listOf(u.a, u.b, v.a, v.b).filter { it != joint.key }
+            if (far.size != 2) break
+            // Pieces that double back overlap rather than continue; keep the longer one.
+            val (x, y) = far; val back = (x.x - joint.key.x) * (y.x - joint.key.x) + (x.y - joint.key.y) * (y.y - joint.key.y) > 0
+            // The shorter piece may end on a wire that the longer one only crosses; dropping it would lose that joint.
+            if (back) { val near = if (abs(x.x - joint.key.x) + abs(x.y - joint.key.y) < abs(y.x - joint.key.x) + abs(y.y - joint.key.y)) x else y; if (ws.any { it !in joint.value && near != it.a && near != it.b && it.contains(near) }) { kept += joint.key; continue } }
+            ws = ws.filter { it != u && it != v } + if (back) listOf(if (abs(x.x - joint.key.x) + abs(x.y - joint.key.y) >= abs(y.x - joint.key.x) + abs(y.y - joint.key.y)) u.copy(a = joint.key, b = x) else u.copy(a = joint.key, b = y)) else listOf(u.copy(a = x, b = y))
+        }
+        return p.sch { copy(wires = wires.filter { it.sheet != sheet } + ws) }
+    }
+
+    /** Deletes the selection. A part goes completely, with all its units; its breadboard and PCB placements go with it. */
+    fun delete(p: Project, sel: Set<Item>): Project {
+        val gone = sel.filterIsInstance<Item.Sym>().mapTo(HashSet()) { it.part }
+        val ports = p.schematic.labels.filter { Item.L(it.id) in sel && it.kind == LabelKind.PORT }.map { it.sheet }.toSet()
+        val q = p.copy(circuit = p.circuit.copy(parts = p.circuit.parts - gone), breadboard = p.breadboard.copy(parts = p.breadboard.parts.filter { it.part !in gone }), pcb = p.pcb.copy(parts = p.pcb.parts.filter { it.part !in gone }), firmware = p.firmware.filter { it.part !in gone })
+            .sch { copy(symbols = symbols.filter { it.part !in gone }, wires = wires.filter { Item.W(it.id) !in sel }, labels = labels.filter { Item.L(it.id) !in sel }, directives = directives.filter { Item.D(it.id) !in sel }, buses = buses.filter { Item.B(it.id) !in sel }) }
+        return ports.fold(p.circuit.sheets.keys.fold(q, ::tidy), ::syncPorts)
+    }
+
+    /** What was copied. It is a small project of its own, so it can be pasted into another project. */
+    fun copy(p: Project, sel: Set<Item>): Project {
+        val ids = sel.filterIsInstance<Item.Sym>().mapTo(HashSet()) { it.part }
+        return Project("clip", "Clipboard", Circuit(p.circuit.parts.filterKeys { it in ids }, sheets = p.circuit.sheets, params = p.circuit.params), SchematicLayout(p.schematic.symbols.filter { it.part in ids }, p.schematic.wires.filter { Item.W(it.id) in sel },
+            p.schematic.labels.filter { Item.L(it.id) in sel }, p.schematic.directives.filter { Item.D(it.id) in sel }, p.schematic.buses.filter { Item.B(it.id) in sel }), models = p.models)
+    }
+
+    fun paste(p: Project, clip: Project, by: Pt, sheet: SheetId): Pair<Project, Set<Item>> {
+        var q = p; val sel = LinkedHashSet<Item>(); val ids = HashMap<PartId, PartId>()
+        for (part in clip.circuit.parts.values) {
+            val own = part.definition.v.removePrefix(Sheet.PREFIX)
+            if (part.definition.v.startsWith(Sheet.PREFIX) && (SheetId(own) !in p.circuit.sheets || p.id != clip.id && own == sheet.v)) continue // the sheet it uses is not in this project
+            val id = freePart(q); ids[part.id] = id
+            q = q.copy(circuit = q.circuit.copy(parts = q.circuit.parts + (id to part.copy(id = id, sheet = sheet, refDes = freeRef(q, part.refDes.trimEnd { it.isDigit() }.ifEmpty { "X" })))))
+        }
+        for (s in clip.schematic.symbols) { val id = ids[s.part] ?: continue; q = q.sch { copy(symbols = symbols + SchSymbol(id, s.unit, sheet, s.place.copy(at = s.place.at + by))) }; sel += Item.Sym(id, s.unit) }
+        for (w in clip.schematic.wires) { val id = freeId(q, "w"); q = q.sch { copy(wires = wires + Wire(id, sheet, w.a + by, w.b + by)) }; sel += Item.W(id) }
+        for (l in clip.schematic.labels) { val id = freeId(q, "l"); q = q.sch { copy(labels = labels + l.copy(id = id, sheet = sheet, at = l.at + by)) }; sel += Item.L(id) }
+        for (d in clip.schematic.directives) { val id = freeId(q, "d"); q = q.sch { copy(directives = directives + d.copy(id = id, sheet = sheet, at = d.at + by)) }; sel += Item.D(id) }
+        for (b in clip.schematic.buses) { val id = freeId(q, "b"); q = q.sch { copy(buses = buses + BusLine(id, sheet, b.a + by, b.b + by)) }; sel += Item.B(id) }
+        val have = p.models.map { it.file }.toSet(); q = q.copy(models = q.models + clip.models.filter { it.file !in have && it !in p.models })
+        return q to sel
+    }
+
+    enum class Align { LEFT, CENTRE_X, RIGHT, TOP, CENTRE_Y, BOTTOM, SPREAD_X, SPREAD_Y }
+    fun align(p: Project, sel: Set<Item>, how: Align, sheet: SheetId): Project {
+        val syms = p.schematic.symbols.filter { Item.Sym(it.part, it.unit) in sel }; if (syms.size < 2) return p
+        val x = syms.map { it.place.at.x }; val y = syms.map { it.place.at.y }
+        val order = syms.sortedBy { if (how == Align.SPREAD_X) it.place.at.x else it.place.at.y }
+        return syms.fold(p) { q, s -> val a = s.place.at; val i = order.indexOf(s)
+            val to = when (how) { Align.LEFT -> a.copy(x = x.min()); Align.RIGHT -> a.copy(x = x.max()); Align.CENTRE_X -> a.copy(x = (x.min() + x.max()) / 2); Align.TOP -> a.copy(y = y.min()); Align.BOTTOM -> a.copy(y = y.max()); Align.CENTRE_Y -> a.copy(y = (y.min() + y.max()) / 2)
+                Align.SPREAD_X -> a.copy(x = x.min() + (x.max() - x.min()) * i / (syms.size - 1)); Align.SPREAD_Y -> a.copy(y = y.min() + (y.max() - y.min()) * i / (syms.size - 1)) }
+            move(q, setOf(Item.Sym(s.part, s.unit)), to - a, sheet) }
+    }
+}
