@@ -25,6 +25,10 @@ sed -i 's/^CMDIRS = .*/CMDIRS = spice2poly digital analog xtradev xtraevt tlines
 sed -i 's/^\(SUBDIRS = .*\) verilog vhdl/\1/' "$SRC/src/xspice/Makefile.in"
 grep -q '^SUBDIRS = .*verilog' "$SRC/src/xspice/Makefile.in" && { echo "GPL adapters still enabled"; exit 1; }
 
+# ngspice replaces the SIGSEGV handler that Java and Android rely on for ordinary null checks.
+# A real engine crash should simply end the :sim process, so leave the handler alone.
+sed -i '/signal(SIGSEGV, /d' "$SRC/src/sharedspice.c"
+
 FLAGS=(--with-ngshared --enable-xspice --disable-debug --disable-osdi --disable-openmp --with-readline=no)
 export CFLAGS="-O2 -fPIC"
 if [ "$TARGET" != linux ]; then

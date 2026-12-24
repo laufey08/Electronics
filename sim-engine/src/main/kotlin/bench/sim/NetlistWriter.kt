@@ -1,0 +1,208 @@
+package bench.sim
+
+import bench.model.*
+
+/** The SPICE text for a circuit, and how to find a pin's current in the results. */
+class SpiceDeck(val lines: List<String>, val problems: List<String>, val notes: List<String>, val usesImported: Boolean)
+
+/**
+ * What to change for one run of a sweep. [spread] gives a multiplier for a toleranced part.
+ */
+class RunVariation(
+    val params: Map<String, Double> = emptyMap(), val tempC: Double? = null, val models: Map<String, String> = emptyMap(),
+    val spread: (Part) -> Double = { 1.0 }, val label: String = "",
+)
+
+object Names {
+    /** ngspice ignores case and treats many characters as separators. */
+    fun node(net: String) = if (net == GROUND) "0" else net.lowercase().replace("+", "_p").replace("-", "_n").replace(Regex("[^a-z0-9_.#]"), "_")
+    fun element(ref: String) = ref.lowercase().replace(Regex("[^a-z0-9_]"), "_")
+    fun sense(ref: String, t: TerminalId) = "v_i_${element(ref)}_${node(t.v)}"
+    /** The vector holding the current flowing *into* terminal [t] of the part. */
+    fun current(ref: String, t: TerminalId) = sense(ref, t) + "#branch"
+}
+
+/**
+ * Turns the circuit into SPICE. Values are always written as plain numbers, so ngspice never has to interpret "4k7" or "M".
+ * Every part gets a 0 V source in series with all pins but the last. That is SPICE's ammeter: it adds no resistance.
+ */
+class NetlistWriter(private val project: Project, private val lib: PartSource, private val nets: Map<NetId, Net> = project.circuit.nets) {
+    private val circuit = project.circuit
+    private val problems = ArrayList<String>()
+    private val notes = ArrayList<String>()
+    private val models = LinkedHashSet<String>()
+
+    fun write(d: Directives, v: RunVariation = RunVariation(), currents: Boolean = true): SpiceDeck {
+        val scope = ParamScope(circuit.params + d.params, v.params)
+        val out = ArrayList<String>()
+        out += "* ${project.name.replace('\n', ' ')}"
+        val used = circuit.parts.values.mapNotNullTo(HashSet()) { it.definition.v.takeIf { d -> d.startsWith(Sheet.PREFIX) }?.removePrefix(Sheet.PREFIX) }
+        for (sheet in circuit.sheets.values) {
+            if (sheet.id != Sheet.ROOT && sheet.id.v !in used) continue
+            val body = sheet(sheet.id, scope, v, currents)
+            if (sheet.id == Sheet.ROOT) out += body else {
+                out += ".subckt ${sheetName(sheet)} ${sheet.ports.joinToString(" ") { Names.node(it) }}"; out += body; out += ".ends"
+            }
+        }
+        out += models.flatMap { it.lines() }
+        (circuit.params + d.params).forEach { p ->
+            runCatching { scope.param(p.name) }.onSuccess { out += ".param ${p.name}=$it" }.onFailure { problems += it.message.orEmpty() }
+        }
+        v.params.filterKeys { k -> (circuit.params + d.params).none { it.name.equals(k, true) } }.forEach { (k, x) -> out += ".param $k=$x" }
+        v.tempC?.let { out += ".temp $it" }
+        val imported = project.models.associateBy { it.file.lowercase() }
+        for (l in d.circuit) {
+            val word = l.substringBefore(' ').lowercase()
+            if (word == ".include" || word == ".inc" || word == ".lib") {
+                val name = l.substringAfter(' ').trim().trim('"').substringAfterLast('/').substringAfterLast('\\').lowercase()
+                if (name !in imported) problems += "The file \"$name\" has not been imported into this project"
+            } else if (word != ".temp" || v.tempC == null) out += l
+        }
+        imported.values.forEach { m -> out += safeModelText(m.text) }
+        out += ".end"
+        // ngspice pastes {a+b} into formulas without brackets, so x/{a+b} would silently become x/a+b. Only B lines hold formulas.
+        for (i in 1 until out.size) if (out[i].startsWith("b", true) && '{' in out[i]) out[i] = out[i].replace("{", "({").replace("}", "})")
+        return SpiceDeck(out, problems.distinct(), notes.distinct(), project.models.isNotEmpty())
+    }
+
+    private fun sheetName(s: Sheet) = "sheet_" + Names.element(s.id.v)
+
+    private fun sheet(id: SheetId, scope: ParamScope, v: RunVariation, currents: Boolean): List<String> {
+        val nodeOf = HashMap<PinRef, String>()
+        nets.values.filter { it.sheet == id }.forEach { n -> n.pins.forEach { nodeOf[it] = Names.node(n.name) } }
+        val out = ArrayList<String>()
+        for (part in circuit.parts.values.filter { it.sheet == id }.sortedBy { it.refDes }) {
+            val def = lib.of(circuit, part)
+            if (def == null) { problems += "${part.refDes}: this part is not in the library"; continue }
+            val terms = def.terminals.toList()
+            val raw = terms.associateWith { t -> nodeOf[PinRef(part.id, t)] ?: "nc_${Names.element(part.refDes)}_${Names.node(t.v)}" }
+            if (terms.none { PinRef(part.id, it) in nodeOf } && terms.isNotEmpty()) continue
+            val sub = part.definition.v.startsWith(Sheet.PREFIX)
+            if (!sub && def.spice == null && part.model == null) { problems += "${part.refDes}: ${def.name} has no simulation model"; continue }
+            val inner = HashMap(raw)
+            if (currents) terms.dropLast(1).forEach { t ->
+                inner[t] = "i_${Names.element(part.refDes)}_${Names.node(t.v)}"
+                out += "${Names.sense(part.refDes, t)} ${raw[t]} ${inner[t]} 0"
+            }
+            if (sub) {
+                val s = circuit.sheets.getValue(SheetId(part.definition.v.removePrefix(Sheet.PREFIX)))
+                out += "x_${Names.element(part.refDes)} ${s.ports.joinToString(" ") { inner.getValue(TerminalId(it)) }} ${sheetName(s)}"
+            } else out += element(part, def, inner, scope, v)
+        }
+        return out
+    }
+
+    private fun element(part: Part, def: PartDefinition, node: Map<TerminalId, String>, scope: ParamScope, v: RunVariation): List<String> {
+        val ref = Names.element(part.refDes)
+        part.model?.let { m ->
+            val name = v.models[m.name.lowercase()] ?: m.name
+            val kind = ModelIndex.kindOf(project.models, name)
+            if (kind == null) { problems += "${part.refDes}: the model \"$name\" was not found in the imported files"; return emptyList() }
+            return listOf("$kind$ref ${m.nodes.joinToString(" ") { node[it] ?: "0" }} $name")
+        }
+        val s = def.spice!!
+        s.models.forEach { models += it }
+        if (s.quality != ModelQuality.MANUFACTURER) notes += "${def.name}: ${qualityNote(s.quality)}"
+        val values = HashMap<String, String>()
+        fun number(name: String): Double {
+            val f = def.fields.firstOrNull { it.key == name } ?: return scope.param(name)
+            return if (f.choices.isNotEmpty()) f.choices.indexOf(part.values[name] ?: f.default).toDouble() else values.getValue(name).toDouble()
+        }
+        for (f in def.fields) {
+            val text = part.values[f.key] ?: f.default
+            values[f.key] = when {
+                f.choices.isNotEmpty() -> text
+                f.unit == TEXT -> waveText(text, scope)
+                else -> try {
+                    val x = scope.value(text)
+                    (if (f.key == "value") x * v.spread(part) else x).toString()
+                } catch (e: ExprException) { problems += "${part.refDes} ${f.label}: ${e.message}"; "0" }
+            }
+        }
+        val known by lazy { nets.values.mapTo(HashSet()) { Names.node(it.name) } + "0" }
+        for (f in def.fields) if (f.unit == TEXT) Regex("(?i)\\bv\\(([^()]+)\\)").findAll(values.getValue(f.key)).flatMap { it.groupValues[1].split(',') }
+            .map { it.trim() }.filter { Names.node(it) !in known }.forEach { problems += "${part.refDes}: its formula uses V($it), but no net is called $it" }
+        return s.lines.map { fill(it, ref, node, values, ::number) }
+    }
+
+    private fun qualityNote(q: ModelQuality) = when (q) {
+        ModelQuality.GENERIC -> "typical behaviour, not one manufacturer's exact part"
+        ModelQuality.FUNCTIONAL -> "correct logic only; analog detail is simplified"
+        ModelQuality.FITTED -> "fitted to datasheet curves"
+        ModelQuality.MANUFACTURER -> ""
+    }
+
+    companion object {
+        /** Marks a field whose value is SPICE text (a waveform, for example) and not a number. */
+        const val TEXT = "text"
+        private val token = Regex("""<([^>]+)>|\{(\w+)\}|\{=([^}]*)\}|\b([a-z])@|@""")
+
+        /**
+         * `r@` becomes the element name: R1 stays r1, and a part called T1 becomes rt1, because SPICE reads the first letter as the kind.
+         * `{=...}` is worked out from the part's own values.
+         */
+        fun fill(template: String, ref: String, node: Map<TerminalId, String>, values: Map<String, String>, number: (String) -> Double) = token.replace(template) { m ->
+            when {
+                m.value == "@" -> ref
+                m.groupValues[4].isNotEmpty() -> if (ref.startsWith(m.groupValues[4])) ref else m.groupValues[4] + ref
+                m.groupValues[3].isNotEmpty() -> Expr.eval(m.groupValues[3], number).toString()
+                m.groupValues[1].isNotEmpty() -> node[TerminalId(m.groupValues[1])] ?: error("Unknown terminal ${m.value} in \"$template\"")
+                else -> values[m.groupValues[2]] ?: error("Unknown value ${m.value} in \"$template\"")
+            }
+        }
+
+        private val insideWave = Regex("""\{[^}]*\}|(?<![\w.])[-+]?(?:\d+\.?\d*|\.\d+)[a-zA-Z0-9µμ]*""")
+
+        private val wave = Regex("(?i)^(sine?|pulse|pwl|exp|sffm|am|trnoise|trrandom)\\b")
+
+        /** A waveform such as SINE(0 {A} 4k7) with every number written plainly. A bare value is a DC level. */
+        fun waveText(text: String, scope: ParamScope): String {
+            val t = text.replace('\n', ' ').trim()
+            Units.parse(t)?.let { return it.value.toString() }
+            if (t.startsWith("{") && t.endsWith("}")) return scope.value(t).toString()
+            // In a formula V(a)-{x} must stay correct when x is negative; in a waveform such as SINE(...) brackets are not needed.
+            fun plain(x: Double) = if (wave.containsMatchIn(t)) "$x" else "($x)"
+            return insideWave.replace(t) { m -> if (m.value.startsWith("{")) plain(scope.value(m.value)) else Units.parse(m.value)?.value?.toString() ?: m.value }
+                .replace(Regex("(?i)\\bsine\\s*\\("), "SIN(")
+        }
+
+        /** Imported text may only define models. Anything that could run a command or open a file is dropped. */
+        fun safeModelText(text: String): List<String> {
+            var control = false
+            return DirectiveParser.lines(text).filter { l ->
+                val w = l.substringBefore(' ').lowercase()
+                if (w == ".control") control = true
+                val keep = !control && w !in setOf(".end", ".exec", ".include", ".inc", ".lib", ".endl", ".probe", ".save", ".tran", ".ac", ".dc", ".op", ".options", ".endc")
+                if (w == ".endc") control = false
+                keep
+            }
+        }
+    }
+}
+
+/** Finds .model and .subckt definitions inside imported files. */
+object ModelIndex {
+    data class Entry(val name: String, val element: Char, val pins: List<String>, val type: String)
+
+    private val elementFor = mapOf("npn" to 'q', "pnp" to 'q', "nmos" to 'm', "pmos" to 'm', "vdmos" to 'm', "njf" to 'j', "pjf" to 'j',
+        "nmf" to 'z', "pmf" to 'z', "d" to 'd', "r" to 'r', "c" to 'c', "l" to 'l', "sw" to 's', "csw" to 'w')
+
+    fun entries(text: String): List<Entry> {
+        var depth = 0
+        return DirectiveParser.lines(text).mapNotNull { l ->
+            val t = l.split(Regex("""[\s()]+""")).filter { it.isNotEmpty() }
+            when (t[0].lowercase()) {
+                ".subckt" -> if (depth++ == 0 && t.size > 1)
+                    Entry(t[1], 'x', t.drop(2).takeWhile { !it.equals("params:", true) && '=' !in it }, "subckt") else null
+                ".ends" -> { depth--; null }
+                ".model" -> if (depth == 0 && t.size > 2) elementFor[t[2].lowercase()]?.let { Entry(t[1], it, defaultPins(it), t[2].lowercase()) } else null
+                else -> null
+            }
+        }
+    }
+
+    private fun defaultPins(e: Char) = when (e) { 'q' -> listOf("C", "B", "E"); 'm' -> listOf("D", "G", "S"); 'j', 'z' -> listOf("D", "G", "S"); 's' -> listOf("+", "-", "C+", "C-"); else -> listOf("+", "-") }
+
+    fun kindOf(files: List<ImportedModel>, name: String): Char? =
+        files.firstNotNullOfOrNull { f -> entries(f.text).firstOrNull { it.name.equals(name, true) }?.element }
+}
