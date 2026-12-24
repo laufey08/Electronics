@@ -1,6 +1,6 @@
 # BENCH: Plan
 
-Status: **waiting for approval**. No app code exists yet.
+Status: approved and in progress. From version 0.3.0 on, `docs/PLAN-2.md` leads.
 Written 2026-12-23. Versions and licences marked "checked" were read from the source that day.
 
 **Goal.** One offline Android app that takes an electronics project from schematic, to simulation, to 3D breadboard, to PCB, to manufacturing files, using one shared circuit.
