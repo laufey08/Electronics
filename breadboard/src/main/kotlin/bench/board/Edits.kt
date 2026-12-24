@@ -9,8 +9,13 @@ class BoardEditor(private val lib: PartSource) {
     private fun fresh(prefix: String, used: Set<String>) = generateSequence(1) { it + 1 }.map { "$prefix$it" }.first { it !in used }
 
     /** Puts a board where there is room: below the others. */
-    fun addBoard(p: Project, type: BoardType): Project { val l = p.breadboard.boards; val y = l.maxOfOrNull { (it.y + it.type.front - type.back).roundToInt() } ?: 0; val b = Board(fresh("board", l.mapTo(HashSet()) { it.id }), type, l.lastOrNull()?.x ?: 0, y)
-        val q = p.bb { it.copy(boards = l + b) }; return if (clear(q, b)) q else p.bb { it.copy(boards = l + b.copy(y = y + 40)) } }
+    /** Any number of boards. A new one clicks onto the others, to the right or in front, wherever the whole bench stays most compact. */
+    fun addBoard(p: Project, type: BoardType): Project { val l = p.breadboard.boards; val b = Board(fresh("board", l.mapTo(HashSet()) { it.id }), type, l.lastOrNull()?.x ?: 0, 0); fun with(n: Board) = p.bb { it.copy(boards = l + n) }
+        fun fits(n: Board) = l.none(n::overlaps) && clear(with(n), n)
+        fun size(n: Board): Float { val a = l + n; return maxOf(a.maxOf { it.x + it.type.right } - a.minOf { it.x + it.type.left }, 1.4f * (a.maxOf { it.y + it.type.front } - a.minOf { it.y + it.type.back })) }
+        val near = l.flatMap { o -> listOf(b.copy(x = o.x, y = o.y + (o.type.front - type.back).roundToInt()), b.copy(x = o.x + (o.type.right - type.left).roundToInt(), y = o.y)) }.filter(::fits).minByOrNull(::size)
+        // Things on the table are in the way everywhere: go forward until there is room.
+        return with(near ?: generateSequence(b.copy(y = l.maxOfOrNull { (it.y + it.type.front - type.back).roundToInt() } ?: 0)) { it.copy(y = it.y + 5) }.first(::fits)) }
     /** Things on the table must not end up under a board. */
     private fun clear(p: Project, b: Board): Boolean { val pl = Placer(p, lib); return p.breadboard.parts.none { x -> val s = p.circuit.parts[x.part]?.let(pl::shape); s?.legs is Free && b.covers(x.x.toFloat(), x.y.toFloat(), maxOf(s.size.x, s.size.z) / 2 / PITCH) } }
     /** Moves a board with everything plugged into it. Null when it would lie on something. */

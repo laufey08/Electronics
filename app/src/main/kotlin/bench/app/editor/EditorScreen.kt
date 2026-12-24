@@ -60,7 +60,7 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
                 if (out && !low) ResultsCard(m, place, top + bar, least, sides, ::put, ::keep)
             }
             if (low) { val now by rememberUpdatedState(place); Grip(false, ::keep) { d -> put(now.copy(bottom = (now.bottom - with(dens) { d.toDp() } / height).coerceIn(0.2f, 0.85f))) }; Results(m, Modifier.fillMaxWidth().height(resultsH).navigationBarsPadding(), dock = place.dock, sides = sides, onDock = { put(place.copy(dock = it)); keep() }) { m.showResults = false } } }
-        TopBar(m, wide, slim, left, right, { left = !left }, { right = !right }, onBack, { panel = Panel.CHECKS }, { panel = Panel.SETUP }, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)))
+        TopBar(m, wide, slim, left, right, { left = !left }, { right = !right }, onBack, { panel = Panel.CHECKS }, { panel = Panel.SETUP }, if (board) b else null, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)))
         Column(Modifier.align(Alignment.TopCenter).padding(top = top + if (inline) 8.dp else 68.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) { FloatBar { Segmented(Face.entries.map { it to it.label }, m.face) { m.path = emptyList(); b.choose(BoardTool.Hand); m.face = it } }; if (roomy && !board) Hint(m, true) {}
             if (!wide && m.done.isNotEmpty() && !m.showResults) FloatBar { Button("Show results", kind = Btn.PLAIN, glyph = Glyph.ACTIVITY) { m.showResults = true } } }
         Sheet(panel == Panel.SETUP, "Analysis", { panel = null }, 0.88f) { AnalysisSetup(m) { panel = null; m.run() } }
@@ -105,7 +105,7 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
                 put(p.copy(w = nw / W, h = nh / H, x = if (W - nw < 1f) 0f else (x / (W - nw)).coerceIn(0f, 1f), y = if (H - nh < 1f) 0f else (y / (H - nh)).coerceIn(0f, 1f))) } }) {
                 for (k in 1..3) { val q = k * 5.dp.toPx(); val e = 9.dp.toPx(); drawLine(line, androidx.compose.ui.geometry.Offset(size.width - e - q, size.height - e), androidx.compose.ui.geometry.Offset(size.width - e, size.height - e - q), 1.5.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round) } } } } }
 
-@Composable private fun TopBar(m: EditorModel, wide: Boolean, slim: Boolean, left: Boolean, right: Boolean, onLeft: () -> Unit, onRight: () -> Unit, onBack: () -> Unit, onChecks: () -> Unit, onSetup: () -> Unit, modifier: Modifier) {
+@Composable private fun TopBar(m: EditorModel, wide: Boolean, slim: Boolean, left: Boolean, right: Boolean, onLeft: () -> Unit, onRight: () -> Unit, onBack: () -> Unit, onChecks: () -> Unit, onSetup: () -> Unit, bench: BoardModel?, modifier: Modifier) {
     val context = LocalContext.current; var menu by remember { mutableStateOf<IntOffset?>(null) }; val f = m.findings; val errors = f.count { it.error }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) { Row(Modifier.fillMaxWidth().padding(horizontal = if (wide) 12.dp else 6.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         FloatBar { IconBtn(Glyph.CHEVRON_LEFT, "Back to projects", onClick = onBack); if (wide) IconBtn(Glyph.LIBRARY, if (left) "Hide library" else "Show library", on = left, onClick = onLeft)
@@ -113,8 +113,8 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
         Spacer(Modifier.weight(1f))
         FloatBar { if (wide) { IconBtn(Glyph.UNDO_2, m.undoLabel?.let { "Undo $it" } ?: "Undo", enabled = m.undoLabel != null) { m.undo() }; IconBtn(Glyph.REDO_2, m.redoLabel?.let { "Redo $it" } ?: "Redo", enabled = m.redoLabel != null) { m.redo() }; BarGap() }
             if (f.isNotEmpty()) Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(Round.group)).clickable(onClickLabel = "Show wiring checks", onClick = onChecks).padding(horizontal = 10.dp).semantics { contentDescription = "${f.size} wiring notes, $errors serious" }, Arrangement.spacedBy(5.dp), Alignment.CenterVertically) { GlyphIcon(if (errors > 0) Glyph.CIRCLE_X else Glyph.TRIANGLE_EXCLAMATION_POINT, if (errors > 0) Bench.c.danger else Bench.c.warn, 20.dp); Txt("${f.size}", Bench.t.smallStrong) }
-            IconBtn(Glyph.SLIDERS_HORIZONTAL, "Analysis setup", onClick = onSetup)
-            if (m.running != null) { if (!slim) Txt(m.running!! + (m.progress?.let { " ${(it * 100).toInt()}%" } ?: ""), Bench.t.numberSmall, Bench.c.ink2, Modifier.padding(horizontal = 6.dp)); IconBtn(Glyph.SQUARE, "Stop", tint = Bench.c.danger, fill = true) { m.stop() } } else IconBtn(Glyph.PLAY, "Run ${m.command}", tint = Bench.c.accent, fill = true) { m.run() }
+            if (bench != null) PowerBar(bench) else { IconBtn(Glyph.SLIDERS_HORIZONTAL, "Analysis setup", onClick = onSetup)
+            if (m.running != null) { if (!slim) Txt(m.running!! + (m.progress?.let { " ${(it * 100).toInt()}%" } ?: ""), Bench.t.numberSmall, Bench.c.ink2, Modifier.padding(horizontal = 6.dp)); IconBtn(Glyph.SQUARE, "Stop", tint = Bench.c.danger, fill = true) { m.stop() } } else IconBtn(Glyph.PLAY, "Run ${m.command}", tint = Bench.c.accent, fill = true) { m.run() } }
             if (wide) { BarGap(); IconBtn(Glyph.ACTIVITY, if (m.showResults) "Hide results" else "Show results", on = m.showResults) { m.showResults = !m.showResults }; IconBtn(Glyph.PANEL_RIGHT, if (right) "Hide inspector" else "Show inspector", on = right, onClick = onRight) } } }
         }
 }
@@ -166,6 +166,6 @@ private fun key(e: KeyEvent, m: EditorModel, v: Viewport, scope: CoroutineScope,
 
 private fun boardKey(e: KeyEvent, m: EditorModel, b: BoardModel): Boolean { if (e.type != KeyEventType.KeyDown) return false; val c = e.isCtrlPressed || e.isMetaPressed; fun turn(x: Float, y: Float) { b.orbit = b.orbit.turned(x, y) }
     fun step(x: Int, z: Int) { val p = b.parts.singleOrNull(); if (p == null) { turn(-x * 0.12f, z * 0.12f); return }; val at = b.placer.where(p); b.held = b.carry(p.part, at.x + x, at.z + z); b.drop() }
-    when (e.key) { Key.Z -> if (c) { if (e.isShiftPressed) m.redo() else m.undo() } else return false; Key.Y -> if (c) m.redo() else return false; Key.R -> b.rotate(); Key.W -> b.choose(BoardTool.Wire); Key.V -> b.choose(BoardTool.Hand); Key.F, Key.Spacebar -> b.fitRequest++; Key.Delete, Key.Backspace -> b.lift(); Key.Escape -> if (b.tool != BoardTool.Hand) b.choose(BoardTool.Hand) else b.clear()
+    when (e.key) { Key.Z -> if (c) { if (e.isShiftPressed) m.redo() else m.undo() } else return false; Key.Y -> if (c) m.redo() else return false; Key.R -> if (c) b.live.power() else b.rotate(); Key.F5 -> b.live.power(); Key.W -> b.choose(BoardTool.Wire); Key.V -> b.choose(BoardTool.Hand); Key.F, Key.Spacebar -> b.fitRequest++; Key.Delete, Key.Backspace -> b.lift(); Key.Escape -> if (b.tool != BoardTool.Hand) b.choose(BoardTool.Hand) else b.clear()
         Key.Equals, Key.Plus, Key.NumPadAdd -> b.orbit = b.orbit.zoomed(1.25f, b.orbit.w / 2, b.orbit.h / 2); Key.Minus, Key.NumPadSubtract -> b.orbit = b.orbit.zoomed(0.8f, b.orbit.w / 2, b.orbit.h / 2); Key.DirectionLeft -> step(-1, 0); Key.DirectionRight -> step(1, 0); Key.DirectionUp -> step(0, -1); Key.DirectionDown -> step(0, 1); else -> return false }
     return true }

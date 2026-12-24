@@ -67,6 +67,16 @@ class BoardTest {
         b.choose(BoardTool.Place(PartDefId("NE555"), chip)); b.step = null; rule.waitForIdle(); tap(at(V3(20 * PITCH, TOP, 5.5f * PITCH))); assertEquals(1, b.project.breadboard.parts.size); wait { b.step != null }; assertTrue(b.step!!.thing != Thing.OfPart(chip))
         var n = 0; while (b.guiding && n++ < 60) { b.doStep(); wait { b.step != null || !b.guiding } }; assertEquals("Everything is built", m.message); assertEquals(emptyList(), compareNetlists(b.project.circuit.intent(), b.project.breadboard.physicalNets(b.project.circuit, m.lib), b.project.circuit.parts.keys)) }
 
+    @Test fun `power makes the LED blink, a value changes while it runs, and too much current burns it`() { open(Examples.all.first { it.id == "blink" }.build(engineLibrary())); kotlinx.coroutines.runBlocking { b.buildAll() }; rule.waitForIdle(); assertEquals(0, b.waiting.size)
+        val led = m.project.circuit.parts.values.first { it.definition.v == "led_red" }.id; val r3 = m.project.circuit.parts.values.first { it.refDes == "R3" }.id; val l = b.live; val seen = HashSet<Float>()
+        fun wait(s: Int, what: String, ok: () -> Boolean) { val end = System.nanoTime() + s * 1_000_000_000L; while (!ok()) { assertTrue(System.nanoTime() < end, "$what; on=${l.on} running=${l.running} speed=${l.measured} says ${m.message}"); rule.mainClock.advanceTimeByFrame(); org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(5) } }
+        rule.mainClock.autoAdvance = false; l.power(); wait(40, "the LED blinks") { l.looks[led]?.get("light")?.let { seen += it }; seen.any { it > 0.4f } && 0f in seen.map { if (it < 0.12f) 0f else it } }
+        wait(20, "readings") { l.reading(led)?.amps?.let { it in 1e-3..0.01 } == true }; wait(20, "speed") { l.measured in 0.8..1.2 }; assertNull(m.message)
+        // A smaller resistor, put in while it runs.
+        m.value(r3, "value", "4.7"); wait(20, "a warning") { l.troubles.any { it.part == led } }; wait(60, "it burns out") { led in l.broken }; assertTrue("30 mA" in m.message!!, m.message); wait(20, "no current") { l.running && (l.looks[led]?.get("light") ?: 0f) == 0f }
+        m.value(r3, "value", "330"); l.replace(led); seen.clear(); wait(30, "it lights again") { (l.looks[led]?.get("light") ?: 0f) > 0.4f }
+        l.power(); wait(10, "it is dark") { l.looks.isEmpty() && !l.running }; rule.mainClock.autoAdvance = true }
+
     private fun engineLibrary() = Services(ApplicationProvider.getApplicationContext(), engine).library
     companion object { private val engine by lazy { HostEngine() } }
 }

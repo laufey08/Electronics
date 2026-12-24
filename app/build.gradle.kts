@@ -69,7 +69,7 @@ dependencies {
     implementation(project(":schematic")); implementation(project(":breadboard")); implementation(libs.filament)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui); implementation(libs.compose.foundation)
-    implementation(libs.activity.compose); implementation(libs.lifecycle.viewmodel.compose); implementation(libs.coroutines.android)
+    implementation(libs.activity.compose); implementation(libs.lifecycle.viewmodel.compose); implementation(libs.lifecycle.runtime.compose); implementation(libs.coroutines.android)
     implementation(libs.room.runtime); implementation(libs.room.ktx); ksp(libs.room.compiler)
     implementation(libs.datastore)
     testImplementation(platform(libs.compose.bom)); testImplementation(libs.compose.ui.test); debugImplementation(libs.compose.ui.test.manifest)

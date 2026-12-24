@@ -17,6 +17,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.*
 import bench.app.design.*
 import bench.app.editor.*
 import bench.board.*
@@ -29,9 +30,12 @@ private val LOUPE = 168.dp
 /** The 3D bench. [inset] is what panels cover, in pixels. */
 @Composable fun BoardView(b: BoardModel, inset: Rect, onMenu: (IntOffset, Thing?) -> Unit, modifier: Modifier = Modifier, onStage: (Stage?) -> Unit = {}) {
     val c = Bench.c; val haptics = Bench.haptics; val spec = Bench.motion.settle<Float>(); var stage by remember { mutableStateOf<Stage?>(null) }; var broken by remember { mutableStateOf(false) }; var size by remember { mutableStateOf(IntSize.Zero) }; var tip by remember { mutableStateOf<Offset?>(null) }; var finger by remember { mutableStateOf<Offset?>(null) }; val menu by rememberUpdatedState(onMenu)
-    val shown = remember(b.project, b.held, b.step, b.m.selection, b.wire, b.tool, c) { b.shown(c.mat.toArgb() and 0xFFFFFF, c.select.toArgb() and 0xFFFFFF, c.danger.toArgb() and 0xFFFFFF) }
+    val shown = remember(b.project, b.held, b.step, b.m.selection, b.wire, b.tool, b.live.looks, c) { b.shown(c.mat.toArgb() and 0xFFFFFF, c.select.toArgb() and 0xFFFFFF, c.danger.toArgb() and 0xFFFFFF) }
     LaunchedEffect(stage, shown) { stage?.show(shown) }; LaunchedEffect(stage, c.dark) { stage?.dark = c.dark }; LaunchedEffect(stage) { val s = stage ?: return@LaunchedEffect; snapshotFlow { b.orbit }.collect { s.orbit = it } }
     LaunchedEffect(b.guiding, b.project) { b.guide() }
+    // The simulator rests while the app is in the background, and goes on from the same voltages afterwards.
+    val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle; LaunchedEffect(b.live.on) { if (b.live.on) life.repeatOnLifecycle(Lifecycle.State.STARTED) { b.live.run { withFrameNanos { } } } }
+    val moving = !Bench.motion.reduced && (b.live.broken.isNotEmpty() || b.live.running && b.live.showFlow); val clock = remember { mutableFloatStateOf(0f) }; LaunchedEffect(moving) { if (moving) { val t0 = withFrameNanos { it }; while (true) withFrameNanos { clock.floatValue = (it - t0) / 1e9f } } }
     var fitted by remember { mutableStateOf(false) }
     suspend fun go(to: Orbit) { val from = b.orbit; if (!fitted) { b.orbit = to; fitted = true } else animate(0f, 1f, animationSpec = spec) { t, _ -> b.orbit = from.toward(to, t).copy(w = b.orbit.w, h = b.orbit.h) } }
     fun whole(o: Orbit): Orbit { val (lo, hi) = b.extent; return o.fit(lo, hi, inset.left / o.w, inset.top / o.h, inset.right / o.w, inset.bottom / o.h) }
@@ -54,6 +58,12 @@ private val LOUPE = 168.dp
             val o = b.orbit; fun dot(p: V3, r: Float, col: Color, ring: Boolean = false) { val s = o.screen(p) ?: return; val k = (o.scale(s.z) * r).coerceAtLeast(2.dp.toPx()); if (ring) drawCircle(col, k + 5.dp.toPx(), Offset(s.x, s.y), style = Stroke(2.dp.toPx())) else drawCircle(col, k, Offset(s.x, s.y)) }
             // Everything on the same metal as the tapped hole.
             if (b.held == null) b.joined.forEach { h -> b.placer.end(h)?.let { dot(it, 0.55f, c.accent) } }
+            // Dots on the wires in the direction of the current, faster for more of it. A picture to help understanding, not a measurement.
+            if (b.live.running && b.live.showFlow) { val now = clock.floatValue; val on = b.live.flow; b.project.breadboard.jumpers.forEachIndexed { k, j -> val i = on.getOrNull(k) ?: return@forEachIndexed; if (abs(i) < 1e-7f) return@forEachIndexed; val path = b.path(j) ?: return@forEachIndexed
+                val v = sign(i) * (3f + 9f * ((log10(abs(i)) + 7) / 7).coerceIn(0f, 1f)); val long = path.zipWithNext { p, q -> (q - p).length }; val l = long.sum(); val gap = 9f; var d = ((now * v) % gap + gap) % gap
+                while (d < l) { var rest = d; var s = 0; while (s < long.size - 1 && rest > long[s]) rest -= long[s++]; dot(path[s] + (path[s + 1] - path[s]) * (rest / long[s].coerceAtLeast(1e-3f)).coerceIn(0f, 1f), 0.8f, c.warn); d += gap } } }
+            // Smoke over what burned out.
+            for (id in b.live.broken.keys) { val p = b.project.breadboard.parts.firstOrNull { it.part == id } ?: continue; val at = b.placer.where(p); val now = clock.floatValue; for (k in 0..6) { val u = ((now * 0.28f + k / 7f) % 1f); val s = o.screen(V3(at.x * PITCH + sin(u * 5 + k) * 2.5f, TOP + 5f + u * 32f, at.z * PITCH + cos(u * 4 + k * 2) * 1.5f)) ?: continue; drawCircle(Color(0xFF77797C).copy(alpha = 0.42f * (1 - u) * min(1f, u * 6 + 0.25f)), o.scale(s.z) * (2.2f + u * 6f), Offset(s.x, s.y)) } }
             (b.from ?: b.hole)?.let { h -> b.placer.end(h)?.let { dot(it, 0.7f, c.select, true) } }
             if (b.tool == BoardTool.Wire) tip?.let { t -> hole(b, t)?.let { h -> b.placer.end(h)?.let { dot(it, 0.7f, c.select, true) } } }
             b.jumper?.takeIf { b.held == null }?.let { j -> for (h in listOf(j.a, j.b)) b.placer.end(h)?.let { dot(it, 0.7f, c.select, true) } }

@@ -31,6 +31,9 @@ class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: S
     val placer by derivedStateOf { Placer(project, m.lib) }; val picker by derivedStateOf { Picker(project, m.lib) }
     private val scene by derivedStateOf { Scene(project, m.lib) }; private val still by derivedStateOf { scene.all() }
     /** The corners of everything on the bench. */ val extent get() = scene.extent()
+    /** The simulation of what is plugged in. */ val live = LiveBench(m)
+    /** Pins on the same metal as the tapped hole or wire. */ val joinedRefs by derivedStateOf { val on = joined; project.breadboard.parts.flatMap { b -> val p = project.circuit.parts[b.part] ?: return@flatMap emptyList(); val map = m.lib.of(project.circuit, p)?.physical(p)?.pads ?: return@flatMap emptyList(); b.leads.filter { it.value in on }.mapNotNull { map[it.key] }.distinct().map { PinRef(p.id, it) } } }
+    fun path(j: Jumper) = scene.path(j)
     val jumper get() = project.breadboard.jumpers.firstOrNull { it.id == wire }
     /** Selected parts that are on the bench. */
     val parts by derivedStateOf { val s = m.selectedParts.mapTo(HashSet()) { it.id }; project.breadboard.parts.filter { it.part in s } }
@@ -41,7 +44,7 @@ class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: S
     /** Every hole that is one piece of metal with the selected hole or wire. */
     val joined by derivedStateOf { val h = hole ?: jumper?.a; if (h == null) emptySet() else project.touching(h, m.lib) }
     /** The pins on that metal, as people say them. */
-    val joinedPins by derivedStateOf { val on = joined; project.breadboard.parts.flatMap { b -> val p = project.circuit.parts[b.part] ?: return@flatMap emptyList(); val map = m.lib.of(project.circuit, p)?.physical(p)?.pads ?: return@flatMap emptyList(); b.leads.filter { it.value in on }.mapNotNull { map[it.key] }.distinct().map { "${p.refDes} ${it.v}" } }.sorted() }
+    val joinedPins by derivedStateOf { joinedRefs.map { "${project.circuit.parts.getValue(it.part).refDes} ${it.terminal.v}" }.sorted() }
 
     suspend fun guide() { if (!guiding) { step = null; return }; val p = project; val n = withContext(Dispatchers.Default) { builder.next(p) }; if (p !== project) return; step = n; if (n == null) { guiding = false; m.message = done(p) } }
     fun doStep() { val s = step ?: return; step = null; m.edit("Build a step") { s.project }; if (s.thing is Thing.OfBoard) fitRequest++ }
@@ -57,7 +60,7 @@ class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: S
 
     /** Everything on the bench right now. [accent] and [danger] are colours without strength. */
     fun shown(table: Int, accent: Int, danger: Int): List<Shown> { val h = held; val sel = parts.mapTo(HashSet<Thing>()) { Thing.OfPart(it.part) }; wire?.let { sel += Thing.OfWire(it) }; (tool as? BoardTool.Shift)?.let { sel += Thing.OfBoard(it.board) }
-        return listOf(Shown("table", bench.board.table(table))) + still.filter { h == null || it.thing !in h.hide }.flatMap { d -> val t = if (d.thing !in sel) 0 else if (d.thing is Thing.OfBoard) SOFT or accent else STRONG or accent; d.pieces.mapIndexed { i, p -> Shown(d.thing to i, p, t) } } +
+        return listOf(Shown("table", bench.board.table(table))) + still.filter { h == null || it.thing !in h.hide }.flatMap { s -> val d = (s.thing as? Thing.OfPart)?.id?.let { id -> live.looks[id]?.let { l -> project.breadboard.parts.firstOrNull { it.part == id }?.let { scene.part(it, l) } } } ?: s; val t = if (d.thing !in sel) 0 else if (d.thing is Thing.OfBoard) SOFT or accent else STRONG or accent; d.pieces.mapIndexed { i, p -> Shown(d.thing to i, p, t) } } +
             step?.takeIf { h == null }?.let { s -> Scene(s.project, m.lib).all().filter { it.thing == s.thing }.flatMap { d -> d.pieces.mapIndexed { i, p -> Shown("step$i", p, STRONG or accent) } } }.orEmpty() +
             h?.ghosts.orEmpty().flatMap { d -> d.pieces.mapIndexed { i, p -> Shown(Triple("held", d.thing, i), p, if (h!!.why != null) STRONG or danger else SOFT or accent) } } }
 

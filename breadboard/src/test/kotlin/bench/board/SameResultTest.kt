@@ -31,5 +31,5 @@ class SameResultTest {
         fun add(t: Double, y: Double) { if (t > end / 2 && !t0.isNaN() && t > t0) { val d = t - t0; w += d; m += d * (y + y0) / 2; s += d * (y * y + y * y0 + y0 * y0) / 3; lo = min(lo, y); hi = max(hi, y) }; t0 = t; y0 = y }
         val mean get() = m / w; val rms get() = sqrt(s / w); fun off(o: Stat): Double = max(abs(mean - o.mean), abs(rms - o.rms)) / max(0.05, max(hi, o.hi) - min(0.0, min(lo, o.lo)))
         override fun toString() = "%.4f V avg %.4f V rms".format(mean, rms) }
-    private companion object { init { System.loadLibrary("benchsim") }; val engine = SpiceEngine(java.io.File(System.getProperty("bench.codemodels")).listFiles()!!.filter { it.name.startsWith("libcm_") }.map { it.path }.sorted()) }
+    internal companion object { init { System.loadLibrary("benchsim") }; val engine = SpiceEngine(java.io.File(System.getProperty("bench.codemodels")).listFiles()!!.filter { it.name.startsWith("libcm_") }.map { it.path }.sorted()) }
 }

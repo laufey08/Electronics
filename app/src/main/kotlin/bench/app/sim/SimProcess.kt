@@ -17,6 +17,9 @@ object Wire {
     fun writeJob(f: OutputStream, lines: List<String>, commands: List<String>, lt: Boolean) = DataOutputStream(BufferedOutputStream(f)).use { o -> for (l in listOf(lines, commands)) { o.writeInt(l.size); l.forEach { s -> val b = s.toByteArray(); o.writeInt(b.size); o.write(b) } }; o.writeBoolean(lt) }
     fun readJob(f: InputStream): Triple<List<String>, List<String>, Boolean> = DataInputStream(BufferedInputStream(f)).use { i -> fun list() = List(i.readInt()) { str(i) }
         Triple(list(), list(), i.readBoolean()) }
+    fun writeLive(f: OutputStream, j: LiveJob) = DataOutputStream(BufferedOutputStream(f)).use { o -> fun list(l: List<String>) { o.writeInt(l.size); l.forEach { str(o, it) } }; list(j.lines); list(j.wanted); o.writeInt(j.starts.size); for (s in j.starts) { str(o, s.command); list(s.extra); o.writeDouble(s.enough) }; o.writeBoolean(j.ltspice) }
+    fun readLive(f: InputStream): LiveJob = DataInputStream(BufferedInputStream(f)).use { i -> fun list() = List(i.readInt()) { str(i) }
+        LiveJob(list(), list(), List(i.readInt()) { LiveStart(str(i), list(), i.readDouble()) }, i.readBoolean()) }
     private fun str(i: DataInputStream) = ByteArray(i.readInt()).also(i::readFully).decodeToString()
     private fun str(o: DataOutputStream, s: String) { val b = s.toByteArray(); o.writeInt(b.size); o.write(b) }
 
@@ -35,7 +38,7 @@ class SimService : Service() {
     private lateinit var engine: SpiceEngine
     override fun onCreate() { super.onCreate(); System.loadLibrary("benchsim"); engine = SpiceEngine(File(applicationInfo.nativeLibraryDir).listFiles().orEmpty().filter { it.name.startsWith("libcm_") }.map { it.path }.sorted()) }
     private val binder = object : Binder() {
-        private val lock = Any()
+        private val lock = Any(); private var live: LiveRun? = null
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean = when (code) {
             PROGRESS -> { reply!!.writeInt(NativeSpice.progress()); true }
             STOP -> { Process.killProcess(Process.myPid()); true } // The editor may not end a sandboxed process, so it asks. ngspice is busy on another thread.
@@ -43,15 +46,18 @@ class SimService : Service() {
             RUN -> { val job = ParcelFileDescriptor.CREATOR.createFromParcel(data); val out = ParcelFileDescriptor.CREATOR.createFromParcel(data); fun say(s: String) = ParcelFileDescriptor.AutoCloseOutputStream(out).use { it.write(s.toByteArray()) }
                 val state = synchronized(lock) { try { val (l, c, lt) = Wire.readJob(ParcelFileDescriptor.AutoCloseInputStream(job)); Wire.writeResult(ParcelFileDescriptor.AutoCloseOutputStream(out), engine.run(l, c, lt)); DONE } catch (e: EngineDiedException) { say(e.log); DEAD } catch (e: Throwable) { runCatching { say(e.toString()) }; FAILED } }
                 reply!!.writeInt(state); if (state != DONE) Handler(Looper.getMainLooper()).postDelayed({ Process.killProcess(Process.myPid()) }, 50); true }
+            LIVE -> { val job = ParcelFileDescriptor.CREATOR.createFromParcel(data); val memory = SharedMemory.CREATOR.createFromParcel(data); live?.end(); val j = Wire.readLive(ParcelFileDescriptor.AutoCloseInputStream(job))
+                live = LiveRun(engine, j, memory.mapReadWrite(), lock) { Process.killProcess(Process.myPid()) }; reply!!.writeInt(DONE); true }
+            ORDER -> { data.readString()?.let { live?.order(it) }; true }
             else -> super.onTransact(code, data, reply, flags)
         }
     }
     override fun onBind(i: Intent?): IBinder = binder
-    companion object { const val PROGRESS = 2; const val RUN = 3; const val CRASH = 4; const val STOP = 5; const val DONE = 0; const val DEAD = 1; const val FAILED = 2 }
+    companion object { const val PROGRESS = 2; const val RUN = 3; const val CRASH = 4; const val STOP = 5; const val LIVE = 6; const val ORDER = 7; const val DONE = 0; const val DEAD = 1; const val FAILED = 2 }
 }
 
 /** The editor's side: one job at a time, the rest wait their turn. Stopping a run ends the process, the only way to interrupt ngspice safely. */
-class SimClient(private val context: Context) : DeckRunner {
+class SimClient(private val context: Context) : DeckRunner, LiveRunner {
     private var binder: IBinder? = null; private var bound: ServiceConnection? = null
     private val dir = File(context.cacheDir, "sim").apply { deleteRecursively(); mkdirs() }; private val n = AtomicInteger()
 
@@ -66,9 +72,20 @@ class SimClient(private val context: Context) : DeckRunner {
     }
     private fun call(b: IBinder, code: Int, vararg f: ParcelFileDescriptor): Int { val d = Parcel.obtain(); val r = Parcel.obtain(); try { f.forEach { it.writeToParcel(d, 0) }; b.transact(code, d, r, 0); return r.readInt() } finally { d.recycle(); r.recycle() } }
 
+    private class Remote(private val binder: IBinder, private val shared: SharedMemory, override val memory: java.nio.ByteBuffer) : LiveLink { private var ended = false
+        override val alive get() = !ended && binder.isBinderAlive && LiveMemory(memory).state < LiveMemory.ENDED
+        override fun order(o: String) { val d = Parcel.obtain(); try { d.writeString(o); binder.transact(SimService.ORDER, d, null, IBinder.FLAG_ONEWAY) } catch (e: RemoteException) { } finally { d.recycle() } }
+        // The memory stays mapped until it is garbage: somebody may still be reading the last picture.
+        override fun end() { if (ended) return; ended = true; order(SpiceEngine.END); shared.close() } }
+    @Volatile private var running: LiveLink? = null
+    override fun live(job: LiveJob): LiveLink { running?.end(); val f = File(dir, "${n.incrementAndGet()}.live"); val m = SharedMemory.create("bench-live", 16 shl 20)
+        try { Wire.writeLive(FileOutputStream(f), job); val b = connect(); val d = Parcel.obtain(); val r = Parcel.obtain()
+            try { ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY).use { i -> i.writeToParcel(d, 0); m.writeToParcel(d, 0); b.transact(SimService.LIVE, d, r, 0) } } catch (e: DeadObjectException) { binder = null; throw EngineDiedException("The simulator process ended.") } finally { d.recycle(); r.recycle() }
+            return Remote(b, m, m.mapReadWrite()).also { running = it } } catch (e: Exception) { m.close(); throw e } finally { f.delete() } }
+
     /** Blocks until the run is finished, so call it away from the main thread. */
     override fun run(lines: List<String>, commands: List<String>, ltspice: Boolean): RawRun {
-        val k = n.incrementAndGet(); val job = File(dir, "$k.job"); val out = File(dir, "$k.out")
+        running?.end(); val k = n.incrementAndGet(); val job = File(dir, "$k.job"); val out = File(dir, "$k.out")
         try {
             Wire.writeJob(FileOutputStream(job), lines, commands, ltspice)
             val state = try { val b = connect(); ParcelFileDescriptor.open(job, ParcelFileDescriptor.MODE_READ_ONLY).use { i -> ParcelFileDescriptor.open(out, ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_CREATE).use { o -> call(b, SimService.RUN, i, o) } } } catch (e: DeadObjectException) { binder = null; throw EngineDiedException("The simulator process ended during the run.") }

@@ -15,6 +15,7 @@ import bench.board.*
 import bench.model.*
 import bench.schematic.dialOf
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /** What the hand is doing, or what can be done with what is selected. */
 @Composable private fun Hint(b: BoardModel, wide: Boolean, onInspector: () -> Unit) { val m = b.m; val t = b.tool; val part = b.parts.singleOrNull()?.let { b.project.circuit.parts[it.part] }; val wire = b.jumper; val hole = b.hole
@@ -25,19 +26,33 @@ import kotlinx.coroutines.launch
         held?.why != null -> note(held.why)
         t is BoardTool.Place -> { note(held?.warn ?: "Tap where ${t.part?.let { b.project.circuit.parts[it]?.refDes } ?: m.lib.find(t.def)?.name ?: "it"} should go, or drag it into place"); IconBtn(Glyph.ROTATE_CW, "Rotate") { b.rotate() }; Button("Done", kind = Btn.PLAIN) { b.choose(BoardTool.Hand) } }
         t is BoardTool.Shift -> { note("Drag the board. Parts and wires come along, and boards click together edge to edge."); Button("Done", kind = Btn.PLAIN) { b.choose(BoardTool.Hand) } }
-        t == BoardTool.Wire -> { note(b.from?.let { "From ${it.said()}. Tap the other end" } ?: "Drag from hole to hole, or tap both"); colours(); Button("Done", kind = Btn.PLAIN) { b.choose(BoardTool.Hand) } }
+        t == BoardTool.Wire -> { note(b.from?.let { "From ${b.project.said(it)}. Tap the other end" } ?: "Drag from hole to hole, or tap both"); colours(); Button("Done", kind = Btn.PLAIN) { b.choose(BoardTool.Hand) } }
         b.guiding && held == null -> { note(b.step?.say ?: "Working out the next step"); Button("Do it for me", kind = Btn.PLAIN, enabled = b.step != null) { b.doStep() }; Button("Stop", kind = Btn.PLAIN) { b.guiding = false } }
-        wire != null -> { note("${wire.a.said()} to ${wire.b.said()}"); colours(); IconBtn(Glyph.TRASH, "Remove the wire", tint = Bench.c.danger) { b.lift() } }
-        part != null -> { note(part.refDes); val dial = dialOf(m.lib.of(b.project.circuit, part), part); val lever = m.lever(part.id)
+        wire != null -> { note("${b.project.said(wire.a)} to ${b.project.said(wire.b)}"); colours(); IconBtn(Glyph.TRASH, "Remove the wire", tint = Bench.c.danger) { b.lift() } }
+        part != null -> { val r = b.live.reading(part.id); note(part.refDes + (r?.let { ": " + listOfNotNull(it.volts.takeIf { x -> !x.isNaN() }?.let { x -> Units.format(x, "V") }, it.amps.takeIf { x -> !x.isNaN() }?.let { x -> Units.format(x, "A") }, Units.format(abs(it.watts), "W") + if (it.watts < 0) " given" else "").joinToString(", ") } ?: "")); if (part.id in b.live.broken) Button("Replace", kind = Btn.PLAIN, glyph = Glyph.REFRESH_CCW) { b.live.replace(part.id) }; val dial = dialOf(m.lib.of(b.project.circuit, part), part); val lever = m.lever(part.id)
             if (dial != null) { val v = part.values[dial.key] ?: m.lib.of(b.project.circuit, part)!!.fields.first { it.key == dial.key }.default; var n by remember { mutableIntStateOf(0) }; Slide((dial.turn(v) ?: 0.0).toFloat(), { m.turn(part.id, dial, it.toDouble(), "bar$n") }, "Turn ${part.refDes}", Modifier.width(170.dp), onDone = { n++ }); Txt(dial.label(v), Bench.t.numberSmall, Bench.c.ink2, Modifier.width(56.dp)) }
             if (lever != null) IconBtn(Glyph.TOGGLE_RIGHT, "Switch ${part.refDes}") { m.flip(part.id, lever) }
             IconBtn(Glyph.ROTATE_CW, "Rotate") { b.rotate() }; IconBtn(Glyph.TRASH, "Take ${part.refDes} off the breadboard", tint = Bench.c.danger) { b.lift() }; if (!wide) IconBtn(Glyph.SLIDERS_HORIZONTAL, "Inspector", onClick = onInspector) }
         b.parts.isNotEmpty() -> { note("${b.parts.size} parts"); IconBtn(Glyph.TRASH, "Take them off the breadboard", tint = Bench.c.danger) { b.lift() } }
-        hole != null -> { val pins = b.joinedPins; note(hole.said() + if (pins.isEmpty()) ": nothing is connected here yet" else ": joined to ${pins.take(6).joinToString(", ")}${if (pins.size > 6) " and ${pins.size - 6} more" else ""}"); Button("Wire from here", kind = Btn.PLAIN, glyph = Glyph.WIRE) { b.choose(BoardTool.Wire); b.from = hole } } } } }
+        hole != null -> { val pins = b.joinedPins; note(b.project.said(hole) + (b.live.volts(b.joinedRefs)?.let { ", ${Units.format(it, "V")}" } ?: "") + if (pins.isEmpty()) ": nothing is connected here yet" else ": joined to ${pins.take(6).joinToString(", ")}${if (pins.size > 6) " and ${pins.size - 6} more" else ""}"); Button("Wire from here", kind = Btn.PLAIN, glyph = Glyph.WIRE) { b.choose(BoardTool.Wire); b.from = hole } } } } }
 }
 
+/** What is too much for a part right now, and what burned out because of it. */
+@Composable private fun Alarm(b: BoardModel) { val l = b.live; val dead = l.broken.values.filter { it.part in b.project.circuit.parts }; val hot = l.troubles.filter { it.part !in l.broken }; if (dead.isEmpty() && (hot.isEmpty() || !l.on)) return
+    FloatBar { Column(Modifier.widthIn(max = 460.dp)) {
+        for (t in dead.take(2)) Row(Modifier.heightIn(min = 48.dp).padding(start = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { GlyphIcon(Glyph.CIRCLE_X, Bench.c.danger, 20.dp); Txt("${t.ref} burned out. ${t.what.replaceFirstChar { it.uppercase() }} ${Units.format(t.measured, t.unit)}, the limit is ${Units.format(t.limit, t.unit)}" + if (t.typical) " (typical for this kind)" else "", Bench.t.small, Bench.c.ink, Modifier.weight(1f, false)); Button("Replace", kind = Btn.PLAIN) { l.replace(t.part) } }
+        for (t in hot.take(3 - dead.size.coerceAtMost(2))) Row(Modifier.heightIn(min = 40.dp).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { GlyphIcon(Glyph.TRIANGLE_EXCLAMATION_POINT, Bench.c.warn, 20.dp); Txt(t.say, Bench.t.small, Bench.c.ink) } } } }
+
+/** The power switch and how fast time passes. */
+@Composable fun PowerBar(b: BoardModel) { val l = b.live; var menu by remember { mutableStateOf<String?>(null) }
+    if (l.on) Box { Row(Modifier.heightIn(min = 48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(Round.group)).clickable(onClickLabel = "Change how fast time passes") { menu = "speed" }.padding(horizontal = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { GlyphIcon(Glyph.GAUGE, Bench.c.ink2, 18.dp); Txt(if (!l.running) "Starting" else pace(l.measured), Bench.t.numberSmall, if (l.running && l.measured < l.speed * 0.9) Bench.c.warn else Bench.c.ink2) }
+        if (menu == "speed") ContextMenu(IntOffset(0, 130), LiveBench.SPEEDS.map { (v, n) -> MenuItem(n, if (l.speed == v) Glyph.CHECK else null) { l.speed = v } } + MenuItem(if (l.showFlow) "Hide the current" else "Show the current as moving dots", Glyph.CHEVRONS_RIGHT) { l.showFlow = !l.showFlow } + listOfNotNull(MenuItem("Simplified models in use (${l.notes.size})", Glyph.INFO) { b.m.message = l.notes.joinToString("\n") }.takeIf { l.notes.isNotEmpty() }), if (l.running && l.measured < l.speed * 0.9) "This circuit is too fast to keep up" else "Speed of time") { menu = null } }
+    if (l.on) IconBtn(Glyph.SQUARE, "Switch the power off", tint = Bench.c.danger, fill = true) { l.power() } else IconBtn(Glyph.PLAY, "Switch the power on", tint = Bench.c.accent, fill = true) { l.power() } }
+/** 1 is real time. */
+private fun pace(x: Double) = if (x > 0.97) "Real time" else if (x >= 0.095) "${"%.0f".format(x * 100)}% speed" else if (x > 0) "${"%,.0f".format(1 / x)}× slower" else "Paused"
+
 @Composable fun BoardTools(b: BoardModel, modifier: Modifier, wide: Boolean, tight: Boolean, onLibrary: () -> Unit, onInspector: () -> Unit) = Column(modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-    val m = b.m; var menu by remember { mutableStateOf<String?>(null) }; val scope = rememberCoroutineScope(); Hint(b, wide && !tight, onInspector)
+    val m = b.m; var menu by remember { mutableStateOf<String?>(null) }; val scope = rememberCoroutineScope(); Alarm(b); Hint(b, wide && !tight, onInspector)
     FloatBar { Row(Modifier.horizontalScroll(rememberScrollState())) {
         if (!wide) { IconBtn(Glyph.PLUS, "Add a part", tint = Bench.c.accent, onClick = onLibrary); IconBtn(Glyph.UNDO_2, "Undo", enabled = m.undoLabel != null) { m.undo() }; IconBtn(Glyph.REDO_2, "Redo", enabled = m.redoLabel != null) { m.redo() } }
         IconBtn(Glyph.HAND, "Move and turn", on = b.tool == BoardTool.Hand) { b.choose(BoardTool.Hand) }; IconBtn(Glyph.WIRE, "Jumper wire", on = b.tool == BoardTool.Wire) { b.choose(if (b.tool == BoardTool.Wire) BoardTool.Hand else BoardTool.Wire) }
@@ -59,5 +74,5 @@ private val boards = listOf(BoardType.HALF to "Half size, 400 holes", BoardType.
     ContextMenu(o, buildList { when (thing) {
         is Thing.OfPart -> { m.lever(thing.id)?.let { l -> add(MenuItem("Switch", Glyph.TOGGLE_RIGHT) { m.flip(thing.id, l) }) }; add(MenuItem("Rotate", Glyph.ROTATE_CW) { b.select(thing); b.rotate() }); if (drawn) add(MenuItem("Show in the schematic", Glyph.LOCATE_FIXED) { m.face = Face.SCHEMATIC; m.showPart(part!!.refDes) }); add(MenuItem("Take off the breadboard", Glyph.TRASH, danger = true) { b.select(thing); b.lift() }) }
         is Thing.OfWire -> { add(MenuItem("Change colour", Glyph.PALETTE) { b.select(thing) }); add(MenuItem("Remove", Glyph.TRASH, danger = true) { b.select(thing); b.lift() }) }
-        is Thing.OfBoard -> { add(MenuItem("Move this board", Glyph.MOVE) { b.choose(BoardTool.Shift(thing.id)) }); if (board?.type == BoardType.FULL) add(MenuItem(if (board.splitRails) "Join the rails in the middle" else "Split the rails in the middle", Glyph.SPLIT) { m.edit("Split rails") { b.ed.split(it, thing.id) } }); add(MenuItem("Remove this board", Glyph.TRASH, danger = true) { m.edit("Remove a breadboard") { b.ed.removeBoard(it, thing.id) } }) }
-        null -> { boards.forEach { (t, n) -> add(MenuItem("Add: $n", Glyph.PLUS) { b.board(t) }) } } } }, part?.refDes, onClose) }
+        is Thing.OfBoard -> { if (board != null) add(MenuItem("Add another like this", Glyph.COPY) { b.board(board.type) }); add(MenuItem("Move this board", Glyph.MOVE) { b.choose(BoardTool.Shift(thing.id)) }); if (board?.type == BoardType.FULL) add(MenuItem(if (board.splitRails) "Join the rails in the middle" else "Split the rails in the middle", Glyph.SPLIT) { m.edit("Split rails") { b.ed.split(it, thing.id) } }); add(MenuItem("Remove this board", Glyph.TRASH, danger = true) { m.edit("Remove a breadboard") { b.ed.removeBoard(it, thing.id) } }) }
+        null -> { boards.forEach { (t, n) -> add(MenuItem("Add: $n", Glyph.PLUS) { b.board(t) }) } } } }, part?.refDes ?: board?.let { "Breadboard " + (p.breadboard.boards.indexOf(it) + 1) }, onClose) }

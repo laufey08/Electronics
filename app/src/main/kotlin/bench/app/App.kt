@@ -63,6 +63,7 @@ class Services(val context: Context, runner: DeckRunner? = null) {
     suspend fun keep(p: SavedPart) = withContext(Dispatchers.IO) { mine.save(p); myParts.value = mine.all() }
     suspend fun forget(p: SavedPart) = withContext(Dispatchers.IO) { mine.remove(p.id); myParts.value = mine.all() }
     val client = runner as? SimClient ?: if (runner == null) SimClient(context) else null
+    val live: LiveRunner? = runner as? LiveRunner ?: client
     val simulator by lazy { Simulator(library, runner ?: client!!) }
     /** One simulation at a time; others wait here in order. */
     val queue = Mutex(); private val writing = Mutex()

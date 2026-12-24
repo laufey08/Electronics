@@ -74,7 +74,7 @@ class Builder(private val lib: PartSource) {
                 for (rot in 0..3) for (x in x0..x1) for (z in z0..z1) { val o = Cell(x, z); if (bench.hole(o) == null) continue
                     when (l) { is Fixed -> { val turned = l.pins.map { (it - l.pins[0]).turned(rot) + o }; look(turned, rot, if (rot == 0) 0f else 0.6f + rot * 0.1f, 0f, null) }
                         is Bent -> for (n in l.span..l.max) { val e = Cell(n, 0).turned(rot); look(listOf(o, o + e), rot, (n - l.span) * 0.25f + if (rot > 1) 0.05f else 0f, n.toFloat(), e) }; else -> {} } } }
-            val spot = best ?: return null; val q = ed.place(p, spot); val where = spot.part.leads.entries.take(3).joinToString(", ") { (pad, h) -> if (names.size == 2 && map[pad] != null && map.values.toSet() != setOf(TerminalId("1"), TerminalId("2"))) "${map[pad]!!.v} in ${h.said()}" else h.said().let { if (names.size > 2) "pin $pad in $it" else it } }
+            val spot = best ?: return null; val q = ed.place(p, spot); val where = spot.part.leads.entries.take(3).joinToString(", ") { (pad, h) -> if (names.size == 2 && map[pad] != null && map.values.toSet() != setOf(TerminalId("1"), TerminalId("2"))) "${map[pad]!!.v} in ${p.said(h)}" else p.said(h).let { if (names.size > 2) "pin $pad in $it" else it } }
             return Step("Plug in ${name(part)}: $where.", Thing.OfPart(part.id), q) }
         private fun name(part: Part): String { val d = lib.of(p.circuit, part); val v = d?.fields?.firstOrNull { it.key == "value" }?.let { f -> (part.values[f.key] ?: f.default).let { t -> Units.parse(t)?.value?.let { Units.format(it, f.unit) } } }; return part.refDes + ", " + if (v != null && d.packages.isNotEmpty()) "$v ${d.name.lowercase()}" else d?.name ?: "" }
         /** Behind the boards, from the middle outwards, so that nothing hides the breadboard. */
@@ -95,7 +95,8 @@ class Builder(private val lib: PartSource) {
                 val (x, y) = best ?: continue; val c = if (n == ground) 0 else if (n == supply) 1 else 2 + (names.filter { it != ground && it != supply }.indexOf(n)).mod(WIRES.size - 2); val q = ed.wire(p, x, y, c) ?: continue
                 return Step("Run a ${WIRES[c].first.lowercase()} wire from ${place(x)} to ${place(y)}.", Thing.OfWire(q.breadboard.jumpers.last().id), q) }
             return null }
-        private fun place(h: Hole) = if (h.board.startsWith(ON_TABLE)) { val part = p.circuit.parts[PartId(h.board.removePrefix(ON_TABLE))]; "${part?.refDes}'s ${part?.let(::pads)?.get(h.row)?.v ?: h.row} terminal" } else h.said() }
+        private fun place(h: Hole) = if (h.board.startsWith(ON_TABLE)) { val part = p.circuit.parts[PartId(h.board.removePrefix(ON_TABLE))]; "${part?.refDes}'s ${part?.let(::pads)?.get(h.row)?.v ?: h.row} terminal" } else p.said(h) }
 }
-/** A hole the way people call it. */
-fun Hole.said() = if (board.startsWith(ON_TABLE)) "terminal $row" else when (row) { "T+" -> "the back + rail"; "B+" -> "the front + rail"; "T-" -> "the back − rail"; "B-" -> "the front − rail"; else -> "$row$col" }
+/** A hole the way people call it. With several boards on the table it says which one, counted in the order they were added. */
+fun Project.said(h: Hole): String { val n = breadboard.boards.indexOfFirst { it.id == h.board }; val at = when (h.row) { "T+" -> "the back + rail"; "B+" -> "the front + rail"; "T-" -> "the back − rail"; "B-" -> "the front − rail"; else -> "${h.row}${h.col}" }
+    return if (h.board.startsWith(ON_TABLE)) "terminal ${h.row}" else if (breadboard.boards.size > 1) "$at of board ${n + 1}" else at }
