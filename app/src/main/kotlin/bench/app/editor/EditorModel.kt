@@ -92,9 +92,10 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
     fun whole(i: Item): Set<Item> { val g = when (i) { is Item.Sym -> project.circuit.groupOf(i.part); is Item.L -> project.circuit.groups.firstOrNull { i.id in it.labels }; is Item.D -> project.circuit.groups.firstOrNull { i.id in it.labels }; else -> null } ?: return setOf(i); return ed.whole(project, g.parts) }
     /** A tap picks the whole group, and a second tap just the one thing in it. */
     fun pick(i: Item, add: Boolean = false) { val w = whole(i); selection = if (add) (if (i in selection) selection - w else selection + w) else if (w.size > 1 && selection == w) setOf(i) else w }
+    fun several() { adding = !adding; if (adding) message = "Tap the parts you want, or draw a frame around them" }
     fun join() { val sel = selection; if (selectedParts.size + sel.count { it is Item.L || it is Item.D } < 2 || selectedParts.isEmpty()) { message = "Select two or more parts first"; return }; edit("Group") { ed.group(it, sel) }; message = "Grouped. A tap on one picks them all, another tap just that one." }
     fun part() { val ids = selectedParts.mapTo(HashSet()) { it.id }; edit("Ungroup") { it.ungroup(ids) } }
-    fun nameGroup() { val g = group ?: return; prompt = Prompt.Words("Name of the group", "It is shown beside the group in both views.", g.name) { n -> if (n.isNotBlank()) edit("Name a group") { p -> p.regroup(g.id) { it.copy(name = n.trim().take(60)) } } } }
+    fun nameGroup() { val g = group ?: return; prompt = Prompt.Words("Name of the group", "It is shown beside the group in both views.", if (g.named) g.name else "") { n -> if (n.isNotBlank()) edit("Name a group") { p -> p.regroup(g.id) { it.copy(name = n.trim().take(60)) } } } }
     fun highlight(color: Int) { val ids = selectedParts.mapTo(HashSet()) { it.id }; edit(if (color == 0) "Remove highlight" else "Highlight") { it.mark(ids, color) } }
     /** What is copied in one view can be pasted in the other, if the parts have a place there. */
     val clipboard get() = clip

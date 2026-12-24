@@ -23,8 +23,8 @@ fun together(m: EditorModel): List<MenuItem> = buildList { if (m.selectedParts.i
     add(MenuItem("Highlight", Glyph.HIGHLIGHTER) { m.prompt = Prompt.Highlight }) }
 @Composable fun Together(m: EditorModel) = together(m).forEach { IconBtn(it.glyph!!, it.label, onClick = it.act) }
 
-/** The highlight colours, and none. */
-@Composable fun Swatches(now: Int, onPick: (Int) -> Unit) = Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.Start, Alignment.CenterVertically) { for ((n, rgb) in HIGHLIGHTS) { val on = now == rgb; Box(Modifier.size(48.dp).clip(CircleShape).clickable { onPick(rgb) }.semantics { contentDescription = n; selected = on }, Alignment.Center) { Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0xFF000000.toInt() or rgb))); if (on) GlyphIcon(Glyph.CHECK, Color.White, 18.dp) } }; IconBtn(Glyph.X, "No colour", on = now == 0) { onPick(0) } }
+/** The highlight colours, and none. It does not scroll by itself, because it also stands in bars that do. */
+@Composable fun Swatches(now: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) = Row(modifier, Arrangement.Start, Alignment.CenterVertically) { for ((n, rgb) in HIGHLIGHTS) { val on = now == rgb; Box(Modifier.size(48.dp).clip(CircleShape).clickable { onPick(rgb) }.semantics { contentDescription = n; selected = on }, Alignment.Center) { Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0xFF000000.toInt() or rgb))); if (on) GlyphIcon(Glyph.CHECK, Color.White, 18.dp) } }; IconBtn(Glyph.X, "No colour", on = now == 0) { onPick(0) } }
 
 /** Highlights and groups lie under the drawing, like marker on paper. What is being dragged takes its own along. */
 internal fun DrawScope.sheetGroups(m: EditorModel, v: Viewport, c: Palette, words: TextMeasurer, type: TextStyle, drag: Pt?) { val p = m.project; if (p.circuit.groups.isEmpty() && p.circuit.marks.isEmpty()) return; val syms = p.schematic.symbols.filter { it.sheet == m.sheet }.groupBy { it.part }; val going = if (drag != null) m.loose else emptySet()

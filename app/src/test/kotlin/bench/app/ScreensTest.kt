@@ -11,8 +11,11 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
+import bench.app.board.BoardModel
+import bench.app.board.BoardTool
 import bench.app.design.*
 import bench.app.editor.*
+import bench.board.Thing
 import bench.board.sheetProbe
 import bench.app.home.*
 import bench.app.wave.View
@@ -51,6 +54,10 @@ class ScreensTest {
     @Test @Config(qualifiers = HALF) fun editorHalfScreen() { val m = example("ce"); show { EditorScreen(m) {} }; shot("half-editor"); m.go(); shot("half-results") }
     @Test fun selection() { val m = example("bridge"); show { EditorScreen(m) {} }; rule.runOnIdle { m.showPart("D1") }; shot("editor-selected"); rule.onNodeWithContentDescription("Analysis setup").performClick(); shot("setup") }
     private fun bench(id: String) = example(id).also { m -> val ed = bench.board.BoardEditor(s.library); m.edit("Board") { ed.addBoard(it, BoardType.HALF) }; m.face = Face.BOARD; val p = m.project.circuit.parts.values.first { it.definition.v == "resistor" }; m.edit("Place") { ed.place(it, bench.board.Placer(it, s.library).find(p, 6f, 9f, 0)!!) }; m.selection = setOf(Item.Sym(p.id, 0)) }
+    /** Every bar that can stand above the breadboard's tools: with one part, a group, a note, a copy in the hand. */
+    @Test @Config(qualifiers = PHONE) fun boardBars() { val m = example("blink"); m.edit("Build") { bench.board.Builder(s.library).all(it) }; m.face = Face.BOARD; val b = BoardModel(m); val ids = m.project.breadboard.parts.map { it.part }; m.edit("t") { bench.board.BoardEditor(s.library).note(it, "Note", 3, 3).first.group(ids.takeLast(2).toSet()) }
+        show { androidx.compose.foundation.layout.Column { bench.app.board.BoardTools(b, androidx.compose.ui.Modifier, false, true, {}, {}) {} } }; fun see(t: String) = rule.onAllNodesWithContentDescription(t).onFirst().assertExists()
+        rule.runOnIdle { b.select(Thing.OfNote("n1")) }; see("Delete the text"); see("Purple"); rule.runOnIdle { b.select(Thing.OfPart(ids[0])) }; see("Highlight"); rule.runOnIdle { b.select(Thing.OfPart(ids.last())) }; see("Ungroup"); see("Duplicate them"); rule.runOnIdle { b.duplicate() }; rule.onNodeWithText("Set it in").assertExists(); rule.runOnIdle { b.choose(BoardTool.Write) }; rule.onNodeWithText("Tap where the text should stand").assertExists() }
     @Test @Config(qualifiers = SHARP) fun groups() { val m = example("ce"); val ids = m.project.circuit.parts.values.filter { it.refDes in setOf("R1", "R2", "C1") }.map { it.id }.toSet(); m.edit("t") { p -> p.group(ids).let { q -> q.regroup(q.circuit.groups[0].id) { it.copy(name = "Bias", color = HIGHLIGHTS[1].second) } }.mark(p.circuit.parts.values.filter { it.refDes == "Q1" }.map { it.id }.toSet(), HIGHLIGHTS[0].second) }; m.selection = m.ed.whole(m.project, ids); show { EditorScreen(m) {} }; shot("groups"); rule.runOnIdle { m.prompt = Prompt.Highlight }; shot("groups-colour") }
     @Test fun boardTablet() { val m = bench("blink"); show { EditorScreen(m) {} }; shot("board"); rule.onNodeWithContentDescription("Jumper wire").performClick(); shot("board-wire") }
     @Test @Config(qualifiers = UPRIGHT) fun boardUpright() { val m = bench("blink"); show { EditorScreen(m) {} }; shot("board-upright") }

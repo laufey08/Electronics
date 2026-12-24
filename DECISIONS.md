@@ -71,6 +71,6 @@ Choices made while building, in the order they came up. Each says why, and what 
 52. **Bending a wire has a chosen line:** free over the board, along the numbers, across the letters, or height. A pull along one line changes nothing else.
 53. **A group belongs to the circuit, not to a view,** so it is the same in both. A part is in one group at most. A tap picks the whole group, a second tap just the one part. Highlight colours are shared as well; they never restart a simulation.
 54. **Parts that move together take their wires along; one part alone leaves them behind,** as a hand would. Ends in the strips of other parts stay plugged in and the wire stretches. A single locked part holds the others, because moving the rest would pull the circuit apart.
-55. **A copy keeps only the wires between its own parts and those to the supply rails.** A wire to any other part would silently join two circuits. A copy fills only the views where the originals have a place.
+55. **A copy keeps only the wires between its own parts and those to the supply rails.** A wire to any other part would silently join two circuits. A copy appears in the view where it was pasted, like any part placed there. One pasted in the schematic waits to be built on the breadboard.
 56. **A note stands on the bench or on a part.** On a part it moves with it and goes when the part is taken off.
 57. **ngspice may not change the process's signal handlers.** It set SIGILL to "end the process" after each calculation, which Java relies on on some computers. The tests died at random because of it.

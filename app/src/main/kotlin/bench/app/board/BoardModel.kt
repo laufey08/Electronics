@@ -45,7 +45,7 @@ class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: S
     /** Selected parts that are on the bench. */
     val parts by derivedStateOf { val s = m.selectedParts.mapTo(HashSet()) { it.id }; project.breadboard.parts.filter { it.part in s } }
     /** Nothing is selected or in use, so the bar above the tools is empty. */
-    val quiet get() = probe == null && note == null && !m.adding && !guiding && tool == BoardTool.Hand && parts.isEmpty() && wire == null && hole == null
+    val quiet get() = probe == null && note == null && !guiding && tool == BoardTool.Hand && parts.isEmpty() && wire == null && hole == null
     /** Parts of the schematic that still have to be placed. */
     val waiting by derivedStateOf { project.waiting() }
     /** Every hole that is one piece of metal with the selected hole or wire. */

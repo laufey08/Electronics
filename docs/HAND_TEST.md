@@ -41,7 +41,7 @@ These are the things a computer without a screen, pen or graphics chip cannot ju
 **New in 0.2.2**
 
 29. **On the breadboard, switch on *Select several*** (dashed square with an arrow) and tap two parts, or draw a frame around them. Tap *Group*. Then drag one of them: both should move with their wires.
-30. **Tap *Duplicate*,** drag the ghost to a free place, turn it, *Set it in*. In the schematic the copy should be there as well, if the originals were.
+30. **Tap *Duplicate*,** drag the ghost to a free place, turn it, *Set it in*. Do the same in the schematic: there the copy then waits to be built on the breadboard.
 31. **Highlight the group** with the marker button and give it a name. Both views should show it.
 32. **T button:** tap a free place, write a note, drag it, change its colour. Then select a part and add a note to it: it should follow the part.
 33. **Open the 5 V supply example and build it.** No wire should go through a part. Tell me which one if you find any.
