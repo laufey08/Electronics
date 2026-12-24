@@ -30,10 +30,11 @@ import kotlin.math.*
     var adding by remember { mutableStateOf(false) }; var more by remember { mutableStateOf<IntOffset?>(null) }; val context = LocalContext.current; val dens = LocalDensity.current.density
     val shown = w.all.toList(); val compare = m.done.filter { it.id in w.compare && it !== d }
     val curves by produceState(emptyList<Curve>(), shown, compare, d) { value = if (d == null || plot == null) emptyList() else withContext(Dispatchers.Default) { Curves.make(shown, compare + d, d, m.s.library) } }
-    Column(modifier.background(Bench.c.surface)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = Space.s, vertical = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-            val views = View.entries.filter { it != View.SPECTRUM && it != View.XY || time }.filter { plot != null || it == View.TABLE || it == View.LOG }
-            if (d != null) Box(Modifier.weight(1f, false)) { Segmented(views.map { it to it.label }, if (w.view in views) w.view else views.first(), Modifier.widthIn(max = 460.dp)) { w.view = it } } else Txt("Results", Bench.t.head, modifier = Modifier.weight(1f).padding(start = Space.s))
+    BoxWithConstraints(modifier.background(Bench.c.surface)) { val narrow = maxWidth < 560.dp; Column(Modifier.fillMaxSize()) {
+        val views = View.entries.filter { it != View.SPECTRUM && it != View.XY || time }.filter { plot != null || it == View.TABLE || it == View.LOG }
+        if (narrow && d != null) Segmented(views.map { it to it.label }, if (w.view in views) w.view else views.first(), Modifier.fillMaxWidth().padding(horizontal = Space.s, vertical = 4.dp)) { w.view = it }
+        Row(Modifier.fillMaxWidth().padding(horizontal = Space.s, vertical = if (narrow) 0.dp else 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            if (d != null && !narrow) Box(Modifier.weight(1f, false)) { Segmented(views.map { it to it.label }, if (w.view in views) w.view else views.first(), Modifier.widthIn(max = 460.dp)) { w.view = it } } else Txt(if (d == null) "Results" else "Run ${d.id}", Bench.t.head, modifier = Modifier.weight(1f).padding(start = Space.m))
             Spacer(Modifier.weight(0.01f)); if (plot != null) { IconBtn(Glyph.PLUS, "Add a trace") { adding = true }; if (w.x0 != null || w.panes.any { it.lo != null }) IconBtn(Glyph.MAXIMIZE, "Show everything") { w.reset() } }
             Box { var at by remember { mutableStateOf<IntOffset?>(null) }; if (d != null) IconBtn(Glyph.ELLIPSIS, "More") { at = IntOffset(0, 40) }
                 fun img(p: Palette) = android.graphics.Bitmap.createBitmap(1600, 1000, android.graphics.Bitmap.Config.ARGB_8888).let { b -> val c = android.graphics.Canvas(b); c.drawColor(0xFFFFFFFF.toInt()); drawAll(CanvasInk(c, Export.face(context)), 1600f, 1000f, 1.5f, w, curves, p, plot?.sweepName ?: ""); java.io.ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray() }
@@ -44,12 +45,13 @@ import kotlin.math.*
             if (onClose != null) IconBtn(Glyph.X, "Close results", onClick = onClose)
         }
         Notices(m)
-        if (d == null) { if (m.problems.isEmpty() && m.running == null) Txt("Press Run to simulate the circuit. The results appear here.", Bench.t.body, Bench.c.ink2, Modifier.padding(20.dp)); if (m.running != null) Txt("${m.running}…", Bench.t.body, Bench.c.ink2, Modifier.padding(20.dp)); return@Column }
+        if (d == null) { if (m.problems.isEmpty() && m.running == null) Txt("Press Run to simulate the circuit. The results appear here.", Bench.t.body, Bench.c.ink2, Modifier.padding(20.dp)); else if (m.running != null) Txt("${m.running}…", Bench.t.body, Bench.c.ink2, Modifier.padding(20.dp)); return@Column }
         when (if (plot == null && w.view != View.LOG) View.TABLE else w.view) {
             View.PLOT -> { Legend(m, curves); Panes(w, curves, plot!!, Modifier.weight(1f)); Readout(w, curves, plot.sweepName!!) }
             View.SPECTRUM -> SpectrumView(w, curves, Modifier.weight(1f))
             View.XY -> XyView(w, curves, Modifier.weight(1f))
             View.TABLE -> Tables(m, d, Modifier.weight(1f)); View.LOG -> SelectionContainer(Modifier.weight(1f)) { Txt(d.result.log.ifBlank { "The engine reported nothing." } + "\n\nNetlist\n" + d.result.deck.joinToString("\n"), Bench.t.numberSmall, Bench.c.ink2, Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(20.dp)) } }
+    }
     }
     if (adding) AddTrace(m) { adding = false }
 }
@@ -59,7 +61,7 @@ import kotlin.math.*
         GlyphIcon(if (p.fatal) Glyph.CIRCLE_X else Glyph.TRIANGLE_EXCLAMATION_POINT, if (p.fatal) Bench.c.danger else Bench.c.warn); Column(Modifier.weight(1f)) { Txt(p.what + (p.blame?.let { " ($it)" } ?: ""), Bench.t.head); Txt(p.fix, Bench.t.body, Bench.c.ink2) } }; Spacer(Modifier.height(6.dp)) } }
     if (d != null && m.problems.none { it.fatal }) Row(Modifier.fillMaxWidth().then(if (d.result.notes.isNotEmpty()) Modifier.clickable { open = !open } else Modifier).padding(horizontal = 20.dp, vertical = 2.dp), Arrangement.spacedBy(Space.s), Alignment.CenterVertically) {
         val stale = d.project.circuit != m.project.circuit
-        Txt(listOfNotNull(if (stale) "The circuit changed after this run" else null, "Run ${d.id}, ${d.command.removePrefix(".")}, ${Units.format(d.seconds, "s", 3)}", if (d.result.runs.size > 1) "${d.result.runs.size} variations" else null).joinToString(". "), Bench.t.small, if (stale) Bench.c.warn else Bench.c.ink2, Modifier.weight(1f), 1)
+        Txt(listOfNotNull(if (stale) "The circuit changed after this run" else null, "Run ${d.id}, ${d.command}, took ${Units.format(d.seconds, "s", 3)}", if (d.result.runs.size > 1) "${d.result.runs.size} variations" else null).joinToString(". "), Bench.t.small, if (stale) Bench.c.warn else Bench.c.ink2, Modifier.weight(1f), 1)
         if (d.result.notes.isNotEmpty()) { GlyphIcon(Glyph.INFO, Bench.c.warn, 16.dp); Txt(if (open) "Hide notes" else if (d.result.notes.size == 1) "1 note about accuracy" else "${d.result.notes.size} notes about accuracy", Bench.t.small, Bench.c.warn) } }
     if (open && d != null) Column(Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp), Arrangement.spacedBy(4.dp)) { d.result.notes.forEach { Txt(it, Bench.t.small, Bench.c.ink2) } } }
 
@@ -127,7 +129,7 @@ private fun drawAll(ink: Ink2, width: Float, height: Float, d: Float, w: WaveSta
         Canvas(Modifier.weight(1f).fillMaxWidth()) { if (sp.isEmpty()) return@Canvas; val d = density; val f0 = sp.minOf { it.x[1] }; val f1 = sp.maxOf { it.x.last() }; val top = sp.maxOf { it.y.max() }; val hi = ceil(top / 20) * 20 + 5; val lo = hi - 125
             PlotDraw.pane(CanvasInk(drawContext.canvas.nativeCanvas, face), PaneFrame(64 * d, 8 * d, size.width - 14 * d, size.height - 24 * d, f0, f1, lo, hi, true, false), sp, c, d, "Hz", "dB", true, null, null) }
         val h = remember(vis) { vis.mapNotNull { k -> period(k)?.let { f -> Fourier.harmonics(k.x, k.y, f)?.let { k.text to it } } } }
-        Column(Modifier.fillMaxWidth().background(c.group).padding(horizontal = Space.m, vertical = 6.dp)) { if (h.isEmpty()) Txt("No steady repetition was found, so distortion is not shown.", Bench.t.small, c.ink2); h.forEach { (n, x) -> Txt("$n: fundamental ${Units.format(x.fundamental, "Hz")}, total harmonic distortion ${Units.format(x.thd * 100, "", 3)}%  (harmonics 2–5: ${x.amps.drop(1).take(4).joinToString { Units.format(it, "", 3) }})", Bench.t.numberSmall) }; Txt("Level is in dB relative to 1 (volt or ampere), peak. Zoom the plot first to analyse only part of the run.", Bench.t.small, c.ink2) } } }
+        Column(Modifier.fillMaxWidth().background(c.group).padding(horizontal = Space.m, vertical = 6.dp)) { if (h.isEmpty()) Txt("No steady repetition was found, so distortion is not shown.", Bench.t.small, c.ink2); h.forEach { (n, x) -> Txt("$n: fundamental ${Units.format(x.fundamental, "Hz")}, total harmonic distortion ${if (x.thd < 1e-5) "below 0.001" else "%.3g".format(x.thd * 100)}%  (harmonics 2–5: ${x.amps.drop(1).take(4).joinToString { Units.format(it, "", 3) }})", Bench.t.numberSmall) }; Txt("Level is in dB relative to 1 (volt or ampere), peak. Zoom the plot first to analyse only part of the run.", Bench.t.small, c.ink2) } } }
 /** The repetition rate from the last few upward crossings of the average, or null when they are uneven. */
 private fun period(k: Curve): Double? { val s = Span(k.x, k.y, k.x.first() + (k.x.last() - k.x.first()) * 0.3, k.x.last()); val m = s.avg; if (s.pp < 1e-9) return null; val c = Span.crossings(k.x, DoubleArray(k.y.size) { k.y[it] - m }, 1).filter { it > k.x.first() + (k.x.last() - k.x.first()) * 0.3 }; if (c.size < 3) return null; val g = c.zipWithNext { a, b -> b - a }; val avg = g.average(); return if (g.all { abs(it - avg) < avg * 0.02 }) 1 / avg else null }
 

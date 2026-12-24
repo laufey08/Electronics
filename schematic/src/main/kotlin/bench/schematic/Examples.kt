@@ -27,7 +27,7 @@ object Examples {
         ex("rc", "RC low-pass filter", "Fast changes are smoothed, slow ones pass. Cut-off at 159 Hz.", listOf("V(in)", "V(out)")) {
             part("V1", "vsource", 0, 6, v = arrayOf("value" to "PULSE(0 1 0 1u 1u 5m 10m)", "ac" to "1")); part("R1", "resistor", 7, 0, H, v = arrayOf("value" to "1k")); part("C1", "capacitor", 14, 6, v = arrayOf("value" to "1u"))
             w(0, 3, 0, 0, 4, 0); w(10, 0, 14, 0, 14, 3); gnd(0, 9); gnd(14, 9); net("in", 0, 0); net("out", 14, 0); run(".tran 20m", ".ac dec 50 1 100k") },
-        ex("rlc", "RLC resonance", "Energy swings between the coil and the capacitor. Peak at 5.03 kHz, Q of 3.16.", listOf("V(out)")) {
+        ex("rlc", "RLC resonance", "Energy swings between the coil and the capacitor. Resonance at 5.03 kHz, Q of 3.16.", listOf("V(out)")) {
             part("V1", "vsource", 0, 6, v = arrayOf("value" to "PULSE(0 1 0 1u 1u 1m 2m)", "ac" to "1")); part("R1", "resistor", 6, 0, H, v = arrayOf("value" to "10")); part("L1", "inductor", 14, 0, H, v = arrayOf("value" to "1m", "rser" to "0")); part("C1", "capacitor", 20, 6, v = arrayOf("value" to "1u"))
             w(0, 3, 0, 0, 3, 0); w(9, 0, 11, 0); w(17, 0, 20, 0, 20, 3); gnd(0, 9); gnd(20, 9); net("in", 0, 0); net("out", 20, 0); run(".tran 2m", ".ac dec 200 100 100k") },
         ex("bridge", "Bridge rectifier", "Four diodes turn 12 V AC into about 15.5 V DC with a small ripple.", listOf("V(ac1,ac2)", "V(out)")) {
@@ -43,7 +43,7 @@ object Examples {
             w(34, 0, 45, 0, 45, 3); w(38, 0, 38, 3); gnd(33, 14); net("raw", 20, 0); net("out", 45, 0); run(".tran 100m") },
         ex("ce", "Common-emitter amplifier", "One transistor makes a small signal larger and turns it upside down.", listOf("V(in)", "V(out)")) {
             part("V1", "vsource", 0, 12, v = arrayOf("value" to "SINE(0 2m 1k)", "ac" to "1")); part("C1", "capacitor", 5, 6, H, v = arrayOf("value" to "10u")); part("R1", "resistor", 12, 0, v = arrayOf("value" to "47k")); part("R2", "resistor", 12, 12, v = arrayOf("value" to "10k"))
-            part("Q1", "2N3904", 18, 6); part("R3", "resistor", 19, -1, v = arrayOf("value" to "4k7")); part("R4", "resistor", 19, 13, v = arrayOf("value" to "1k")); part("C3", "capacitor_electrolytic", 26, 13, v = arrayOf("value" to "100u")); part("C2", "capacitor", 26, 3, H, v = arrayOf("value" to "10u")); part("R5", "resistor", 32, 8, v = arrayOf("value" to "100k")); part("V2", "vsource", 40, 2, v = arrayOf("value" to "12"))
+            part("Q1", "2N3904", 18, 6); part("R3", "resistor", 19, -1, v = arrayOf("value" to "4.7k")); part("R4", "resistor", 19, 13, v = arrayOf("value" to "1k")); part("C3", "capacitor_electrolytic", 26, 13, v = arrayOf("value" to "100u")); part("C2", "capacitor", 26, 3, H, v = arrayOf("value" to "10u")); part("R5", "resistor", 32, 8, v = arrayOf("value" to "100k")); part("V2", "vsource", 40, 2, v = arrayOf("value" to "12"))
             w(0, 9, 0, 6, 2, 6); w(8, 6, 15, 6); w(12, 3, 12, 6); w(12, 9, 12, 6); w(12, -3, 12, -7, 40, -7, 40, -1); w(19, -4, 19, -7); w(19, 2, 19, 3); w(19, 3, 23, 3); w(29, 3, 32, 3, 32, 5); w(19, 9, 19, 10); w(19, 9, 26, 9, 26, 10)
             gnd(0, 15); gnd(12, 15); gnd(19, 16); gnd(26, 16); gnd(32, 11); gnd(40, 5); net("in", 0, 6); net("out", 32, 3); net("vcc", 40, -7); run(".tran 5m", ".ac dec 50 10 10meg", ".op") },
         ex("filter", "Op-amp low-pass filter", "A second-order Sallen-Key filter. Flat, then falling 40 dB per decade above 1 kHz.", listOf("V(in)", "V(out)")) {

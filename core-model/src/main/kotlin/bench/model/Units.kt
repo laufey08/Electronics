@@ -64,16 +64,16 @@ object Units {
         -15 to "f", -12 to "p", -9 to "n", -6 to "µ", -3 to "m", 0 to "", 3 to "k", 6 to "Meg", 9 to "G", 12 to "T",
     )
 
-    /** Engineering notation for display, for example 4.7k. [mega] is "Meg" for fields the user can edit. */
-    fun format(v: Double, unit: String = "", digits: Int = 4, mega: String = "Meg"): String {
-        if (v == 0.0) return "0$unit"
+    /** Engineering notation for display, for example 4.7k. Without a unit it is text SPICE can read back, so a million is "Meg"; with one it is ordinary "MHz". */
+    fun format(v: Double, unit: String = "", digits: Int = 4): String {
+        if (v == 0.0) return if (unit.isEmpty()) "0" else "0 $unit"
         if (!v.isFinite()) return v.toString()
         val rounded = "%.${digits - 1}e".format(Locale.ROOT, v).toDouble()
         val exp = (floor(log10(abs(rounded)) / 3 + 1e-12).toInt() * 3).coerceIn(-15, 12)
         val mant = rounded / 10.0.pow(exp)
         val decimals = (digits - 1 - floor(log10(abs(mant)) + 1e-12).toInt()).coerceIn(0, 12)
         val text = "%.${decimals}f".format(Locale.ROOT, mant).let { if ('.' in it) it.trimEnd('0').trimEnd('.') else it }
-        val prefix = prefixes.getValue(exp).let { if (it == "Meg") mega else it }
+        val prefix = prefixes.getValue(exp).let { if (it == "Meg" && unit.isNotEmpty()) "M" else it }
         return if (unit.isEmpty()) "$text$prefix" else "$text $prefix$unit"
     }
 }

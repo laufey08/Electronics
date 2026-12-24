@@ -51,9 +51,9 @@ object PlotDraw {
 
     fun pane(ink: Ink2, f: PaneFrame, curves: List<Curve>, p: Palette, d: Float, xUnit: String, yUnit: String, xLabels: Boolean, a: Double?, b: Double?, bars: Boolean = false) {
         val size = 11.5f * d; val w = f.right - f.left; val h = f.bottom - f.top
-        val (xs, xm) = if (f.logX) Ticks.log(f.x0, f.x1) else Ticks.linear(f.x0, f.x1, (w / (90 * d)).toInt().coerceAtLeast(2)) to emptyList(); val (ys, ym) = if (f.logY) Ticks.log(f.y0, f.y1) else (if (yUnit == "°") degrees(f.y0, f.y1, h / (34 * d)) else Ticks.linear(f.y0, f.y1, (h / (38 * d)).toInt().coerceAtLeast(2))) to emptyList()
+        val (xs, xm) = if (f.logX) Ticks.log(f.x0, f.x1) else Ticks.linear(f.x0, f.x1, (w / (90 * d)).toInt().coerceAtLeast(2)) to emptyList(); val (ys, ym) = if (f.logY) Ticks.log(f.y0, f.y1) else (if (yUnit == "°") degrees(f.y0, f.y1, h / (34 * d)) else Ticks.linear(f.y0, f.y1, (h / (30 * d)).toInt().coerceAtLeast(4))) to emptyList()
         if (xs.size < 6) xm.forEach { ink.line(f.px(it), f.top, f.px(it), f.bottom, p.line.copy(alpha = 0.45f), 0.6f * d) }; if (ys.size < 6) ym.forEach { ink.line(f.left, f.py(it), f.right, f.py(it), p.line.copy(alpha = 0.45f), 0.6f * d) }
-        for (x in xs) { ink.line(f.px(x), f.top, f.px(x), f.bottom, p.line, 0.8f * d); if (xLabels) ink.text(f.px(x), f.bottom + 11 * d, Units.format(x, xUnit), p.ink2, size, 0) }
+        for (x in xs) { ink.line(f.px(x), f.top, f.px(x), f.bottom, p.line, 0.8f * d); if (xLabels) { val s = Units.format(x, xUnit); ink.text(f.px(x).coerceIn(f.left, f.right + 12 * d - s.length * size * 0.29f), f.bottom + 11 * d, s, p.ink2, size, 0) } }
         var last = Float.MAX_VALUE; for (y in ys) { val py = f.py(y); ink.line(f.left, py, f.right, py, if (y == 0.0) p.ink2.copy(alpha = 0.6f) else p.line, 0.8f * d); if (last - py > size * 1.3f) { ink.text(f.left - 6 * d, py, if (yUnit == "°" || yUnit == "dB") "${Units.format(y)}${if (yUnit == "°") "°" else " dB"}" else Units.format(y, yUnit), p.ink2, size, 1); last = py } }
         ink.clip(f.left, f.top, f.right, f.bottom) {
             for (c in curves.sortedByDescending { it.old }) { if (c.y.isEmpty()) continue
@@ -62,7 +62,7 @@ object PlotDraw {
                 fun flush() { ink.poly(pts, n, col, (if (c.old) 1.3f else if (c.run > 0) 1.5f else 2f) * d, dash); n = 0 }
                 val a0 = f.ax(f.x0); val a1 = f.ax(f.x1)
                 for (i in dec.indices step 2) { val yv = dec[i + 1]; if (!yv.isFinite() || f.logY && yv <= 0) { flush(); continue }; pts[n++] = (f.left + (dec[i] - a0) / (a1 - a0) * w).toFloat().coerceIn(-1e6f, 1e6f); pts[n++] = f.py(yv).coerceIn(-1e6f, 1e6f) }; flush() }
-            for ((k, x) in listOf("A" to a, "B" to b)) if (x != null && x in f.x0..f.x1) { ink.line(f.px(x), f.top, f.px(x), f.bottom, p.select, 1.6f * d) } }
+            for ((k, x) in listOf("A" to a, "B" to b)) if (x != null && x in f.x0..f.x1) { ink.line(f.px(x), f.top, f.px(x), f.bottom, p.ink, 1.4f * d); ink.text(f.px(x) + 5 * d, f.top + 7 * d, k, p.ink, 12.5f * d, -1) } }
     }
     private fun degrees(a: Double, b: Double, about: Float): List<Double> { val step = listOf(1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 45.0, 90.0, 180.0, 360.0).firstOrNull { (b - a) / it <= about } ?: return Ticks.linear(a, b, about.toInt().coerceAtLeast(2)); return (ceil(a / step).toInt()..floor(b / step).toInt()).map { it * step } }
 }

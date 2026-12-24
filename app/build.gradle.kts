@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "bench.app"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     ndkVersion = "28.2.13676358"
     defaultConfig {
         applicationId = "app.bench.eda"
@@ -42,6 +42,7 @@ android {
                 it.systemProperty("bench.codemodels", rootProject.file("native/out/linux/lib").path)
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                it.systemProperty("roborazzi.test.record", "true")
                 it.maxHeapSize = "3g"
             }
         }

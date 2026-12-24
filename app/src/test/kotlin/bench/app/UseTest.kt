@@ -1,0 +1,80 @@
+package bench.app
+
+import android.app.Application
+import android.net.Uri
+import android.os.Looper
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.core.app.ApplicationProvider
+import bench.app.design.*
+import bench.app.editor.*
+import bench.app.home.*
+import bench.model.*
+import bench.schematic.*
+import bench.sim.*
+import kotlinx.coroutines.runBlocking
+import org.junit.*
+import org.junit.runner.RunWith
+import org.robolectric.*
+import org.robolectric.annotation.*
+import java.io.File
+import kotlin.math.abs
+import kotlin.test.*
+import kotlin.test.Test
+
+/** Uses the app the way a person does: with fingers on the canvas, not by calling the model. */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], application = Application::class, qualifiers = TABLET)
+class UseTest {
+    @get:Rule val rule = createComposeRule()
+    private lateinit var s: Services; private lateinit var m: EditorModel; private lateinit var v: Viewport; private var menus = 0
+    @Before fun start() { s = Services(ApplicationProvider.getApplicationContext(), engine) }
+    private fun open(p: Project = Project("t", "Test")) { m = EditorModel(s, p); v = Viewport(1f); rule.setContent { BenchTheme(Look(haptics = false)) { SchematicCanvas(m, v, { _, _, _ -> menus++ }) } }; rule.waitForIdle() }
+    private val canvas get() = rule.onNodeWithContentDescription("Schematic", substring = true)
+    private fun at(x: Int, y: Int) = Offset(v.px(x.toDouble()), v.py(y.toDouble()))
+    private fun tap(x: Int, y: Int) { canvas.performTouchInput { click(at(x, y)) }; rule.waitForIdle() }
+    private fun drag(a: Pt, b: Pt) { canvas.performTouchInput { down(at(a.x, a.y)); for (i in 1..8) { moveTo(at(a.x, a.y) + (at(b.x, b.y) - at(a.x, a.y)) * (i / 8f)) }; up() }; rule.waitForIdle() }
+    private fun fingers(n: Int) { canvas.performTouchInput { repeat(n) { down(it, Offset(400f + it * 80, 400f)) }; advanceEventTime(60); repeat(n) { up(it) } }; rule.waitForIdle() }
+    private fun run() { m.run(); rule.waitUntil(60_000) { org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle(); m.running == null }; assertEquals(emptyList(), m.problems.filter { it.fatal }.map { it.what }) }
+
+    @Test fun `draw an RC filter by hand, simulate it and measure it`() { open()
+        fun place(def: String, x: Int, y: Int, rot: Int = 0): PartId { val had = m.project.circuit.parts.keys; m.choose(Tool.Place(PartDefId(def), rot)); tap(x, y); return (m.project.circuit.parts.keys - had).single() }
+        val src = place("vsource", -10, 0); val r = place("resistor", -4, -3, 1); val c = place("capacitor", 4, 0)
+        m.value(src, "value", "PULSE(0 1 0 1n 1n 1 2)"); m.value(r, "value", "1k"); m.value(c, "value", "1u")
+        m.choose(Tool.Wire); drag(Pt(-10, -3), Pt(-7, -3)); drag(Pt(-1, -3), Pt(4, -3)); m.choose(Tool.Ground); tap(-10, 3); tap(4, 3); m.choose(Tool.Select)
+        assertEquals(emptyList(), m.findings.filter { it.error }.map { it.what }); assertEquals(3, m.project.circuit.nets.values.count { it.pins.isNotEmpty() })
+        m.setAnalysis(".tran 0 5m 0 5u"); run(); assertEquals(Tool.Probe, m.tool); tap(1, -3)
+        val t = m.wave.all.single().text; val d = m.latest!!; val g = Signals(d.project, s.library, d.result.runs[0].plots.first { it.sweep != null })
+        assertEquals(0.632, Span.at(g.x, Trace.eval(t, g).re, 1e-3), 0.003)
+        tap(-4, -3); assertTrue(m.wave.all.any { it.text == "I(R1)" }, m.wave.all.joinToString { it.text }); tap(1, -3); assertEquals(1, m.wave.all.size) }
+
+    @Test fun `fingers undo, redo, zoom, pan and open the menu`() { open(Examples.all.first().build(s.library)); val before = m.project; m.showPart("R1"); rule.waitForIdle(); val sym = m.project.schematic.symbols.first { m.project.circuit.parts[it.part]!!.refDes == "R1" }.place.at
+        m.selection = emptySet(); drag(sym, Pt(sym.x, sym.y - 4)); assertNotEquals(before.schematic, m.project.schematic); assertEquals(before.circuit.nets.values.map { it.pins }.toSet(), m.project.circuit.nets.values.map { it.pins }.toSet())
+        fingers(2); assertEquals(before.schematic, m.project.schematic); fingers(3); assertNotEquals(before.schematic, m.project.schematic)
+        val z = v.scale; canvas.performTouchInput { pinch(Offset(500f, 400f), Offset(300f, 400f), Offset(700f, 400f), Offset(900f, 400f)) }; assertTrue(v.scale > z * 1.5, "${v.scale} from $z"); val edits = m.project
+        val x = v.ox; canvas.performTouchInput { down(0, Offset(400f, 400f)); down(1, Offset(500f, 400f)); repeat(5) { moveBy(0, Offset(20f, 0f)); moveBy(1, Offset(20f, 0f)) }; up(0); up(1) }; assertEquals(100f, v.ox - x, 25f); assertSame(edits, m.project)
+        canvas.performTouchInput { longClick(Offset(600f, 300f), 700) }; assertEquals(1, menus)
+        canvas.performTouchInput { down(Offset(5f, 5f)); moveTo(Offset(600f, 400f)); moveTo(Offset(1270f, 810f)); up() }; v.scale = 6f; m.selectAll(); assertTrue(m.selection.size > 6) }
+
+    @Test fun `a selected resistor can be turned and deleted with its wires intact elsewhere`() { open(Examples.all.first { it.id == "ce" }.build(s.library)); m.showPart("R5"); m.rotate(); m.mirror(); m.delete(); assertTrue(m.project.circuit.parts.values.none { it.refDes == "R5" }); repeat(3) { m.undo() }; assertEquals(Examples.all.first { it.id == "ce" }.build(s.library).withNets(s.library).circuit.nets, m.project.circuit.nets) }
+
+    private fun import(name: String, b: ByteArray): Import { val f = File(s.context.cacheDir, name); f.writeBytes(b); return runBlocking { importFile(s, s.context, Uri.fromFile(f)) } }
+    @Test fun `broken and strange files are refused with a reason`() {
+        val good = java.io.ByteArrayOutputStream().also { ProjectFile.write(Examples.all.first().build(s.library), it) }.toByteArray()
+        assertIs<Import.Ok>(import("a.bench", good)); val r = java.util.Random(4)
+        for (i in 0 until 60) { val b = good.copyOf(if (i % 2 == 0) good.size else r.nextInt(good.size)); repeat(6) { if (b.isNotEmpty()) b[r.nextInt(b.size)] = r.nextInt(256).toByte() }; import("b.bench", b) } // any answer, but never an exception
+        assertIs<Import.Bad>(import("c.bin", ByteArray(5000) { r.nextInt(256).toByte() })); assertIs<Import.Bad>(import("d.txt", ByteArray(0))); assertTrue("LTspice" in (import("e.asc", "Version 4\nSHEET 1 880 680".toByteArray()) as Import.Bad).why)
+        val n = import("f.cir", "* divider\nV1 in 0 10\nR1 in out 1k\nR2 out 0 1k\nX9 a b nothere\n.op\n.end\n".toByteArray()) as Import.Ok; assertEquals(3, n.project.circuit.parts.values.count { it.refDes in setOf("V1", "R1", "R2") }); assertNotNull(n.note) }
+
+    @Test fun `pictures are made`() { val p = Examples.all.first { it.id == "psu" }.build(s.library)
+        assertTrue(Export.pngFull(s.drawing, p, Sheet.ROOT).size > 5000); assertTrue("<svg" in Export.svg(s.drawing, p, Sheet.ROOT).take(200)) } // PDF needs a real Android; the test environment has no PDF writer
+
+    @Test fun `the device check passes and the big test circuit is valid`() { val out = ArrayList<String>(); runBlocking { simulate(s) { out += it } }; println(out.joinToString("\n")); assertEquals(5, out.size); assertTrue(out.all { it.startsWith("OK") }, out.joinToString("\n"))
+        val p = bigCircuit(s); assertEquals(201, p.circuit.parts.size); assertEquals(emptyList(), Erc(s.library).check(p).filter { it.error }.map { it.what }); val r = s.simulator.simulate(p, ".tran 1m"); assertTrue(r.ok, r.problems.toString()) }
+
+    @Test fun `saved projects come back after the app is closed`() = runBlocking { open(Examples.all.first().build(s.library).copy(id = "keep")); m.showPart("R1"); m.value(m.selectedParts.single().id, "value", "2.2k"); m.saveNow(); rule.waitUntil(10_000) { s.store.file("keep").exists() && runCatching { s.store.load("keep").project.circuit.parts.values.first { it.refDes == "R1" }.values["value"] }.getOrNull() == "2.2k" }
+        val again = Services(s.context, engine); again.index.ids(); again.reindex(); assertTrue("keep" in again.index.ids()) }
+
+    companion object { private val engine by lazy { HostEngine() } }
+}

@@ -67,10 +67,13 @@ class SchematicDrawing(private val lib: PartSource) {
         val d = lib.of(p.circuit, part) ?: return "?"
         val f = d.fields.firstOrNull { it.key == "value" }
         val v = f?.let { part.values["value"] ?: it.default }
-        return when { d.units[0].pins.any { it.name.isNotEmpty() } && v == null -> ""; v == null || f == null -> d.name; f.unit == "text" -> v.replace(Regex("\\s+"), " ").let { if (it.length > 26) it.take(24) + "…" else it }
+        return when { f?.unit == "text" && v != null && Units.parse(v) != null && d.units[0].pins.size == 2 && part.definition.v in setOf("vsource", "isource") -> spaced(v, if (part.definition.v == "vsource") "V" else "A")
+            d.units[0].pins.any { it.name.isNotEmpty() } && v == null -> ""; v == null || f == null -> d.name; f.unit == "text" -> v.replace(Regex("\\s+"), " ").let { if (it.length > 26) it.take(24) + "…" else it }
             v.startsWith("{") || f.unit in setOf("", "V/V", "A/A") || v.isEmpty() || !v.last().isLetter() && v.any { it.isLetter() } -> v // "4k7" already says it all
-            else -> (if (v.endsWith("u")) v.dropLast(1) + "µ" else v) + if (v.last().isLetter()) f.unit else " " + f.unit }
+            else -> spaced(v, f.unit) }
     }
+    /** "47k" with "Ω" becomes "47 kΩ". */
+    private fun spaced(v: String, unit: String): String { val n = v.trim().trimEnd { it.isLetter() || it == 'µ' }; val p = v.trim().substring(n.length); return "$n " + (if (p == "u") "µ" else if (p.lowercase() == "meg") "M" else p) + if (p.endsWith(unit)) "" else unit }
 
     fun extents(p: Project, sheet: SheetId): Box? {
         val s = p.schematic
@@ -118,9 +121,9 @@ class SchematicDrawing(private val lib: PartSource) {
                 val side = u.pins.any { q -> val (x, _) = y.place.at(q.x.toDouble(), q.y.toDouble()); x >= b.x1 - 0.01 && x > y.place.at.x + 2 }
                 val pinOnTop = u.pins.any { q -> val (x, y1) = y.place.at(q.x.toDouble(), q.y.toDouble()); y1 <= b.y0 + 0.01 && abs(x - b.cx) < 1 }
                 if (side && pinOnTop) { pen.text(b.cx + 0.9, b.y0 + 0.1, ref, ink(item, Ink.REF), 1.1, -1); pen.text(b.cx + 0.9, b.y0 + 1.3, value, Ink.VALUE, 1.0, -1) }
-                else if (side) { pen.text(b.cx, b.y0 - 1.9, ref, ink(item, Ink.REF), 1.1); pen.text(b.cx, b.y0 - 0.6, value, Ink.VALUE, 1.0) }
+                else if (side) { pen.text(b.cx, b.y0 - 2.2, ref, ink(item, Ink.REF), 1.1); pen.text(b.cx, b.y0 - 0.95, value, Ink.VALUE, 1.0) }
                 else { pen.text(b.x1 + 0.5, b.cy - 0.7, ref, ink(item, Ink.REF), 1.1, -1); pen.text(b.x1 + 0.5, b.cy + 0.7, value, Ink.VALUE, 1.0, -1) } }
-            else { pen.text(b.cx, b.y0 - 1.9, ref, ink(item, Ink.REF), 1.1); pen.text(b.cx, b.y0 - 0.6, value, Ink.VALUE, 1.0) }
+            else { pen.text(b.cx, b.y0 - 2.2, ref, ink(item, Ink.REF), 1.1); pen.text(b.cx, b.y0 - 0.95, value, Ink.VALUE, 1.0) }
         }
         for (l in s.labels) if (l.sheet == sheet && Item.L(l.id) !in skip && seen(labelBox(l).grow(2.0))) label(l, pen, if (Item.L(l.id) in selected) Ink.SELECTED else Ink.NET, detail)
         if (detail > 0) for (d in s.directives) if (d.sheet == sheet && Item.D(d.id) !in skip && seen(noteBox(d))) d.text.lines().forEachIndexed { i, t -> pen.text(d.at.x.toDouble(), d.at.y + i * 1.5, t, if (Item.D(d.id) in selected) Ink.SELECTED else Ink.NOTE, 1.1, -1) }
