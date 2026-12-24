@@ -32,4 +32,6 @@ ngspice's archive also contains example circuits and manufacturers' models. None
 - The wire, ground, supply, mirror and bus icons.
 - Example circuits.
 
+KiCad's symbol library was used on the build machine to compare pin numbers (`tools/check_pinouts.py`). Only the list of part names that agree is in the app; no KiCad file is.
+
 LTspice, CRUMB and KiCad were references for which features matter. None of their code, artwork, icons or model files are here. "LTspice" is a trademark of Analog Devices and is mentioned only to say which files can be imported.

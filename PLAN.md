@@ -371,91 +371,96 @@ Built top to bottom within each run. `[T]` means final confirmation needs the ta
 ### RUN 1: Draw and simulate
 
 **1A. Prove the risky parts**
-- [ ] 1.01 Gradle project, all modules, version catalogue, one-command build and test
-- [ ] 1.02 DECISIONS.md, PROGRESS.md and THIRD_PARTY.md started
-- [ ] 1.03 Experiment: ngspice built for Linux and arm64; RC circuit correct on both
-- [ ] 1.04 Experiment: ngspice inside the `:sim` process in an APK; forced crash leaves the app running `[T]`
-- [ ] 1.05 Experiment: XSPICE models load; `save none` run stays flat in memory; `EXTERNAL` source changes mid-run
-- [ ] 1.06 Experiment: Filament breadboard with 830 holes and 100 parts, with frame-time report `[T]`
-- [ ] 1.07 Diagnostics screen that runs benchmarks and shares a text report
+- [x] 1.01 Gradle project, all modules, version catalogue, one-command build and test
+- [x] 1.02 DECISIONS.md, PROGRESS.md and THIRD_PARTY.md started
+- [x] 1.03 Experiment: ngspice built for Linux and arm64; RC circuit correct on both
+- [x] 1.04 Experiment: ngspice inside the `:sim` process in an APK; forced crash leaves the app running `[T]`
+- [x] 1.05 Experiment: XSPICE models load; `save none` run stays flat in memory; `EXTERNAL` source changes mid-run
+- [ ] 1.06 Experiment: Filament breadboard with 830 holes and 100 parts, with frame-time report `[T]` *(moved to the start of Run 2: it needs a real graphics chip; see DECISIONS 20)*
+- [x] 1.07 Diagnostics screen that runs benchmarks and shares a text report
 
 **1B. Foundation**
-- [ ] 1.08 Shared circuit model for all three views, including hierarchy and parameters
-- [ ] 1.09 Unit parser: 4k7, 100n, 1meg, 2.2u, µ; ambiguity warnings for `M` and `F`
-- [ ] 1.10 Expressions such as `{R*2}`, with circular-reference detection
-- [ ] 1.11 Undo and redo across every view
-- [ ] 1.12 Project file: save, load, validate, migrate; format documented
-- [ ] 1.13 Autosave, 5 kept versions, crash recovery
-- [ ] 1.14 Netlist comparison, tested with hand-built mismatches
+- [x] 1.08 Shared circuit model for all three views, including hierarchy and parameters
+- [x] 1.09 Unit parser: 4k7, 100n, 1meg, 2.2u, µ; ambiguity warnings for `M` and `F`
+- [x] 1.10 Expressions such as `{R*2}`, with circular-reference detection
+- [x] 1.11 Undo and redo across every view
+- [x] 1.12 Project file: save, load, validate, migrate; format documented
+- [x] 1.13 Autosave, 5 kept versions, crash recovery
+- [x] 1.14 Netlist comparison, tested with hand-built mismatches
 
 **1C. Design system and shell**
-- [ ] 1.15 Tokens: colour, type, spacing, motion; Inter font; light and dark
-- [ ] 1.16 Component gallery: segmented control, floating bars, grouped lists, bottom sheets, context menus, large titles, keypad
-- [ ] 1.17 Interruptible spring motion, reduced-motion option, adjustable text size, haptics `[T]`
-- [ ] 1.18 Home: grid, live thumbnails, search, folders, templates, import, share
-- [ ] 1.19 Project shell: view switcher, library left, inspector right, phone bottom sheets
-- [ ] 1.20 Settings and licence screen
+- [x] 1.15 Tokens: colour, type, spacing, motion; Inter font; light and dark
+- [x] 1.16 Component gallery: segmented control, floating bars, grouped lists, bottom sheets, context menus, large titles, keypad
+- [x] 1.17 Interruptible spring motion, reduced-motion option, adjustable text size, haptics `[T]` *(built; feel to be confirmed on the tablet)*
+- [x] 1.18 Home: grid, live thumbnails, search, folders, templates, import, share
+- [x] 1.19 Project shell: view switcher, library left, inspector right, phone bottom sheets
+- [x] 1.20 Settings and licence screen
 
 **1D. Part library**
-- [ ] 1.21 Part definition format with symbol, model, 3D, footprint, pinout, ratings, datasheet link
-- [ ] 1.22 Pin-map test covering every part
-- [ ] 1.23 Passives: R, L, C with parasitics, coupled inductors, transformers, potentiometer
-- [ ] 1.24 Diodes, Zeners, LEDs, bridge rectifier; BJT, JFET, MOSFET
-- [ ] 1.25 Op-amps, comparators, regulators, 555
-- [ ] 1.26 Switches, relays, transmission lines, controlled and behavioural sources
-- [ ] 1.27 Logic gates, flip-flops, counters, ADC and DAC bridges
-- [ ] 1.28 Search by name, value, category, package; favourites, recents, custom parts, badges
-- [ ] 1.29 Pinouts checked against datasheets, with source recorded
+- [x] 1.21 Part definition format with symbol, model, 3D, footprint, pinout, ratings, datasheet link
+- [x] 1.22 Pin-map test covering every part
+- [x] 1.23 Passives: R, L, C with parasitics, coupled inductors, transformers, potentiometer
+- [x] 1.24 Diodes, Zeners, LEDs, bridge rectifier; BJT, JFET, MOSFET
+- [x] 1.25 Op-amps, comparators, regulators, 555
+- [x] 1.26 Switches, relays, transmission lines, controlled and behavioural sources
+- [x] 1.27 Logic gates, flip-flops, counters, ADC and DAC bridges
+- [x] 1.28 Search by name, value, category, package; favourites, recents, custom parts, badges
+- [ ] 1.29 Pinouts checked against datasheets, with source recorded *(open: compared with a second source instead, because the datasheet sites cannot be reached from the build machine; 58 are unchecked, see PARTS.md)*
 
 **1E. Schematic editor**
-- [ ] 1.30 Canvas: pan, zoom, grid, culling, level of detail
-- [ ] 1.31 Place, drag, snap, rotate, mirror, copy, multi-select, align
-- [ ] 1.32 Wires with right-angle routing, junctions, rubber-banding
-- [ ] 1.33 Net labels, power and ground symbols, buses
-- [ ] 1.34 Hierarchical sheets and reusable sub-circuits
-- [ ] 1.35 Engineering keypad and inspector editing
-- [ ] 1.36 SPICE directives as text on the schematic
-- [ ] 1.37 ERC: floating nodes, missing ground, shorted sources, unconnected pins, duplicate names; plain explanation, tap to jump
-- [ ] 1.38 Stylus: wire drawing, hover preview, palm rejection `[T]`
-- [ ] 1.39 Keyboard shortcuts; two- and three-finger undo and redo with visible buttons
-- [ ] 1.40 Export netlist, PNG, SVG, PDF
-- [ ] 1.41 Import SPICE netlists, listing what was not converted
+- [x] 1.30 Canvas: pan, zoom, grid, culling, level of detail
+- [x] 1.31 Place, drag, snap, rotate, mirror, copy, multi-select, align
+- [x] 1.32 Wires with right-angle routing, junctions, rubber-banding
+- [x] 1.33 Net labels, power and ground symbols, buses
+- [x] 1.34 Hierarchical sheets and reusable sub-circuits
+- [x] 1.35 Engineering keypad and inspector editing
+- [x] 1.36 SPICE directives as text on the schematic
+- [x] 1.37 ERC: floating nodes, missing ground, shorted sources, unconnected pins, duplicate names; plain explanation, tap to jump
+- [x] 1.38 Stylus: wire drawing, hover preview, palm rejection `[T]` *(built; feel to be confirmed on the tablet)*
+- [x] 1.39 Keyboard shortcuts; two- and three-finger undo and redo with visible buttons
+- [x] 1.40 Export netlist, PNG, SVG, PDF
+- [x] 1.41 Import SPICE netlists, listing what was not converted
 
 **1F. Simulation**
-- [ ] 1.42 Netlist writer, tested against reference files
-- [ ] 1.43 Job queue, progress, cancel, service restart after a crash
-- [ ] 1.44 `.op` with voltages and currents on the schematic
-- [ ] 1.45 `.tran`, `.ac`, `.dc` including nested sweeps
-- [ ] 1.46 `.noise`, `.tf`, `.pz`, `.sens`
-- [ ] 1.47 `.four`, FFT, THD
-- [ ] 1.48 `.meas` results table
-- [ ] 1.49 `.step` for parameters, temperature and models, overlaid
-- [ ] 1.50 Monte Carlo and worst case
-- [ ] 1.51 Loop gain and phase margin
-- [ ] 1.52 `.param .ic .nodeset .temp .options .model .subckt .lib .include`
-- [ ] 1.53 Sources: DC, sine, pulse, PWL, exponential, FM, AC, behavioural
-- [ ] 1.54 WAV input and output
-- [ ] 1.55 Guided analysis forms with two-way SPICE command editing
-- [ ] 1.56 Model import (.lib .mod .sub .cir), visual pin mapping, LTspice mode, unsupported list
-- [ ] 1.57 Error translation with raw log
-- [ ] 1.58 "Simplified model" notice wherever an ideal or typical model affects the result
+- [x] 1.42 Netlist writer, tested against reference files
+- [x] 1.43 Job queue, progress, cancel, service restart after a crash
+- [x] 1.44 `.op` with voltages and currents on the schematic
+- [x] 1.45 `.tran`, `.ac`, `.dc` including nested sweeps
+- [x] 1.46 `.noise`, `.tf`, `.pz`, `.sens`
+- [x] 1.47 `.four`, FFT, THD
+- [x] 1.48 `.meas` results table
+- [x] 1.49 `.step` for parameters, temperature and models, overlaid
+- [x] 1.50 Monte Carlo and worst case
+- [x] 1.51 Loop gain and phase margin
+- [x] 1.52 `.param .ic .nodeset .temp .options .model .subckt .lib .include`
+- [x] 1.53 Sources: DC, sine, pulse, PWL, exponential, FM, AC, behavioural
+- [x] 1.54 WAV input and output
+- [x] 1.55 Guided analysis forms with two-way SPICE command editing
+- [x] 1.56 Model import (.lib .mod .sub .cir), visual pin mapping, LTspice mode, unsupported list
+- [x] 1.57 Error translation with raw log
+- [x] 1.58 "Simplified model" notice wherever an ideal or typical model affects the result
 
 **1G. Waveform viewer**
-- [ ] 1.59 Tap wire for voltage, tap part for current, long-press for power
-- [ ] 1.60 Multiple panes, linked zoom, pinch, pan, log and dB axes
-- [ ] 1.61 Two cursors: time, value, difference, slope, frequency
-- [ ] 1.62 Expressions: arithmetic, derivative, integral, average, RMS
-- [ ] 1.63 Bode plot with phase and group delay
-- [ ] 1.64 FFT windows, X-Y plots
-- [ ] 1.65 Overlay earlier runs
-- [ ] 1.66 Point reduction keeping the minimum and maximum of every pixel column; one-sample-glitch test
-- [ ] 1.67 Export CSV, PNG, SVG
+- [x] 1.59 Tap wire for voltage, tap part for current, long-press for power
+- [x] 1.60 Multiple panes, linked zoom, pinch, pan, log and dB axes
+- [x] 1.61 Two cursors: time, value, difference, slope, frequency
+- [x] 1.62 Expressions: arithmetic, derivative, integral, average, RMS
+- [x] 1.63 Bode plot with phase and group delay
+- [x] 1.64 FFT windows, X-Y plots
+- [x] 1.65 Overlay earlier runs
+- [x] 1.66 Point reduction keeping the minimum and maximum of every pixel column; one-sample-glitch test
+- [x] 1.67 Export CSV, PNG, SVG
 
 **1H. Close Run 1**
-- [ ] 1.68 Analog examples: RC filter, RLC resonance, rectifier, 5 V supply, common-emitter, op-amp filter, electret preamp, 555 blinker, logic counter
-- [ ] 1.69 Acceptance tests: RC, RLC, 555, bridge, against theory and desktop ngspice
-- [ ] 1.70 200-part schematic benchmark `[T]`
-- [ ] 1.71 APK, user guide part 1, install commands, hand-test list
+- [x] 1.68 Analog examples: RC filter, RLC resonance, rectifier, 5 V supply, common-emitter, op-amp filter, electret preamp, 555 blinker, logic counter
+- [x] 1.69 Acceptance tests: RC, RLC, 555, bridge, against theory and desktop ngspice
+- [ ] 1.70 200-part schematic benchmark `[T]` *(built into Settings > Check this device; waiting for the figures from the Xiaomi Pad 7)*
+- [x] 1.71 APK, user guide part 1, install commands, hand-test list
+
+Added on request:
+- [x] 1.72 Customisable colours: ready-made and your own, in light and dark
+- [x] 1.73 The larger library of `docs/SPEC-10-LIBRARY.md`: all of 10.2, and models and symbols for 10.3 to 10.6, tracked in PARTS.md (14 serial or programmable parts are drawing-only until Run 2)
+- [x] 1.74 Layout checked at the Xiaomi Pad 7 screen shape
 
 ### RUN 2: Build and program
 

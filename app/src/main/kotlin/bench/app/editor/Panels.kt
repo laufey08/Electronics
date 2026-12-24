@@ -57,7 +57,7 @@ fun qualityNote(q: ModelQuality) = when (q) { ModelQuality.MANUFACTURER -> "Publ
 private val KeyboardOptionsSearch = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search)
 
 @Composable private fun PartRow(d: PartDefinition, fav: Boolean, onFav: () -> Unit, onPick: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClick = onPick).padding(start = Space.m), Arrangement.spacedBy(Space.m), Alignment.CenterVertically) {
-    SymbolPreview(d.units[0], Modifier.size(44.dp)); Column(Modifier.weight(1f)) { Txt(d.name, Bench.t.head, max = 1); Txt(d.description.ifEmpty { d.category }, Bench.t.small, Bench.c.ink2, max = 2) }
+    SymbolPreview(d.units[0], Modifier.size(44.dp)); Column(Modifier.weight(1f)) { Txt(d.name, Bench.t.head, max = 1); Txt(d.description.ifEmpty { d.category }, Bench.t.small, Bench.c.ink2, max = 2); if (d.spice != null) Txt("Simulate", Bench.t.smallStrong, Bench.c.accent) }
     IconBtn(Glyph.STAR, if (fav) "Remove ${d.name} from favourites" else "Add ${d.name} to favourites", tint = if (fav) Bench.c.select else Bench.c.ink2.copy(alpha = 0.6f), fill = fav, onClick = onFav) }
 
 @Composable private fun MyPartRow(p: SavedPart, d: PartDefinition, onDrop: () -> Unit, onPick: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClick = onPick).padding(start = Space.m), Arrangement.spacedBy(Space.m), Alignment.CenterVertically) {
