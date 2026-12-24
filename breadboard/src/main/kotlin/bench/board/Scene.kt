@@ -6,6 +6,8 @@ import kotlin.math.*
 /** What can be touched on the bench. */
 sealed interface Thing { data class OfProbe(val id: String) : Thing; data class OfPart(val id: PartId) : Thing; data class OfWire(val id: String) : Thing; data class OfBoard(val id: String) : Thing; data class OfNote(val id: String) : Thing }
 
+/** Where a probe is, and the [lead] it needs when its tip cannot reach the hole. */
+class Pen(val at: M4, val lead: List<V3> = emptyList())
 /** Everything to be drawn for one thing. */
 class Drawn(val thing: Thing, val pieces: List<Piece>)
 
@@ -33,10 +35,19 @@ class Scene(private val project: Project, private val lib: PartSource) {
         for (d in layout.boards) { x += (d.x + d.type.left) * PITCH; x += (d.x + d.type.right) * PITCH; z += (d.y + d.type.back) * PITCH; z += (d.y + d.type.front) * PITCH }
         for (p in layout.parts) { val s = project.circuit.parts[p.part]?.let(placer::shape)?.takeIf { it.legs is Free } ?: continue; val (w, d) = if (p.rot % 2 == 0) s.size.x to s.size.z else s.size.z to s.size.x; y = max(y, s.size.y); x += p.x * PITCH - w / 2; x += p.x * PITCH + w / 2; z += p.y * PITCH - d / 2; z += p.y * PITCH + d / 2 }
         return V3(x.min(), 0f, z.min()) to V3(x.max(), y, z.max()) }
-    /** A pen that stands in its hole and leans away from the person, so that it hides little. */
-    fun probes() = layout.probes.mapNotNull { p -> placer.end(p.at)?.let { at -> Drawn(Thing.OfProbe(p.id), listOf(Piece("probe-${p.id}", M4.move(at) * M4.turnY(-0.5f - 0.35f * PROBES.keys.indexOf(p.id)) * M4.turnZ(-0.5f)) { val c = PROBES[p.id] ?: 0x888888
-        tin(); lathe(0f to -2f, 0.35f to 0f, 0.5f to 4f, 0f to 4f, steps = 10); plastic(c, 0.4f); lathe(0.9f to 3.6f, 1.9f to 5.5f, 1.9f to 8f, 1.5f to 9f, 1.5f to 24f, 0.9f to 26f, 0f to 26f, steps = 20); plastic(0x1B1C1F); lathe(2.4f to 7.6f, 2.4f to 8.6f, 0f to 8.6f, steps = 20) })) } }
+    /** How each probe stands: in its hole, leaning away from the person so that it hides little. Where a part, a wire or another probe is in the way it leans elsewhere, or goes into the next hole of the same strip, as a hand would do. If all that fails it holds on to a thin lead that comes up from the hole. */
+    val pens: Map<String, Pen> by lazy { val done = LinkedHashMap<String, Pen>(); val wires by lazy { layout.jumpers.mapNotNull(::path) }; fun line(m: M4) = (4..26 step 2).map { m.point(V3(0f, it.toFloat(), 0f)) }
+        for (p in layout.probes) { val yaw = -0.5f - 0.35f * PROBES.keys.indexOf(p.id); val holes = (listOf(p.at) + if (p.at.board.startsWith(ON_TABLE)) emptyList() else placer.siblings(p.at)).mapNotNull(placer::end).take(5); if (holes.isEmpty()) continue; var best = M4.ONE; var least = Float.MAX_VALUE
+            val stands = holes.flatMapIndexed { i, at -> LEANS.map { (tilt, turn, odd) -> (i * 0.5f + odd) to M4.move(at) * M4.turnY(yaw + turn) * M4.turnZ(-tilt) } }.sortedBy { it.first }
+            for ((odd, m) in stands) { if (least <= odd) break; val l = line(m); var c = odd + solid.pen(m) * 20; if (c < least) c += 6 * done.values.count { o -> line(o.at).any { a -> l.any { (a - it).length < 4.5f } } }; if (c < least) c += 3 * wires.count { w -> (1 until w.size).any { i -> val n = ceil((w[i] - w[i - 1]).length).toInt().coerceAtLeast(1); (0..n).any { k -> val q = lerp(w[i - 1], w[i], k / n.toFloat()); l.any { (q - it).length < 2.6f } } } }; if (c < least) { least = c; best = m } }
+            val free = if (solid.pen(best) == 0f) null else (4..44 step 4).firstNotNullOfOrNull { up -> holes.firstNotNullOfOrNull { solid.stalk(it, up.toFloat()) }?.let { s -> LEANS.map { (tilt, turn) -> M4.move(s.last()) * M4.turnY(yaw + turn) * M4.turnZ(-tilt) }.firstOrNull { solid.pen(it) == 0f }?.let { Pen(it, s) } } }
+            // A body that sits right on the hole leaves only another place on the same wire.
+            val far = if (free != null || solid.pen(best) == 0f) null else { val o = placer.end(p.at)!!; project.touching(p.at, lib).asSequence().filter { !placer.taken(it) }.mapNotNull(placer::end).sortedBy { (it - o).length }.firstNotNullOfOrNull { at -> LEANS.map { (tilt, turn) -> M4.move(at) * M4.turnY(yaw + turn) * M4.turnZ(-tilt) }.firstOrNull { solid.pen(it) == 0f }?.let { Pen(it) } } }
+            done[p.id] = free ?: far ?: Pen(best) }; done }
+    fun probes() = layout.probes.mapNotNull { p -> pens[p.id]?.let { pen -> Drawn(Thing.OfProbe(p.id), listOf(Piece("probe-${p.id}", pen.at) { val c = PROBES[p.id] ?: 0x888888
+        tin(); lathe(0f to -2f, 0.35f to 0f, 0.5f to 4f, 0f to 4f, steps = 10); plastic(c, 0.4f); lathe(0.9f to 3.6f, 1.9f to 5.5f, 1.9f to 8f, 1.5f to 9f, 1.5f to 24f, 0.9f to 26f, 0f to 26f, steps = 20); plastic(0x1B1C1F); lathe(2.4f to 7.6f, 2.4f to 8.6f, 0f to 8.6f, steps = 20) }) + if (pen.lead.isEmpty()) emptyList() else listOf(Piece("lead-${p.id}-${pen.lead.hashCode()}") { val l = pen.lead; tin(); tube(listOf(l[0] - V3(0f, 3f, 0f), l[0] + V3(0f, 0.1f, 0f), l[1] + V3(0f, 0.2f, 0f)), 0.3f); plastic(PROBES[p.id] ?: 0x888888, 0.4f); tube(l.drop(1), 0.5f); tin(); tube(listOf(l[l.size - 2], l.last() + V3(0f, 0.6f, 0f)), 0.3f) })) } }
     fun all() = boards() + parts() + wires() + probes()
+    private companion object { /** Ways for a probe to lean: how far from upright, turned how far from its own direction, and how odd that looks. */ val LEANS = listOf(0.5f, 0.3f, 0.7f, 0.9f, 1.1f, 0.12f).flatMap { t -> (-7..8).map { Triple(t, it * PI_F / 8, abs(it) * 0.12f + abs(t - 0.5f) * 1.2f) } } }
 }
 fun wire(path: List<V3>, colour: Int): Piece = Piece("wire-$colour-" + path.first().let { "${it.x},${it.y},${it.z}" } + path.last().let { "-${it.x},${it.y},${it.z}" } + "-${path.hashCode()}") {
     val n = path.size; tin(); for ((a, b) in listOf(path[0] to path[1], path[n - 1] to path[n - 2])) tube(listOf(a - V3(0f, 3f, 0f), a + V3(0f, 0.1f, 0f), b + V3(0f, 0.2f, 0f)), 0.32f); plastic(WIRES[colour.mod(WIRES.size)].second, 0.38f); tube(path.subList(1, n - 1).let { listOf(it.first() - V3(0f, 1f, 0f)) + it + (it.last() - V3(0f, 1f, 0f)) }, 0.62f, 10) }

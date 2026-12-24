@@ -94,7 +94,7 @@ private val LOUPE = 168.dp
             if (b.held == null) for (g in b.project.circuit.groups) { if (!g.named && b.m.group != g) continue; val s = g.parts.flatMap(b.picker::box).mapNotNull(o::screen); if (s.isEmpty()) continue; val back = if (g.color == 0) c.ink2 else Color(0xFF000000.toInt() or g.color); plate(text, type, g.name, Offset((s.minOf { it.x } + s.maxOf { it.x }) / 2, s.minOf { it.y }), back, if (g.color != 0 && back.luminance() > 0.4f) Color.Black else Color.White, 12.dp) }
             b.frame?.let { r -> drawRect(c.select.copy(alpha = 0.12f), r.topLeft, r.size); drawRect(c.select, r.topLeft, r.size, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))) }
             // Names beside the probes, because colours alone do not tell everybody which is which.
-            for (p in b.project.breadboard.probes) b.placer.end(p.at)?.let { a -> dot(a, 0.5f, Color(0xFF000000.toInt() or (PROBES[p.id] ?: 0))) }
+            for ((id, a) in b.picker.tips) dot(a, 0.5f, Color(0xFF000000.toInt() or (PROBES[id] ?: 0)))
             b.jumper?.takeIf { b.held == null }?.let { j -> for (h in listOf(j.a, j.b)) b.placer.end(h)?.let { dot(it, 0.7f, c.select, true) } }
  }
         // The finger hides exactly what matters, so the spot under it is shown enlarged in the corner it is not in.

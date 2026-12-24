@@ -111,9 +111,12 @@ class Placer(private val project: Project, private val lib: PartSource) {
         val posts = layout.parts.flatMap { b -> if (b.leads.values.firstOrNull()?.board?.startsWith(ON_TABLE) != true) emptyList() else b.leads.values.map { h -> val p = postAt(b, h)!!; h to hypot(p.x / PITCH - x, p.z / PITCH - z) * 0.6f } }
         return (holes + posts).filter { it.second <= reach }.minByOrNull { it.second }?.first
     }
+    fun taken(h: Hole) = h in bench.used || bench.cell(h) in every
     /** The free hole nearest to a taken one that is the same piece of metal. */
-    fun beside(h: Hole, except: String? = null): Hole? { val b = layout.boards.firstOrNull { it.id == h.board } ?: return null; val s = b.strip(h); val c = b.cell(h)
-        return b.type.rows.flatMap { r -> (1..b.type.columns).map { Hole(b.id, r, it) } }.filter { b.strip(it) == s && (it !in bench.used || bench.used[it] == except) && b.cell(it) !in every }.minByOrNull { val d = b.cell(it) - c; abs(d.x) + abs(d.z) } }
+    fun beside(h: Hole, except: String? = null): Hole? = siblings(h, except).firstOrNull()
+    /** Every free hole of the same metal, the nearest first. */
+    fun siblings(h: Hole, except: String? = null): List<Hole> { val b = layout.boards.firstOrNull { it.id == h.board } ?: return emptyList(); val s = b.strip(h); val c = b.cell(h)
+        return b.type.rows.flatMap { r -> (1..b.type.columns).map { Hole(b.id, r, it) } }.filter { b.strip(it) == s && (it !in bench.used || bench.used[it] == except) && b.cell(it) !in every }.sortedBy { val d = b.cell(it) - c; abs(d.x) + abs(d.z) } }
     private fun postAt(b: BbPart, h: Hole): V3? { val part = circuit.parts[b.part] ?: return null; val s = shape(part) ?: return null; val i = pads(lib.of(circuit, part)!!.physical(part)).indexOf(h.row); return (s.legs as? Free)?.posts?.getOrNull(i)?.let { pose(b).point(it) } }
     fun pose(b: BbPart) = pose(b, null)
     /** Where the shape's own middle or first pin goes. [holes] overrides the leads while a part is being dragged. */

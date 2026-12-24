@@ -35,4 +35,13 @@ class ClipTest {
                 val off = astray(wire(path, 0), listOf(path.first(), path.last())); val deep = (path.zipWithNext().drop(1).dropLast(1)).maxOf { (a, b) -> (0..8).maxOf { o.depth(lerp(a, b, it / 8f), 0.6f) } }; val bare = (0..10).maxOf { o.depth(lerp(path[0], path[1], it / 10f), 0.3f) }
                 if (off > 0.45f || deep > 0.05f || bare > 0.05f) bad += "$id turned $rot, hole ${cx - at[0].x},${cz - at[0].z} from pin 1: %.1f beside the hole, wire %.1f and tip %.1f deep in it".format(off, deep, bare) } }
         println("$n wires, ${bad.size} bad\n" + bad.take(60).joinToString("\n")); assertTrue(n > 500); assertEquals(0, bad.size) }
+
+    @Test fun `a probe leans clear of the parts, the wires and the other probes`() { val ed = BoardEditor(lib); val bad = ArrayList<String>(); var n = 0
+        fun check(p: Project, name: String) { val o = Obstacles(p, lib); val s = Scene(p, lib); val paths = p.breadboard.jumpers.map { s.path(it)!! }; for (d in s.probes()) { n++; val piece = d.pieces[0]; val m = Mesher().apply(piece.build).build(); val end = piece.at.point(V3(0f, 0f, 0f)); val v = m.positions
+            val pts = (0 until v.size / 3).map { piece.at.point(V3(v[it * 3], v[it * 3 + 1], v[it * 3 + 2])) }.filter { (it - end).length > 3f }; val deep = pts.maxOf { o.depth(it, 0f) }
+            val axis = (4..26).map { piece.at.point(V3(0f, it.toFloat(), 0f)) }; val wire = paths.minOfOrNull { w -> w.zipWithNext().minOf { (a, b) -> (0..8).minOf { k -> axis.minOf { (it - lerp(a, b, k / 8f)).length } } } } ?: 9f; if (deep > 0.15f || wire < 1.4f) bad += "$name ${p.said(p.breadboard.probes.first { Thing.OfProbe(it.id) == d.thing }.at)}: %.1f in ${pts.maxByOrNull { o.depth(it, 0f) }?.let { o.what(it, 0f) }}, wire at %.1f".format(deep, wire) } }
+        for (id in listOf("capacitor_electrolytic", "7805", "led_red", "potentiometer", "pushbutton", "NE555", "resistor", "crystal_16m", "2N3904", "arduino_nano")) for (rot in 0..3) { val (q, x) = ed.newPart(ed.addBoard(Project("t", "t"), BoardType.FULL), PartDefId(id)); val p = ed.place(q, Placer(q, lib).find(q.circuit.parts.getValue(x), 30f, 9f, rot)!!.also { if (!it.ok) continue })
+            for (h in p.breadboard.parts[0].leads.values) check(p.probe("CH1", h), "$id turned $rot") }
+        for (e in Examples.all) { val p = e.build(lib).withNets(lib); if (p.circuit.sheets.size > 1) continue; val q = Builder(lib).all(p); val leads = q.breadboard.parts.flatMap { it.leads.values }; for (k in 0 until leads.size step 7) check(q.probe("CH1", leads[k]).probe("CH2", leads[(k + 3) % leads.size]).probe("RED", leads[(k + 5) % leads.size]), e.id) }
+        println("$n probes, ${bad.size} bad\n" + bad.take(60).joinToString("\n")); assertTrue(n > 100); assertEquals(0, bad.size) }
 }

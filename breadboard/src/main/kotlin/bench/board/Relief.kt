@@ -11,7 +11,7 @@ internal class Relief(m: Mesh) {
             for (i in 0..n) for (k in 0..n - i) { val q = a + u * (i / n.toFloat()) + v * (k / n.toFloat()); val c = column(q.x, q.z); if (c < 0) continue; if (q.y < lo[c]) lo[c] = q.y; if (q.y > hi[c]) hi[c] = q.y } } }
     private fun column(x: Float, z: Float): Int { val i = floor((x - low.x) / GRID).toInt(); val k = floor((z - low.z) / GRID).toInt(); return if (i < 0 || k < 0 || i >= w || k >= d) -1 else k * w + i }
     /** How deep a ball is in the column it stands over. */
-    private fun depth(x: Float, y: Float, z: Float, r: Float): Float { val c = column(x, z); return if (c < 0 || hi[c] < lo[c]) 0f else min(hi[c] - (y - r), y + r - lo[c]) }
+    private fun depth(x: Float, y: Float, z: Float, r: Float): Float { val c = column(x, z); return if (c < 0 || hi[c] < lo[c]) 0f else min(hi[c] - (y - r), y + r - lo[c]).coerceAtLeast(0f) }
     fun depth(p: V3, r: Float): Float { if (p.x < low.x - r || p.x > high.x + r || p.z < low.z - r || p.z > high.z + r || p.y < low.y - r || p.y > high.y + r) return 0f
         return max(depth(p.x, p.y, p.z, r), max(max(depth(p.x - r, p.y, p.z, 0f), depth(p.x + r, p.y, p.z, 0f)), max(depth(p.x, p.y, p.z - r, 0f), depth(p.x, p.y, p.z + r, 0f)))) }
     companion object { private const val GRID = 0.5f; private val known = java.util.concurrent.ConcurrentHashMap<String, Relief>(); fun of(p: Piece) = known.getOrPut(p.key) { Relief(Mesher().apply(p.build).build()) } }
@@ -32,7 +32,7 @@ class Obstacles private constructor(private val bodies: List<Body>) {
     /** Parts that are inside each other, by more than bodies give way. */
     fun merged(): List<String> = bodies.flatMap { a -> bodies.filter { it.part != a.part && (it.mid - a.mid).let { d -> d dot d < (it.reach + a.reach).pow(2) } }.mapNotNull { b -> val m = a.r.points; val to = a.at; val deep = (m.indices step 3).maxOf { i -> val p = to.point(V3(m[i], m[i + 1], m[i + 2])); depth(b, p + (a.mid - p).unit() * 0.4f, 0f) }; if (deep > 0.5f) "%.1f mm: ${a.name} in ${b.name}".format(deep) else null } }
     /** How much of a path is inside bodies. The ends are in their holes, and do not count. [enough] stops the search early. */
-    private fun clash(path: List<V3>, near: List<Body>, enough: Float, step: Float = 0.6f): Float { var sum = 0f; for (i in 1 until path.size - 2) { val a = path[i]; val b = path[i + 1]; val n = ceil((b - a).length / step).toInt().coerceAtLeast(1); for (k in 0 until n) { val p = lerp(a, b, k / n.toFloat()); for (o in near) sum += depth(o, p, 0.62f).coerceAtLeast(0f); if (sum > enough) return sum } }; return if (sum == 0f && step > 0.3f) clash(path, near, enough, 0.2f) else sum }
+    private fun clash(path: List<V3>, near: List<Body>, enough: Float, step: Float = 0.6f): Float { var sum = 0f; for (i in 1 until path.size - 2) { val a = path[i]; val b = path[i + 1]; val n = ceil((b - a).length / step).toInt().coerceAtLeast(1); for (k in 0 until n) { val p = lerp(a, b, k / n.toFloat()); for (o in near) sum += depth(o, p, 0.62f); if (sum > enough) return sum } }; return if (sum == 0f && step > 0.3f) clash(path, near, enough, 0.2f) else sum }
 
     /** Where the covered part of a wire starts, [lip] above its hole. Next to a body that hangs over the hole, the bare tip is bent away from it. Null when a body leaves no way at all. */
     private fun exit(a: V3, lip: Float, near: List<Body>, /** Bend it at least so many half millimetres. */ least: Int = 0): V3? { val p = a + V3(0f, lip, 0f); fun free(q: V3, c: Float) = near.none { o -> depth(o, q, c) > 0 || depth(o, q + V3(0f, 1.6f, 0f), c) > 0 || (1..9).any { depth(o, lerp(a, q, it / 10f), 0.32f) > 0 } }
@@ -49,9 +49,15 @@ class Obstacles private constructor(private val bodies: List<Body>) {
     /** The same for a wire laid by hand: it keeps its course over the board, and goes up as far as it must. */
     fun route(a: V3, b: V3, j: Jumper): List<V3> { val p0 = exit(a, 1.6f, bodies) ?: (a + V3(0f, 1.6f, 0f)); val q0 = exit(b, 1.6f, bodies) ?: (b + V3(0f, 1.6f, 0f)); fun at(h: Float) = route(a, b, j.bends, h, p0, q0)
         var h = j.height.toFloat(); while (h < 60 && clash(at(h), bodies, 0f) > 0) h += 1.5f; return at(if (h >= 60) j.height.toFloat() else h) }
+    /** How much of a probe that stands like this is inside bodies. Its tip may touch the part it measures. */
+    fun pen(at: M4): Float { val end = at.point(V3(0f, 0f, 0f)); val near = bodies.filter { (it.mid - end).length < it.reach + 27f }; var sum = 0f; for ((y, r) in PEN) for (k in 0 until 12) { val p = at.point(V3(r * cos(k * PI_F / 6), y, r * sin(k * PI_F / 6))); for (o in near) sum += depth(o, p, 0f) }; return sum }
+    /** A thin lead straight up from a hole that a probe cannot reach by itself, [rise] high, or null when it would run into something. */
+    fun stalk(a: V3, rise: Float): List<V3>? { val p = exit(a, 2.2f, bodies) ?: return null; val way = listOf(a, p, p + V3(0f, rise / 2, 0f), p + V3(0f, rise, 0f)); return way.takeIf { clash(listOf(a) + way + way.last(), bodies, 0f) == 0f } }
     private fun cross(p: List<V3>, q: List<V3>): Boolean { for (i in 2 until p.size - 2) for (k in 2 until q.size - 2) { val d = p[i] - q[k]; if (d dot d < 1.7f) return true }; return false }
     private class Way(val side: Float, val up: Float, val out: Float)
     private companion object {
+        /** The thickness of a probe along its length. */ val PEN = (listOf(3f, 3.6f, 4.5f, 5.5f, 6.5f, 7.5f, 8f, 8.6f, 9f) + (10..26 step 2).map { it.toFloat() }).map { it to when { it < 3.6f -> 0.6f; it < 5f -> 1.6f; it < 7.5f -> 2f; it < 9.5f -> 2.6f; else -> 1.7f } }
+       
         fun bodies(b: BbPart, part: Part, project: Project, lib: PartSource, placer: Placer): List<Body> { val def = lib.of(project.circuit, part) ?: return emptyList(); val pose = placer.pose(b)
             return shapeOf(def, part).draw(Look(part, def, placer.span(b))).map { it.moved(pose) }.map { p -> val r = Relief.of(p); Body(p.at, b.part, "${part.refDes} ${p.key}", r, p.at.back(), p.at.point(lerp(r.low, r.high, 0.5f)), (r.high - r.low).length / 2) } }
         /** Other ways for a wire to go, the least odd first. */ val ways = listOf(1f, 1.5f, 2.2f, 3.2f, 4.5f).flatMap { u -> listOf(0f, 4f, -4f, 8f, -8f, 13f, -13f, 19f, -19f, 27f, -27f).flatMap { s -> listOf(0.12f, 0f, -0.15f).map { Way(s, u, it) } } }.sortedBy { (it.up - 1) * 9 + abs(it.side) * 0.9f + (0.12f - it.out) * 12 } }
