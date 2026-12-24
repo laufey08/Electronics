@@ -1,0 +1,4 @@
+<resources>
+    <color name="mat">#E9EFED</color>
+    <style name="Bench" parent="android:Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/mat</item><item name="android:windowLightStatusBar">true</item></style>
+</resources>

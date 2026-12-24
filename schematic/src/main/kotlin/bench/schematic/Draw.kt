@@ -158,16 +158,10 @@ class SchematicDrawing(private val lib: PartSource) {
         symbols.filter { it.sheet == sheet && r.holds(box(p, it)) }.map { Item.Sym(it.part, it.unit) } + wires.filter { it.sheet == sheet && r.holds(box(it.a, it.b)) }.map { Item.W(it.id) } +
             labels.filter { it.sheet == sheet && (it.at.x.toDouble() to it.at.y.toDouble()) in r }.map { Item.L(it.id) } + directives.filter { it.sheet == sheet && r.holds(noteBox(it)) }.map { Item.D(it.id) } + buses.filter { it.sheet == sheet && r.holds(box(it.a, it.b)) }.map { Item.B(it.id) } }.toSet()
 
-    /** The net a wire, label or pin belongs to. */
-    fun netAt(p: Project, sheet: SheetId, at: Pt): Net? {
-        // Ask the same code that builds the netlist, by adding a uniquely named probe label at the point.
-        val probe = "probe#here"; val q = p.copy(schematic = p.schematic.copy(labels = p.schematic.labels.filter { it.kind != LabelKind.BUS } + Label("probe", sheet, at, probe, LabelKind.NET)))
-        val nets = deriveNets(q.circuit, q.schematic, lib).values.filter { it.sheet == sheet }
-        val with = deriveNets(p.circuit, p.schematic, lib).values.filter { it.sheet == sheet }
-        val mine = nets.firstOrNull { it.name == probe }?.pins
-        if (mine != null && mine.isNotEmpty()) return with.firstOrNull { it.pins == mine } ?: with.firstOrNull { it.pins.containsAll(mine) }
-        return with.firstOrNull { n -> p.schematic.labels.any { l -> l.sheet == sheet && l.name.equals(n.name, true) && (l.at == at || p.schematic.wires.any { it.sheet == sheet && it.contains(l.at) && it.contains(at) }) } }
-    }
+    /** The net at any point of the drawing, also in the middle of a wire. */
+    fun netAt(p: Project, sheet: SheetId, at: Pt): Net? { val (nets, where) = netMap(p.circuit, p.schematic, lib); val w = where[sheet] ?: return null
+        return nets[w[at] ?: p.schematic.wires.firstOrNull { it.sheet == sheet && it.contains(at) }?.let { w[it.a] }] }
+    fun wireNets(p: Project, sheet: SheetId): Map<String, NetId> { val w = netMap(p.circuit, p.schematic, lib).second[sheet].orEmpty(); return p.schematic.wires.filter { it.sheet == sheet }.associate { it.id to w.getValue(it.a) } }
 }
 
 /** Writes the drawing as an SVG file. */

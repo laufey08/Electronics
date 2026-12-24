@@ -203,6 +203,17 @@ object ModelIndex {
         }
     }
 
+    /** LTspice saves in UTF-16 or Windows-1252, other tools in UTF-8. */
+    fun decode(b: ByteArray): String = when {
+        b.size > 1 && b[0] == 0xFF.toByte() && b[1] == 0xFE.toByte() -> String(b, 2, b.size - 2, Charsets.UTF_16LE)
+        b.size > 1 && b[0] == 0xFE.toByte() && b[1] == 0xFF.toByte() -> String(b, 2, b.size - 2, Charsets.UTF_16BE)
+        b.size > 3 && b[1] == 0.toByte() && b[3] == 0.toByte() -> String(b, Charsets.UTF_16LE)
+        else -> try { Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(b)).toString() } catch (e: java.nio.charset.CharacterCodingException) { String(b, charset("windows-1252")) }
+    }.removePrefix("\uFEFF")
+
+    /** Lines that LTspice understands and ngspice does not: its built-in logic and op-amp devices. */
+    fun unsupported(text: String): List<String> = DirectiveParser.lines(text).filter { l -> val w = l.substringBefore(' ').lowercase(); (w[0] == 'a' && "%" !in l && Regex("(?i)\\b(and|or|xor|schmitt\\w*|buf\\w*|inv|dflop|srflop|varistor|modulat\\w*|sampleholder|phasedet|counter|ota)\\b").containsMatchIn(l)) || w in setOf(".machine", ".wave", ".ferret", ".stimulus") }
+
     private fun defaultPins(e: Char) = when (e) { 'q' -> listOf("C", "B", "E"); 'm' -> listOf("D", "G", "S"); 'j', 'z' -> listOf("D", "G", "S"); 's' -> listOf("+", "-", "C+", "C-"); else -> listOf("+", "-") }
 
     fun kindOf(files: List<ImportedModel>, name: String): Char? =

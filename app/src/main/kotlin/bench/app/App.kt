@@ -1,0 +1,74 @@
+package bench.app
+
+import android.app.Application
+import android.content.Context
+import androidx.datastore.preferences.core.*
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.room.*
+import bench.app.design.*
+import bench.app.sim.SimClient
+import bench.library.PartLibrary
+import bench.model.*
+import bench.schematic.*
+import bench.sim.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.*
+import java.io.File
+
+@Entity(tableName = "projects") data class ProjectRow(@PrimaryKey val id: String, val name: String, val changed: Long, val folder: String? = null, val parts: Int = 0)
+@Dao interface ProjectDao {
+    @Query("SELECT * FROM projects ORDER BY changed DESC") fun all(): Flow<List<ProjectRow>>
+    @Query("SELECT * FROM projects WHERE id = :id") suspend fun get(id: String): ProjectRow?
+    @Upsert suspend fun put(row: ProjectRow)
+    @Query("DELETE FROM projects WHERE id = :id") suspend fun delete(id: String)
+    @Query("SELECT id FROM projects") suspend fun ids(): List<String>
+}
+@Database(entities = [ProjectRow::class], version = 1, exportSchema = false) abstract class Index : RoomDatabase() { abstract fun projects(): ProjectDao }
+
+private val Context.store by preferencesDataStore("settings")
+
+class Settings(private val context: Context) {
+    private val theme = stringPreferencesKey("theme"); private val scale = floatPreferencesKey("textScale"); private val still = booleanPreferencesKey("reduceMotion"); private val haptics = booleanPreferencesKey("haptics")
+    private val fav = stringSetPreferencesKey("favourites"); private val recent = stringPreferencesKey("recent"); private val folders = stringSetPreferencesKey("folders")
+    val look = context.store.data.map { Look(ThemeChoice.entries.firstOrNull { t -> t.name == it[theme] } ?: ThemeChoice.SYSTEM, it[scale] ?: 1f, it[still] ?: false, it[haptics] ?: true) }
+    val favourites = context.store.data.map { it[fav].orEmpty() }; val recents = context.store.data.map { it[recent].orEmpty().split("\n").filter { s -> s.isNotEmpty() } }; val folderNames = context.store.data.map { it[folders].orEmpty() }
+    suspend fun setLook(l: Look) { context.store.edit { it[theme] = l.theme.name; it[scale] = l.textScale; it[still] = l.reduceMotion; it[haptics] = l.haptics } }
+    suspend fun toggleFavourite(id: String) { context.store.edit { it[fav] = it[fav].orEmpty().let { s -> if (id in s) s - id else s + id } } }
+    suspend fun used(id: String) { context.store.edit { it[recent] = (listOf(id) + it[recent].orEmpty().split("\n").filter { s -> s.isNotEmpty() && s != id }).take(16).joinToString("\n") } }
+    suspend fun folder(name: String, add: Boolean) { context.store.edit { it[folders] = if (add) it[folders].orEmpty() + name else it[folders].orEmpty() - name } }
+}
+
+/** Everything that outlives a screen. */
+class Services(val context: Context, runner: DeckRunner? = null) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val library by lazy { PartLibrary.bundled() }
+    val editor by lazy { Editor(library) }; val drawing by lazy { SchematicDrawing(library) }
+    val dir = File(context.filesDir, "projects"); val store = ProjectStore(dir)
+    val index = Room.databaseBuilder(context, Index::class.java, "index").fallbackToDestructiveMigration(true).build().projects()
+    val settings = Settings(context)
+    val client = runner as? SimClient ?: if (runner == null) SimClient(context) else null
+    val simulator by lazy { Simulator(library, runner ?: client!!) }
+    /** One simulation at a time; others wait here in order. */
+    val queue = Mutex(); private val writing = Mutex()
+
+    fun thumb(id: String) = File(dir, "$id.png")
+
+    suspend fun save(p: Project, folder: String? = null) = withContext(Dispatchers.IO) { writing.withLock {
+        val png = runCatching { Export.png(drawing, p, 480, 320) }.getOrNull()
+        store.save(p, png); png?.let { File(dir, "${p.id}.png.tmp").run { writeBytes(it); renameTo(thumb(p.id)) } }
+        index.put(ProjectRow(p.id, p.name, System.currentTimeMillis(), folder ?: index.get(p.id)?.folder, p.circuit.parts.size)) } }
+
+    suspend fun delete(id: String) = withContext(Dispatchers.IO) { writing.withLock { store.delete(id); thumb(id).delete(); index.delete(id) } }
+
+    /** The files are the truth. If the index was lost or a file was restored from a backup, rebuild the missing rows. */
+    suspend fun reindex() = withContext(Dispatchers.IO) { val files = store.ids().toSet(); val rows = index.ids().toSet(); (rows - files).forEach { index.delete(it) }
+        (files - rows).forEach { id -> runCatching { store.load(id).project }.getOrNull()?.let { p -> index.put(ProjectRow(p.id, p.name, store.file(id).lastModified(), null, p.circuit.parts.size)) } } }
+
+    fun newId() = "p" + java.util.UUID.randomUUID().toString().replace("-", "").take(16)
+}
+
+class BenchApp : Application() {
+    lateinit var services: Services; private set
+    override fun onCreate() { super.onCreate(); if (getProcessName().endsWith(":sim")) return; services = Services(this); services.scope.launch { services.reindex(); services.library } }
+}

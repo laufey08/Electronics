@@ -1,0 +1,119 @@
+package bench.app.editor
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.focus.*
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.layout.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.*
+import bench.app.*
+import bench.app.design.*
+import bench.app.wave.Results
+import bench.model.*
+import bench.schematic.*
+import kotlinx.coroutines.*
+
+private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
+
+@Composable fun EditorScreen(m: EditorModel, onBack: () -> Unit) {
+    val dens = LocalDensity.current; val v = remember(m) { Viewport(dens.density) }; var panel by remember { mutableStateOf<Panel?>(null) }; var menu by remember { mutableStateOf<Triple<IntOffset, Item?, Pt>?>(null) }; val focus = remember { FocusRequester() }; val scope = rememberCoroutineScope()
+    LaunchedEffect(m) { runCatching { focus.requestFocus() } }
+    BackHandler { when { panel != null -> panel = null; m.path.isNotEmpty() -> m.path = emptyList(); m.tool != Tool.Select -> m.choose(Tool.Select); m.selection.isNotEmpty() -> m.selection = emptySet(); m.sheet != Sheet.ROOT -> m.open(Sheet.ROOT); else -> onBack() } }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Bench.c.mat).focusRequester(focus).focusable().onKeyEvent { key(it, m, v, scope) { panel = Panel.SETUP } }) {
+        val wide = maxWidth >= 840.dp; val height = maxHeight; val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+        var left by remember(m) { mutableStateOf(m.project.circuit.parts.isEmpty()) }; var right by remember { mutableStateOf(true) }; var share by remember { mutableFloatStateOf(0.46f) }
+        val resultsH = if (wide && m.showResults) height * share else 0.dp; val phoneResults = !wide && m.showResults
+        // Tell the canvas what is hidden behind panels, so "fit" uses the free space.
+        val inset = with(dens) { Rect(if (wide && left) 316.dp.toPx() else 0f, (top + 68.dp).toPx(), if (wide && right) 316.dp.toPx() else 0f, 84.dp.toPx()) }; SideEffect { v.inset = inset }
+        LaunchedEffect(m.showResults, wide) { if (m.showResults && wide) { delay(16); m.fitRequest++ } }
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                SchematicCanvas(m, v, { o, i, g -> if (i != null && i !in m.selection) m.selection = setOf(i); menu = Triple(o, i, g) })
+                CanvasMenu(m, menu, v) { menu = null }
+                if (wide) { SidePanel(left, true, top + 68.dp) { LibraryPanel(m, Modifier.fillMaxSize()) { m.choose(Tool.Place(it.id)) } }; SidePanel(right, false, top + 68.dp) { Inspector(m, Modifier.fillMaxSize()) } }
+                Tools(m, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).then(if (wide && m.showResults) Modifier else Modifier.navigationBarsPadding()), wide, { panel = Panel.LIBRARY }) { panel = Panel.INSPECTOR }
+            }
+            if (wide && m.showResults) { Grip { d -> share = (share - with(dens) { d.toDp() } / height).coerceIn(0.2f, 0.8f) }; Results(m, Modifier.fillMaxWidth().height(resultsH).navigationBarsPadding()) { m.showResults = false } } }
+        if (phoneResults) Results(m, Modifier.fillMaxSize().padding(top = top + 62.dp).navigationBarsPadding(), null)
+        TopBar(m, wide, left, right, { left = !left }, { right = !right }, onBack, { panel = Panel.CHECKS }, { panel = Panel.SETUP }, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)))
+        Sheet(panel == Panel.SETUP, "Analysis", { panel = null }, 0.88f) { AnalysisSetup(m) { panel = null; m.run() } }
+        Sheet(panel == Panel.CHECKS, "Wiring checks", { panel = null }, 0.6f) { Checks(m) { panel = null } }
+        if (!wide) { Sheet(panel == Panel.LIBRARY, "Library", { panel = null }, 0.9f) { LibraryPanel(m, Modifier.fillMaxSize()) { m.choose(Tool.Place(it.id)); panel = null } }; Sheet(panel == Panel.INSPECTOR, if (m.selection.isEmpty()) "Circuit" else "Inspector", { panel = null }, 0.8f) { Inspector(m, Modifier.weight(1f, false)) } }
+        Toast(m, Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide && m.showResults) resultsH + 92.dp else 92.dp).navigationBarsPadding())
+        Prompts(m)
+    }
+}
+
+@Composable private fun BoxScope.SidePanel(open: Boolean, start: Boolean, top: Dp, content: @Composable () -> Unit) {
+    val x by animateFloatAsState(if (open) 0f else 1f, Bench.motion.settle(), label = "panel"); if (x > 0.99f) return
+    Box(Modifier.align(if (start) Alignment.TopStart else Alignment.TopEnd).padding(start = 12.dp, end = 12.dp, top = top, bottom = 12.dp).width(300.dp).fillMaxHeight().graphicsLayer { translationX = (if (start) -1 else 1) * x * 330.dp.toPx() }.shadow(10.dp, RoundedCornerShape(Round.bar)).clip(RoundedCornerShape(Round.bar)).background(Bench.c.surface)) { content() } }
+
+@Composable private fun Grip(onDrag: (Float) -> Unit) { val move by rememberUpdatedState(onDrag); Box(Modifier.fillMaxWidth().height(22.dp).background(Bench.c.surface).draggable(rememberDraggableState { move(it) }, Orientation.Vertical).semantics { contentDescription = "Resize results"; customActions = listOf(CustomAccessibilityAction("Larger") { move(-120f); true }, CustomAccessibilityAction("Smaller") { move(120f); true }) }, Alignment.Center) { Box(Modifier.size(38.dp, 5.dp).clip(CircleShape).background(Bench.c.line)) } }
+
+@Composable private fun TopBar(m: EditorModel, wide: Boolean, left: Boolean, right: Boolean, onLeft: () -> Unit, onRight: () -> Unit, onBack: () -> Unit, onChecks: () -> Unit, onSetup: () -> Unit, modifier: Modifier) {
+    val context = LocalContext.current; var menu by remember { mutableStateOf<IntOffset?>(null) }; val f = m.findings; val errors = f.count { it.error }
+    Row(modifier.fillMaxWidth().padding(horizontal = if (wide) 12.dp else 6.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        FloatBar { IconBtn(Glyph.CHEVRON_LEFT, "Back to projects", onClick = onBack); if (wide) IconBtn(Glyph.LIBRARY, if (left) "Hide library" else "Show library", on = left, onClick = onLeft)
+            Box { Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(Round.group)).clickable(onClickLabel = "Project menu") { menu = IntOffset(0, (52 * context.resources.displayMetrics.density).toInt()) }.padding(horizontal = 10.dp).widthIn(max = if (wide) 260.dp else 96.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { Column(Modifier.weight(1f, false)) { Txt(m.project.name, Bench.t.head, max = 1); if (m.sheet != Sheet.ROOT) Txt(m.project.circuit.sheets[m.sheet]?.name ?: "", Bench.t.small, Bench.c.ink2, max = 1) }; GlyphIcon(Glyph.CHEVRON_DOWN, Bench.c.ink2, 16.dp) }; ProjectMenu(m, menu) { menu = null } } }
+        Spacer(Modifier.weight(1f))
+        if (!wide && m.done.isNotEmpty() || !wide && m.showResults) FloatBar { Segmented(listOf(false to "Circuit", true to "Results"), m.showResults) { m.showResults = it } }
+        else if (!wide) Unit
+        Spacer(Modifier.weight(1f))
+        FloatBar { if (wide) { IconBtn(Glyph.UNDO_2, m.undoLabel?.let { "Undo $it" } ?: "Undo", enabled = m.undoLabel != null) { m.undo() }; IconBtn(Glyph.REDO_2, m.redoLabel?.let { "Redo $it" } ?: "Redo", enabled = m.redoLabel != null) { m.redo() }; BarGap() }
+            if (f.isNotEmpty()) Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(Round.group)).clickable(onClickLabel = "Show wiring checks", onClick = onChecks).padding(horizontal = 10.dp).semantics { contentDescription = "${f.size} wiring notes, $errors serious" }, Arrangement.spacedBy(5.dp), Alignment.CenterVertically) { GlyphIcon(if (errors > 0) Glyph.CIRCLE_X else Glyph.TRIANGLE_EXCLAMATION_POINT, if (errors > 0) Bench.c.danger else Bench.c.warn, 20.dp); Txt("${f.size}", Bench.t.smallStrong) }
+            IconBtn(Glyph.SLIDERS_HORIZONTAL, "Analysis setup", onClick = onSetup)
+            if (m.running != null) { if (wide) Txt(m.running!! + (m.progress?.let { " ${(it * 100).toInt()}%" } ?: ""), Bench.t.numberSmall, Bench.c.ink2, Modifier.padding(horizontal = 6.dp)); IconBtn(Glyph.SQUARE, "Stop", tint = Bench.c.danger, fill = true) { m.stop() } } else IconBtn(Glyph.PLAY, "Run ${m.command}", tint = Bench.c.accent, fill = true) { m.run() }
+            if (wide) { BarGap(); IconBtn(Glyph.ACTIVITY, if (m.showResults) "Hide results" else "Show results", on = m.showResults) { m.showResults = !m.showResults }; IconBtn(Glyph.PANEL_RIGHT, if (right) "Hide inspector" else "Show inspector", on = right, onClick = onRight) } } }
+}
+
+@Composable private fun ProjectMenu(m: EditorModel, at: IntOffset?, onClose: () -> Unit) { val c = LocalContext.current; val scope = rememberCoroutineScope(); val p = m.project; val n = p.name; val empty = m.draw.extents(p, m.sheet) == null
+    fun export(what: String, mime: String, ext: String, f: () -> ByteArray) = scope.launch { try { val b = withContext(Dispatchers.Default) { f() }; Export.share(c, "$n.$ext", mime, b) } catch (e: Exception) { m.message = "$what could not be made: ${e.message}" } }
+    var sub by remember { mutableStateOf<String?>(null) }
+    ContextMenu(at.takeIf { sub == null }, listOf(MenuItem("Rename", Glyph.PENCIL) { m.prompt = Prompt.Rename(n) }, MenuItem("Sheets", Glyph.LAYERS) { sub = "sheets" }, MenuItem("Share or export", Glyph.SHARE_2) { sub = "export" }), if (m.saved) "Saved" else "Saving…") { onClose() }
+    when (sub) { "sheets" -> ContextMenu(IntOffset(0, 130), p.circuit.sheets.values.map { s -> MenuItem(s.name, if (s.id == m.sheet) Glyph.CHECK else null) { m.open(s.id) } } + MenuItem("New sheet", Glyph.PLUS) { m.prompt = Prompt.Sheet }, "Sheets") { sub = null }
+        "export" -> ContextMenu(IntOffset(0, 130), listOf(MenuItem("Project file", Glyph.SHARE_2) { export("The file", "application/octet-stream", "bench") { java.io.ByteArrayOutputStream().also { ProjectFile.write(p, it) }.toByteArray() } }, MenuItem("SPICE netlist", Glyph.FILE_TEXT) { export("The netlist", "text/plain", "cir") { Netlists(m.s.library).export(p, p.analyses.map { it.command }).toByteArray() } },
+            MenuItem("Picture (PNG)", Glyph.IMAGE, enabled = !empty) { export("The picture", "image/png", "png") { Export.pngFull(m.draw, p, m.sheet) } }, MenuItem("Drawing (SVG)", Glyph.IMAGE, enabled = !empty) { export("The drawing", "image/svg+xml", "svg") { Export.svg(m.draw, p, m.sheet).toByteArray() } }, MenuItem("Document (PDF)", Glyph.FILE_TEXT, enabled = !empty) { export("The document", "application/pdf", "pdf") { Export.pdf(m.draw, p) } }), "Share or export") { sub = null } } }
+
+@Composable private fun Tools(m: EditorModel, modifier: Modifier, wide: Boolean, onLibrary: () -> Unit, onInspector: () -> Unit) = Column(modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+    val t = m.tool; val hint = when (t) { is Tool.Place -> "Tap to place ${m.s.library.find(t.def)?.name ?: "the sheet"}"; Tool.Wire -> if (m.path.isEmpty()) "Tap or drag from a pin" else "Tap each corner. The wire ends when it reaches something."; Tool.Bus -> "Draws a thick line for a group of signals. Connect members by name."; Tool.Probe -> "Tap a wire for voltage, a part for current. Hold for power."; Tool.Ground -> "Tap where 0 V should be"; Tool.Net, Tool.Power, Tool.Port -> "Tap where the label belongs"; Tool.Text -> "Tap where the text belongs"; Tool.Select -> null }
+    if (hint != null || m.selection.isNotEmpty()) FloatBar { Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+        if (hint != null) { Txt(hint, Bench.t.small, Bench.c.ink2, Modifier.padding(horizontal = 12.dp).widthIn(max = 420.dp)); if (t is Tool.Place) { IconBtn(Glyph.ROTATE_CW, "Rotate") { m.rotate() }; IconBtn(Glyph.FLIP, "Mirror") { m.mirror() } }; Button("Done", kind = Btn.PLAIN) { m.choose(Tool.Select) } }
+        else { IconBtn(Glyph.ROTATE_CW, "Rotate") { m.rotate() }; IconBtn(Glyph.FLIP, "Mirror") { m.mirror() }; IconBtn(Glyph.COPY, "Duplicate") { m.duplicate() }; IconBtn(Glyph.TRASH, "Delete", tint = Bench.c.danger) { m.delete() }
+            m.selectedParts.singleOrNull()?.let { p -> m.lib.of(m.project.circuit, p)?.fields?.firstOrNull { it.key == "value" && it.unit != "text" && it.choices.isEmpty() }?.let { f -> if (p.model == null) IconBtn(Glyph.KEYBOARD, "Change value of ${p.refDes}") { m.prompt = Prompt.Edit(p.id, f.key) } } }; if (!wide) IconBtn(Glyph.SLIDERS_HORIZONTAL, "Inspector", onClick = onInspector) } } }
+    FloatBar { Row(Modifier.horizontalScroll(rememberScrollState())) {
+        if (!wide) { IconBtn(Glyph.PLUS, "Add a part", tint = Bench.c.accent, onClick = onLibrary); IconBtn(Glyph.UNDO_2, "Undo", enabled = m.undoLabel != null) { m.undo() }; IconBtn(Glyph.REDO_2, "Redo", enabled = m.redoLabel != null) { m.redo() } }
+        @Composable fun b(g: Glyph, l: String, x: Tool) = IconBtn(g, l, on = t == x) { m.choose(if (t == x && x != Tool.Select) Tool.Select else x) }
+        b(Glyph.MOUSE_POINTER_2, "Select", Tool.Select); IconBtn(Glyph.SQUARE_DASHED_MOUSE_POINTER, if (m.adding) "Select one at a time" else "Select several", on = m.adding) { m.adding = !m.adding; if (t != Tool.Select) m.choose(Tool.Select) }; b(Glyph.WIRE, "Wire", Tool.Wire); b(Glyph.GROUND, "Ground", Tool.Ground); b(Glyph.POWER, "Supply", Tool.Power); b(Glyph.TAG, "Net name", Tool.Net); b(Glyph.TYPE, "SPICE text", Tool.Text); b(Glyph.BUS, "Bus", Tool.Bus)
+        if (m.sheet != Sheet.ROOT) b(Glyph.CORNER_DOWN_RIGHT, "Port", Tool.Port); if (m.done.isNotEmpty()) b(Glyph.CROSSHAIR, "Probe", Tool.Probe); IconBtn(Glyph.MAXIMIZE, "Fit the circuit to the screen") { m.fitRequest++ } } }
+}
+
+@Composable private fun CanvasMenu(m: EditorModel, at: Triple<IntOffset, Item?, Pt>?, v: Viewport, onClose: () -> Unit) { if (at == null) return; val (o, item, g) = at; val part = (item as? Item.Sym)?.let { m.project.circuit.parts[it.part] }; val terms = part?.let { m.lib.of(m.project.circuit, it) }?.terminals.orEmpty()
+    ContextMenu(o, buildList { if (item != null) {
+            if (m.latest?.result?.runs?.get(0)?.plots?.any { it.sweep != null } == true) { if (part != null) { add(MenuItem("Plot power", Glyph.ZAP) { m.probe(item, g, true) }); if (terms.size > 2) terms.take(6).forEach { t -> add(MenuItem("Plot current into ${t.v}", Glyph.ACTIVITY) { m.addTrace("I(${part.refDes}:${t.v})") }) } else add(MenuItem("Plot current", Glyph.ACTIVITY) { m.probe(item, g) }) } else if (item is Item.W || item is Item.L) add(MenuItem("Plot voltage", Glyph.ACTIVITY) { m.probe(item, g) }) }
+            if (part != null && part.definition.v.startsWith(Sheet.PREFIX)) add(MenuItem("Open this sheet", Glyph.LAYERS) { m.open(SheetId(part.definition.v.removePrefix(Sheet.PREFIX))) })
+            (item as? Item.L)?.let { l -> m.project.schematic.labels.firstOrNull { it.id == l.id } }?.takeIf { it.kind != LabelKind.GROUND }?.let { l -> add(MenuItem("Rename", Glyph.PENCIL) { m.prompt = Prompt.Name(l.kind, l.at, l) }) }; (item as? Item.D)?.let { d -> m.project.schematic.directives.firstOrNull { it.id == d.id } }?.let { d -> add(MenuItem("Edit text", Glyph.PENCIL) { m.prompt = Prompt.Note(d.at, d) }) }
+            add(MenuItem("Rotate", Glyph.ROTATE_CW) { m.rotate() }); add(MenuItem("Mirror", Glyph.FLIP) { m.mirror() }); add(MenuItem("Copy", Glyph.COPY) { m.copy() }); add(MenuItem("Cut", Glyph.SCISSORS) { m.cut() }); add(MenuItem("Delete", Glyph.TRASH, danger = true) { m.delete() })
+        } else { add(MenuItem("Paste here", Glyph.CLIPBOARD_PASTE, enabled = m.canPaste) { m.paste(g) }); add(MenuItem("Ground here", Glyph.GROUND) { m.edit("Place ground") { m.ed.label(it, g, GROUND, LabelKind.GROUND, m.sheet) } }); add(MenuItem("Wire from here", Glyph.WIRE) { m.choose(Tool.Wire); m.path = listOf(g) }); add(MenuItem("Select everything", Glyph.SQUARE_DASHED_MOUSE_POINTER) { m.selectAll() }) } }, part?.refDes, onClose) }
+
+@Composable private fun Toast(m: EditorModel, modifier: Modifier) { val t = m.message; var last by remember { mutableStateOf("") }; if (t != null) last = t; LaunchedEffect(t) { if (t != null) { delay(1800L + t.length * 45L); if (m.message == t) m.message = null } }; val still = Bench.motion.reduced
+    AnimatedVisibility(t != null, modifier, if (still) EnterTransition.None else fadeIn() + slideInVertically { it / 2 }, if (still) ExitTransition.None else fadeOut()) { Row(Modifier.padding(horizontal = 16.dp).widthIn(max = 560.dp).clip(RoundedCornerShape(Round.group)).background(Bench.c.ink).padding(horizontal = 16.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }) { Txt(last, Bench.t.body, Bench.c.surface) } } }
+
+private fun key(e: KeyEvent, m: EditorModel, v: Viewport, scope: CoroutineScope, setup: () -> Unit): Boolean {
+    if (e.type != KeyEventType.KeyDown) return false; val c = e.isCtrlPressed || e.isMetaPressed; val at = androidx.compose.ui.geometry.Offset(v.size.width / 2f, v.size.height / 2f)
+    when (e.key) { Key.Z -> if (c) { if (e.isShiftPressed) m.redo() else m.undo() } else return false; Key.Y -> if (c) m.redo() else return false; Key.A -> if (c) m.selectAll() else return false; Key.C -> if (c) m.copy() else return false; Key.X -> if (c) m.cut() else return false; Key.V -> if (c) m.paste(null) else m.choose(Tool.Select); Key.D -> if (c) m.duplicate() else return false
+        Key.R -> if (c) m.run() else m.rotate(); Key.F5 -> m.run(); Key.F6 -> setup(); Key.M -> m.mirror(); Key.W -> m.choose(Tool.Wire); Key.G -> m.choose(Tool.Ground); Key.P -> m.choose(Tool.Power); Key.N, Key.L -> m.choose(Tool.Net); Key.T -> m.choose(Tool.Text); Key.B -> m.choose(Tool.Bus); Key.O -> m.choose(Tool.Probe); Key.F, Key.Spacebar -> m.fitRequest++
+        Key.Delete, Key.Backspace -> m.delete(); Key.Escape -> if (m.path.isNotEmpty()) m.path = emptyList() else if (m.tool != Tool.Select) m.choose(Tool.Select) else m.selection = emptySet(); Key.Equals, Key.Plus, Key.NumPadAdd -> v.zoom(1.25f, at); Key.Minus, Key.NumPadSubtract -> v.zoom(0.8f, at)
+        Key.DirectionLeft -> m.nudge(Pt(-1, 0)); Key.DirectionRight -> m.nudge(Pt(1, 0)); Key.DirectionUp -> m.nudge(Pt(0, -1)); Key.DirectionDown -> m.nudge(Pt(0, 1)); else -> return false }
+    return true }

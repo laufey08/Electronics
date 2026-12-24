@@ -1,0 +1,5 @@
+<!-- A resistor standing on a bench. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M28,48h8l4,-10l8,20l8,-20l8,20l8,-20l4,10h4" android:strokeColor="#FFB45C" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M28,70h52" android:strokeColor="#EEF4F2" android:strokeWidth="5" android:strokeLineCap="round" />
+</vector>

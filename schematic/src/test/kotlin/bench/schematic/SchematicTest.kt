@@ -145,3 +145,9 @@ class NetlistTextTest {
     }
     @Test fun `lines that cannot be drawn are listed, not lost silently`() { val i = Netlists(lib).import("t\nR1 a 0 1k\nT1 a 0 b 0 Z0=50 TD=1n\nQ9 a b c NOSUCH\n.end", "t"); assertEquals(2, i.notConverted.size, "${i.notConverted}") }
 }
+
+class NetLookupTest {
+    @Test fun `any point of a wire knows its net`() { val p = Examples.all.first { it.id == "rc" }.build(lib); val d = SchematicDrawing(lib)
+        assertEquals("out", d.netAt(p, Sheet.ROOT, Pt(12, 0))?.name); assertEquals("in", d.netAt(p, Sheet.ROOT, Pt(0, 1))?.name); assertEquals(GROUND, d.netAt(p, Sheet.ROOT, Pt(0, 9))?.name); assertNull(d.netAt(p, Sheet.ROOT, Pt(50, 50)))
+        assertEquals(p.schematic.wires.size, d.wireNets(p, Sheet.ROOT).size) }
+}

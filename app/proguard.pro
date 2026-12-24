@@ -1,0 +1,1 @@
+-keep class bench.sim.NativeSpice { *; }

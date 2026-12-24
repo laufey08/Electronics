@@ -1,0 +1,161 @@
+package bench.app.editor
+
+import androidx.compose.runtime.*
+import bench.app.*
+import bench.app.wave.WaveState
+import bench.model.*
+import bench.schematic.*
+import bench.sim.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.withLock
+
+sealed interface Tool {
+    data object Select : Tool; data object Wire : Tool; data object Bus : Tool; data object Probe : Tool; data object Ground : Tool; data object Net : Tool; data object Power : Tool; data object Text : Tool; data object Port : Tool
+    data class Place(val def: PartDefId, val rot: Int = 0, val mirror: Boolean = false) : Tool
+}
+
+/** A finished simulation with the circuit it belongs to, since the drawing may change afterwards. */
+class Done(val id: Int, val command: String, val project: Project, val result: SimResult, val seconds: Double)
+
+/** What a dialog is asking for. */
+sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val old: Label? = null) : Prompt; data class Note(val at: Pt, val old: Directive? = null) : Prompt; data class Rename(val old: String) : Prompt; data object Sheet : Prompt; data class Edit(val part: PartId, val key: String) : Prompt }
+
+/** The state of one open project. Every change goes through [edit], so undo, autosave and net names can never be forgotten. */
+@Stable class EditorModel(val s: Services, start: Project, val recovered: Boolean = false) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val ed get() = s.editor; val lib get() = s.library; val draw get() = s.drawing
+    private val history = History(start.withNets(s.library))
+    var project by mutableStateOf(history.now); private set
+    var undoLabel by mutableStateOf<String?>(null); private set
+    var redoLabel by mutableStateOf<String?>(null); private set
+    var selection by mutableStateOf<Set<Item>>(emptySet())
+    var sheet by mutableStateOf(Sheet.ROOT); private set
+    var tool by mutableStateOf<Tool>(Tool.Select); private set
+    var prompt by mutableStateOf<Prompt?>(null)
+    var adding by mutableStateOf(false) // tapping adds to the selection
+    /** Corners of the wire being drawn. */
+    var path by mutableStateOf<List<Pt>>(emptyList())
+    /** A sentence shown briefly at the bottom. */
+    var message by mutableStateOf<String?>(null)
+    /** Asks the canvas to bring something into view. */
+    var lookAt by mutableStateOf<Box?>(null); var fitRequest by mutableIntStateOf(0)
+    val findings by derivedStateOf { Erc(s.library).check(project) }
+    val junctions by derivedStateOf { draw.junctions(project, sheet) }
+
+    // ---- Editing ----
+
+    fun edit(label: String, group: Any? = null, f: (Project) -> Project) { val next = f(project); if (next == project) return; history.apply(label, next.withNets(s.library), group); sync(); autosave() }
+    private fun sync() { project = history.now; undoLabel = history.undoLabel; redoLabel = history.redoLabel
+        val parts = project.circuit.parts; if (sheet !in project.circuit.sheets) sheet = Sheet.ROOT
+        val sch = project.schematic; val w = sch.wires.mapTo(HashSet()) { it.id }; val l = sch.labels.mapTo(HashSet()) { it.id }; val d = sch.directives.mapTo(HashSet()) { it.id }; val b = sch.buses.mapTo(HashSet()) { it.id }
+        val keep = selection.filterTo(LinkedHashSet()) { when (it) { is Item.Sym -> it.part in parts; is Item.W -> it.id in w; is Item.L -> it.id in l; is Item.D -> it.id in d; is Item.B -> it.id in b } }; if (keep != selection) selection = keep }
+    fun undo() { val l = undoLabel; if (history.undo()) { path = emptyList(); sync(); autosave(); message = "Undid: $l" } }
+    fun redo() { val l = redoLabel; if (history.redo()) { sync(); autosave(); message = "Redid: $l" } }
+
+    fun choose(t: Tool) { path = emptyList(); tool = t; if (t != Tool.Select && t != Tool.Probe) selection = emptySet() }
+    fun open(id: SheetId) { path = emptyList(); selection = emptySet(); sheet = id; fitRequest++ }
+
+    /** All units of a selected part, so moving half a chip does not surprise and deleting it is honest. */
+    val selectedParts by derivedStateOf { selection.filterIsInstance<Item.Sym>().map { it.part }.distinct().mapNotNull { project.circuit.parts[it] } }
+
+    fun place(def: PartDefId, at: Pt, rot: Int = 0, mirror: Boolean = false) {
+        if (def.v == Sheet.PREFIX + sheet.v || inside(def.v.removePrefix(Sheet.PREFIX), sheet.v)) { message = "A sheet cannot contain itself"; return }
+        var id: PartId? = null; edit("Place part") { p -> ed.place(p, def, Placement(at, rot, mirror), sheet).also { id = it.second }.first }; selection = project.schematic.symbols.filter { it.part == id }.map { Item.Sym(it.part, it.unit) }.toSet(); s.scope.launch { s.settings.used(def.v) } }
+    /** Whether sheet [outer] contains, at any depth, an instance of sheet [inner]. */
+    private fun inside(outer: String, inner: String, depth: Int = 0): Boolean = depth < 50 && project.circuit.parts.values.filter { it.sheet.v == outer && it.definition.v.startsWith(Sheet.PREFIX) }.any { val d = it.definition.v.removePrefix(Sheet.PREFIX); d == inner || inside(d, inner, depth + 1) }
+
+    fun delete() { if (selection.isEmpty()) return; val sel = selection; edit("Delete") { ed.delete(it, sel) }; selection = emptySet() }
+    fun rotate() { (tool as? Tool.Place)?.let { tool = it.copy(rot = (it.rot + 1) % 4); return }; val sel = selection; edit("Rotate") { ed.rotate(it, sel, sheet) } }
+    fun mirror() { (tool as? Tool.Place)?.let { tool = it.copy(mirror = !it.mirror); return }; val sel = selection; edit("Mirror") { ed.mirror(it, sel, sheet) } }
+    fun nudge(d: Pt) { val sel = selection; if (sel.isNotEmpty()) edit("Move", "nudge") { ed.move(it, sel, d, sheet) } }
+    fun align(a: Editor.Align) { val sel = selection; edit("Align") { ed.align(it, sel, a, sheet) } }
+    fun selectAll() { selection = draw.inside(project, sheet, Box(-1e6, -1e6, 1e6, 1e6)) }
+    fun copy() { if (selection.isNotEmpty()) { clip = ed.copy(project, selection); message = "Copied" } }
+    fun cut() { copy(); delete() }
+    val canPaste get() = clip != null
+    fun paste(at: Pt?) { val c = clip ?: return; val b = draw.extents(c, c.schematic.symbols.firstOrNull()?.sheet ?: c.schematic.wires.firstOrNull()?.sheet ?: c.schematic.labels.firstOrNull()?.sheet ?: Sheet.ROOT)
+        val by = if (at != null && b != null) Pt(at.x - b.cx.toInt(), at.y - b.cy.toInt()) else Pt(4, 4); var sel: Set<Item> = emptySet(); edit("Paste") { p -> ed.paste(p, c, by, sheet).also { sel = it.second }.first }; selection = sel; tool = Tool.Select }
+    fun duplicate() { if (selection.isEmpty()) return; val c = ed.copy(project, selection); var sel: Set<Item> = emptySet(); edit("Duplicate") { p -> ed.paste(p, c, Pt(4, 4), sheet).also { sel = it.second }.first }; selection = sel }
+
+    fun value(id: PartId, key: String, v: String) = edit("Change value", "v:${id.v}:$key") { ed.setValue(it, id, key, v) }
+    fun part(id: PartId, label: String, group: Any? = null, f: (Part) -> Part) = edit(label, group) { ed.setPart(it, id, f) }
+    fun rename(id: PartId, ref: String): String? { val r = ref.trim(); if (!Regex("[A-Za-z][A-Za-z0-9_]*").matches(r)) return "Use a letter followed by letters or digits"
+        if (project.circuit.parts.values.any { it.id != id && it.refDes.equals(r, true) }) return "$r is already used"; part(id, "Rename") { it.copy(refDes = r) }; return null }
+
+    /** The nearest pin, wire end or grid point, so a wire lands exactly where it was aimed. */
+    fun snap(x: Double, y: Double, reach: Double): Pt { val near = (pinPositions(project.circuit, project.schematic, s.library, sheet).map { it.second } + project.schematic.wires.filter { it.sheet == sheet }.flatMap { listOf(it.a, it.b) }).minByOrNull { Math.hypot(it.x - x, it.y - y) }
+        return near?.takeIf { Math.hypot(it.x - x, it.y - y) <= reach } ?: Pt(Math.round(x).toInt(), Math.round(y).toInt()) }
+    /** True where a wire has something to connect to, which ends the wire. */
+    fun connects(p: Pt) = pinPositions(project.circuit, project.schematic, s.library, sheet).any { it.second == p } || project.schematic.wires.any { it.sheet == sheet && it.contains(p) } || project.schematic.labels.any { it.sheet == sheet && it.at == p }
+    /** Leaves a pin in the direction it points; otherwise goes along the longer side first. */
+    fun route(a: Pt, b: Pt): List<Pt> { val pin = project.schematic.symbols.filter { it.sheet == sheet }.firstNotNullOfOrNull { y -> draw.unit(project, y)?.pins?.firstOrNull { y.place.apply(Pt(it.x, it.y)) == a }?.let { y.place.at } }
+        val out = pin?.let { Math.abs(a.x - it.x) > Math.abs(a.y - it.y) } ?: (Math.abs(b.x - a.x) >= Math.abs(b.y - a.y)); return ed.route(a, b, out) }
+    fun finishWire(pts: List<Pt>) { path = emptyList(); val bus = tool == Tool.Bus; if (pts.distinct().size > 1) edit(if (bus) "Draw bus" else "Draw wire") { if (bus) ed.bus(it, pts, sheet) else ed.wire(it, pts, sheet) } }
+
+    // ---- Saving ----
+
+    private var pending: Job? = null; var saved by mutableStateOf(true); private set
+    private fun autosave() { saved = false; pending?.cancel(); pending = scope.launch { delay(1000); save() } }
+    private suspend fun save() { val p = project; try { s.save(p); if (p === project) saved = true } catch (e: java.io.IOException) { message = "Saving failed: ${e.message}. Free some storage, then make any change to try again." } }
+    /** Called when the app leaves the screen: does not wait for the one-second pause. */
+    fun saveNow() { pending?.cancel(); if (!saved) { val p = project; s.scope.launch { s.save(p); withContext(Dispatchers.Main) { if (p === project) saved = true } } } }
+    fun close() { stop(); saveNow(); scope.cancel() }
+
+    // ---- Simulating ----
+
+    var running by mutableStateOf<String?>(null); private set
+    var progress by mutableStateOf<Float?>(null); private set
+    val done = mutableStateListOf<Done>(); val latest get() = done.lastOrNull()
+    var problems by mutableStateOf<List<Problem>>(emptyList())
+    /** Steady voltages and currents from the last operating point, drawn on the schematic. */
+    var readings by mutableStateOf<Done?>(null)
+    var showResults by mutableStateOf(false)
+    val wave = WaveState()
+    var command by mutableStateOf(start.analyses.firstOrNull()?.command ?: ".tran 10m")
+    var spread by mutableStateOf<Spread?>(null)
+    private var job: Job? = null; private var stopped = false; private var count = 0
+
+    fun setAnalysis(c: String) { command = c; edit("Change analysis", "analysis") { p -> p.copy(analyses = (listOf(Analysis(c)) + p.analyses.filter { it.command.substringBefore(' ') != c.substringBefore(' ') })) } }
+
+    fun run() {
+        if (running != null) return
+        findings.firstOrNull { it.error }?.let { f -> problems = findings.filter { it.error }.map { Problem(it.what, null, it.fix) }; showResults = true; if (f.at != null) show(f); return }
+        val p = project; val c = command; val sp = spread; stopped = false; running = "Waiting"; problems = emptyList(); showResults = true
+        job = scope.launch {
+            val watch = launch { while (true) { delay(250); progress = withContext(Dispatchers.IO) { s.client?.progress() }?.let { it / 1000f } } }
+            try {
+                val t0 = System.nanoTime()
+                val r = s.queue.withLock { withContext(Dispatchers.IO) { s.simulator.simulate(p, c, sp) { i, n -> scope.launch { running = if (n > 1) "Run $i of $n" else "Simulating" }; !stopped } } }
+                val d = Done(++count, c, p.withNets(s.library), r, (System.nanoTime() - t0) / 1e9)
+                if (stopped && !r.ok) { message = "Stopped"; return@launch }
+                problems = r.problems
+                if (r.ok) { done += d; while (done.size > 6) done.removeAt(0); if (r.runs[0].plots.any { it.kind == "op" }) { readings = d; showResults = false; message = "Voltages and currents are shown on the schematic" } else { if (tool == Tool.Select) tool = Tool.Probe; wave.accept(d, suggestions(d)) } }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { problems = listOf(Problem("The simulation could not be started", null, e.message ?: e.toString())) }
+            finally { watch.cancel(); running = null; progress = null }
+        }
+    }
+    fun stop() { if (running == null) return; stopped = true; s.scope.launch(Dispatchers.IO) { s.client?.stop() } }
+
+    /** Traces worth showing first: what the example suggests, else the named nets. */
+    private fun suggestions(d: Done): List<String> { val ex = Examples.all.firstOrNull { it.title == d.project.name }?.traces; val plot = d.result.runs[0].plots.firstOrNull { it.sweep != null } ?: return emptyList(); val sig = Signals(d.project, s.library, plot)
+        val names = ex ?: d.project.schematic.labels.filter { it.sheet == Sheet.ROOT && it.kind == LabelKind.NET }.map { "V(${it.name})" }.distinct().take(4)
+        return names.filter { runCatching { Trace.eval(it, sig) }.isSuccess } }
+
+    fun probe(item: Item?, at: Pt, power: Boolean = false) {
+        val d = latest ?: run { message = "Run a simulation first, then tap a wire or a part"; return }
+        val text = when (item) {
+            is Item.Sym -> project.circuit.parts[item.part]?.refDes?.let { if (power) "P($it)" else "I($it)" }
+            is Item.W, is Item.L -> draw.netAt(project, sheet, (item as? Item.W)?.let { w -> project.schematic.wires.firstOrNull { it.id == w.id }?.a } ?: at)?.name?.let { if (it == GROUND) { message = "That is ground, 0 V by definition"; return }; "V($it)" }
+            else -> null } ?: return
+        if (sheet != Sheet.ROOT) { message = "Signals inside a sub-sheet cannot be probed yet. Bring the net out through a port."; return }
+        addTrace(text, d) }
+    fun addTrace(text: String, d: Done? = latest) { if (d == null) return; val plot = d.result.runs[0].plots.firstOrNull { it.sweep != null } ?: return
+        try { Trace.eval(text, Signals(d.project, s.library, plot)); wave.toggle(text, d); showResults = true } catch (e: ExprException) { message = e.message + if (d.project.circuit != project.circuit) ". The circuit changed since the last run; run it again." else "" } }
+
+    /** Jumps to a finding or a blamed part. */
+    fun show(f: Finding) { if (f.sheet != sheet) open(f.sheet); selection = f.items; tool = Tool.Select; look(f.items, f.at) }
+    fun showPart(ref: String) { val part = project.circuit.parts.values.firstOrNull { it.refDes.equals(ref, true) } ?: return; if (part.sheet != sheet) open(part.sheet); selection = project.schematic.symbols.filter { it.part == part.id }.map { Item.Sym(it.part, it.unit) }.toSet(); look(selection, null) }
+    private fun look(items: Set<Item>, at: Pt?) { val b = project.schematic.symbols.filter { Item.Sym(it.part, it.unit) in items }.map { draw.box(project, it) }.reduceOrNull(Box::plus) ?: at?.let { Box(it.x - 1.0, it.y - 1.0, it.x + 1.0, it.y + 1.0) }; lookAt = b?.grow(8.0) }
+
+    companion object { /** Kept for the whole app, so parts can be copied from one project to another. */ private var clip: Project? = null }
+}

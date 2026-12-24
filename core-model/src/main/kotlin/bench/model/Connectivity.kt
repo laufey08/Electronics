@@ -28,8 +28,11 @@ fun Wire.contains(p: Pt): Boolean {
  * Works out the nets of every sheet from the drawing. Wires join where an *end* touches another wire;
  * two wires that merely cross do not connect. Same-named labels join within a sheet; power and ground join everywhere.
  */
-fun deriveNets(circuit: Circuit, sch: SchematicLayout, lib: PartSource): Map<NetId, Net> {
-    val nets = LinkedHashMap<NetId, Net>()
+fun deriveNets(circuit: Circuit, sch: SchematicLayout, lib: PartSource): Map<NetId, Net> = netMap(circuit, sch, lib).first
+
+/** The nets, and which net each drawn point (pin, wire end or label) of each sheet is on. */
+fun netMap(circuit: Circuit, sch: SchematicLayout, lib: PartSource): Pair<Map<NetId, Net>, Map<SheetId, Map<Pt, NetId>>> {
+    val nets = LinkedHashMap<NetId, Net>(); val where = HashMap<SheetId, Map<Pt, NetId>>()
     for (sheet in circuit.sheets.keys) {
         val uf = UnionFind<Any>()
         val wires = sch.wires.filter { it.sheet == sheet }
@@ -46,6 +49,7 @@ fun deriveNets(circuit: Circuit, sch: SchematicLayout, lib: PartSource): Map<Net
         val labelAt = labels.groupBy { uf.find(it.at) }
         var auto = 1
         val used = labels.mapTo(HashSet()) { it.name.lowercase() }
+        val ofRoot = HashMap<Any, NetId>()
         for (root in points.mapTo(LinkedHashSet()) { uf.find(it) }) {
             val here = labelAt[root].orEmpty()
             val name = when {
@@ -53,12 +57,13 @@ fun deriveNets(circuit: Circuit, sch: SchematicLayout, lib: PartSource): Map<Net
                 here.isNotEmpty() -> here.minWith(compareBy({ it.kind != LabelKind.POWER }, { it.kind != LabelKind.PORT }, { it.name })).name
                 else -> generateSequence { "n%03d".format(auto++) }.first { it !in used }
             }
-            val id = NetId("${sheet.v}/$name")
+            val id = NetId("${sheet.v}/$name"); ofRoot[root] = id
             val old = nets[id]?.pins.orEmpty()
             nets[id] = Net(id, name, sheet, old + pinsAt[root].orEmpty(), circuit.nets[id]?.netClass ?: "default")
         }
+        where[sheet] = points.associateWith { ofRoot.getValue(uf.find(it)) }
     }
-    return nets
+    return nets to where
 }
 
 /** Every drawn pin on a sheet with its grid position. */
