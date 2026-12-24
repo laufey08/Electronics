@@ -14,6 +14,7 @@ import bench.model.*
 import bench.schematic.*
 import bench.sim.*
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.*
 import org.junit.runner.RunWith
@@ -41,6 +42,10 @@ class ScreensTest {
     @Test fun selection() { val m = example("bridge"); show { EditorScreen(m) {} }; rule.runOnIdle { m.showPart("D1") }; shot("editor-selected"); rule.onNodeWithContentDescription("Analysis setup").performClick(); shot("setup") }
     @Test fun gallery() { show { GalleryScreen {} }; shot("gallery") }
     @Test fun settings() { show(Look(ThemeChoice.DARK, haptics = false)) { SettingsScreen(s, {}) {} }; shot("settings-dark") }
+
+    @Test fun colours() { runBlocking { s.settings.setLook(Look(ThemeChoice.LIGHT, haptics = false, colours = Colours.presets.first { it.first == "Blueprint" }.second)) }; rule.setContent { ThemeScreen(s) {} }; rule.waitUntil(10_000) { rule.onAllNodesWithText("Ready-made").fetchSemanticsNodes().isNotEmpty() }; shot("colours"); rule.onNodeWithText("Plum").performClick(); shot("colours-plum")
+        rule.waitUntil(10_000) { runBlocking { s.settings.look.first().colours } == Colours.presets.first { it.first == "Plum" }.second } }
+    @Test fun midnight() { show(Look(ThemeChoice.DARK, haptics = false, colours = Colours.presets.last().second)) { EditorScreen(example("bridge")) {} }; shot("editor-midnight") }
 
     companion object { private val engine by lazy { HostEngine() } }
 }

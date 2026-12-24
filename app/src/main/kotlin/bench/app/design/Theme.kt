@@ -61,7 +61,7 @@ class Haptics(private val view: View?, private val on: Boolean) {
 }
 
 enum class ThemeChoice(val label: String) { SYSTEM("Automatic"), LIGHT("Light"), DARK("Dark") }
-data class Look(val theme: ThemeChoice = ThemeChoice.SYSTEM, val textScale: Float = 1f, val reduceMotion: Boolean = false, val haptics: Boolean = true)
+data class Look(val theme: ThemeChoice = ThemeChoice.SYSTEM, val textScale: Float = 1f, val reduceMotion: Boolean = false, val haptics: Boolean = true, val colours: Colours? = null)
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
 val LocalType = staticCompositionLocalOf { Type() }
@@ -80,6 +80,9 @@ object Bench {
     val d = LocalDensity.current; val view = LocalView.current
     // The system's "remove animations" setting counts too.
     val systemStill = remember(view) { android.provider.Settings.Global.getFloat(view.context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
-    CompositionLocalProvider(LocalPalette provides if (dark) DarkPalette else LightPalette, LocalType provides remember { Type() }, LocalMotion provides Motion(look.reduceMotion || systemStill),
+    val palette = remember(dark, look.colours) { look.colours?.palette(dark) ?: if (dark) DarkPalette else LightPalette }
+    // Clock and battery icons must suit the app's own theme, which can differ from the system's.
+    SideEffect { (view.context as? android.app.Activity)?.window?.let { w -> androidx.core.view.WindowCompat.getInsetsController(w, view).run { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark } } }
+    CompositionLocalProvider(LocalPalette provides palette, LocalType provides remember { Type() }, LocalMotion provides Motion(look.reduceMotion || systemStill),
         LocalHaptics provides remember(view, look.haptics) { Haptics(view, look.haptics) }, LocalDensity provides Density(d.density, d.fontScale * look.textScale), content = content)
 }

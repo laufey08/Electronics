@@ -113,13 +113,15 @@ enum class Btn { FILLED, TINTED, PLAIN, DANGER }
         Row(Modifier.clip(CircleShape).background(if (on) c.accent else c.field).padding(horizontal = if (onClick == null) 9.dp else 14.dp, vertical = if (onClick == null) 3.dp else 8.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) { if (glyph != null) GlyphIcon(glyph, if (on) c.onAccent else c.ink2, 14.dp); Txt(text, Bench.t.smallStrong, if (on) c.onAccent else c.ink2, max = 1) } }
 }
 
-@Composable fun Slide(value: Float, onChange: (Float) -> Unit, label: String, modifier: Modifier = Modifier, steps: Int = 0, onDone: () -> Unit = {}) {
+@Composable fun Slide(value: Float, onChange: (Float) -> Unit, label: String, modifier: Modifier = Modifier, steps: Int = 0, track: List<Color>? = null, onDone: () -> Unit = {}) {
     val c = Bench.c; var w by remember { mutableIntStateOf(1) }; val change by rememberUpdatedState(onChange); val done by rememberUpdatedState(onDone)
     fun at(x: Float, pad: Float): Float { val f = ((x - pad) / (w - 2 * pad)).coerceIn(0f, 1f); return if (steps > 0) (f * steps).roundToInt() / steps.toFloat() else f }
     Canvas(modifier.fillMaxWidth().height(Space.touch).onSizeChanged { w = it.width }.pointerInput(steps) { val pad = 14.dp.toPx(); detectTapGestures { change(at(it.x, pad)); done() } }.pointerInput(steps) { val pad = 14.dp.toPx(); detectHorizontalDragGestures(onDragEnd = { done() }) { p, _ -> p.consume(); change(at(p.position.x, pad)) } }
         .semantics { contentDescription = label; progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f, steps); setProgress { change(it); done(); true } }) {
         val pad = 14.dp.toPx(); val x = pad + value.coerceIn(0f, 1f) * (size.width - 2 * pad); val y = size.height / 2; val t = 4.dp.toPx()
-        drawLine(c.line, Offset(pad, y), Offset(size.width - pad, y), t, StrokeCap.Round); drawLine(c.accent, Offset(pad, y), Offset(x, y), t, StrokeCap.Round); drawCircle(c.accent, 12.dp.toPx(), Offset(x, y)); drawCircle(if (c.dark) c.onAccent else Color.White, 9.dp.toPx(), Offset(x, y)) }
+        if (track != null) drawLine(Brush.horizontalGradient(track, pad, size.width - pad), Offset(pad, y), Offset(size.width - pad, y), 10.dp.toPx(), StrokeCap.Round)
+        else { drawLine(c.line, Offset(pad, y), Offset(size.width - pad, y), t, StrokeCap.Round); drawLine(c.accent, Offset(pad, y), Offset(x, y), t, StrokeCap.Round) }
+        drawCircle(c.accent, 12.dp.toPx(), Offset(x, y)); drawCircle(if (c.dark) c.onAccent else Color.White, 9.dp.toPx(), Offset(x, y)) }
 }
 
 class MenuItem(val label: String, val glyph: Glyph? = null, val danger: Boolean = false, val enabled: Boolean = true, val act: () -> Unit)

@@ -29,11 +29,11 @@ import java.io.File
 private val Context.store by preferencesDataStore("settings")
 
 class Settings(private val context: Context) {
-    private val theme = stringPreferencesKey("theme"); private val scale = floatPreferencesKey("textScale"); private val still = booleanPreferencesKey("reduceMotion"); private val haptics = booleanPreferencesKey("haptics")
+    private val theme = stringPreferencesKey("theme"); private val scale = floatPreferencesKey("textScale"); private val still = booleanPreferencesKey("reduceMotion"); private val haptics = booleanPreferencesKey("haptics"); private val colours = stringPreferencesKey("colours")
     private val fav = stringSetPreferencesKey("favourites"); private val recent = stringPreferencesKey("recent"); private val folders = stringSetPreferencesKey("folders")
-    val look = context.store.data.map { Look(ThemeChoice.entries.firstOrNull { t -> t.name == it[theme] } ?: ThemeChoice.SYSTEM, it[scale] ?: 1f, it[still] ?: false, it[haptics] ?: true) }
+    val look = context.store.data.map { Look(ThemeChoice.entries.firstOrNull { t -> t.name == it[theme] } ?: ThemeChoice.SYSTEM, it[scale] ?: 1f, it[still] ?: false, it[haptics] ?: true, Colours.load(it[colours])) }
     val favourites = context.store.data.map { it[fav].orEmpty() }; val recents = context.store.data.map { it[recent].orEmpty().split("\n").filter { s -> s.isNotEmpty() } }; val folderNames = context.store.data.map { it[folders].orEmpty() }
-    suspend fun setLook(l: Look) { context.store.edit { it[theme] = l.theme.name; it[scale] = l.textScale; it[still] = l.reduceMotion; it[haptics] = l.haptics } }
+    suspend fun setLook(l: Look) { context.store.edit { it[theme] = l.theme.name; it[scale] = l.textScale; it[still] = l.reduceMotion; it[haptics] = l.haptics; val c = l.colours; if (c == null) it.remove(colours) else it[colours] = c.save() } }
     suspend fun toggleFavourite(id: String) { context.store.edit { it[fav] = it[fav].orEmpty().let { s -> if (id in s) s - id else s + id } } }
     suspend fun used(id: String) { context.store.edit { it[recent] = (listOf(id) + it[recent].orEmpty().split("\n").filter { s -> s.isNotEmpty() && s != id }).take(16).joinToString("\n") } }
     suspend fun folder(name: String, add: Boolean) { context.store.edit { it[folders] = if (add) it[folders].orEmpty() + name else it[folders].orEmpty() - name } }

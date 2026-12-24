@@ -21,6 +21,7 @@ android {
     }
     externalNativeBuild { cmake { path = file("../native/benchsim/CMakeLists.txt"); version = "3.22.1" } }
     sourceSets["main"].jniLibs.directories.add(layout.buildDirectory.dir("ngspice").get().asFile.path)
+    sourceSets["main"].assets.directories.add(layout.buildDirectory.dir("licences").get().asFile.path)
     buildTypes {
         debug { applicationIdSuffix = ".dev"; versionNameSuffix = "-dev" }
         release {
@@ -60,7 +61,8 @@ val copyEngine by tasks.registering(Copy::class) {
     exclude("libngspice.so")
     doFirst { check(File(out, "arm64/lib/libngspice.so").exists()) { "Run native/build-ngspice.sh arm64 first" } }
 }
-tasks.named("preBuild") { dependsOn(copyEngine) }
+val copyLicences by tasks.registering(Copy::class) { into(layout.buildDirectory.dir("licences/licences")); from(rootProject.file("licences")); from(rootProject.file("THIRD_PARTY.md")) }
+tasks.named("preBuild") { dependsOn(copyEngine, copyLicences) }
 
 dependencies {
     implementation(project(":schematic"))

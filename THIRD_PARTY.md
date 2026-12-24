@@ -1,0 +1,35 @@
+# Third-party software in BENCH
+
+Everything here is allowed in a closed or open app. Nothing under the GPL is included. The full licence texts are in `licences/` and in the app under Settings, Licences.
+
+## Inside the app
+
+| Part | Version | Licence | Used for |
+|---|---|---|---|
+| ngspice | 47 | Modified BSD, with parts under LGPL-2.1, MIT and public domain | Circuit simulation |
+| Inter | 4.1 (Latin, Greek and symbols only) | SIL Open Font License 1.1 | All text |
+| Lucide | 1.96.0 | ISC | Most interface icons |
+| Kotlin, kotlinx.serialization, kotlinx.coroutines | 2.5.0, 1.13.0, 1.11.0 | Apache-2.0 | Language and libraries |
+| AndroidX: Compose, Activity, Lifecycle, Room, DataStore, Core | see `gradle/libs.versions.toml` | Apache-2.0 | Interface, project list, settings |
+
+Test tools (JUnit, Robolectric, Roborazzi) and build tools (Gradle, Android SDK and NDK) are not in the app.
+
+## ngspice in detail
+
+ngspice is a mixture of licences, so three things were done on purpose.
+
+- **GPL parts are deleted before building.** `native/build-ngspice.sh` removes the XSPICE `table` models, `tclspice.c` and the Verilog and VHDL adapters, and stops if they are still there.
+- **LGPL parts stay in their own file.** The KLU solver and the parameter code (`numparam`) are LGPL. They are inside `libngspice.so`, which is a separate library that can be replaced.
+- **One change was made.** ngspice's handler for memory faults (`SIGSEGV`) is removed, because it breaks Android's own. The script holds the exact edit.
+
+**If you give the app to other people**, the LGPL asks you to also offer the source of `libngspice.so`: the ngspice 47 archive plus `native/build-ngspice.sh`. Using it yourself needs nothing.
+
+ngspice's archive also contains example circuits and manufacturers' models. None of them are used.
+
+## Made for BENCH
+
+- Part symbols, the part library and all simulation models. The models use typical values, not a manufacturer's file.
+- The wire, ground, supply, mirror and bus icons.
+- Example circuits.
+
+LTspice, CRUMB and KiCad were references for which features matter. None of their code, artwork, icons or model files are here. "LTspice" is a trademark of Analog Devices and is mentioned only to say which files can be imported.

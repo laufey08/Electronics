@@ -35,6 +35,6 @@ class MainActivity : ComponentActivity() {
 
 @Composable fun Root(nav: Nav) = Box(Modifier.fillMaxSize().background(Bench.c.mat)) {
     val back = { nav.page = "settings" }
-    when (nav.page) { "editor" -> nav.editor?.let { m -> key(m) { EditorScreen(m) { nav.home() } } }; "settings" -> SettingsScreen(nav.s, { nav.page = "home" }) { nav.page = it }; "help" -> HelpScreen(back); "licences" -> LicencesScreen(back); "gallery" -> GalleryScreen(back); "diagnostics" -> DiagnosticsScreen(nav.s, back); else -> HomeScreen(nav.s, nav::open) { nav.page = "settings" } }
+    when (nav.page) { "editor" -> nav.editor?.let { m -> key(m) { EditorScreen(m) { nav.home() } } }; "settings" -> SettingsScreen(nav.s, { nav.page = "home" }) { nav.page = it }; "theme" -> ThemeScreen(nav.s, back); "help" -> HelpScreen(back); "licences" -> LicencesScreen(back); "gallery" -> GalleryScreen(back); "diagnostics" -> DiagnosticsScreen(nav.s, back); else -> HomeScreen(nav.s, nav::open) { nav.page = "settings" } }
     nav.error?.let { (a, b) -> Ask(a, b, { nav.error = null }) { Button("OK", Modifier.fillMaxWidth()) { nav.error = null } } }
 }
