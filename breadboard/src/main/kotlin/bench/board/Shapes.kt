@@ -141,6 +141,11 @@ private fun manyTurn() = Shape(inline(3), V3(9.6f, 11f, 5f), V3(PITCH, 0f, 0f)) 
     Piece("brass") { paint(0xCFA54A, 0.3f, 1f); cylinder(1.15f, 0f, 0.9f, 0.1f); plastic(0x3A2F14); box(2.1f, 0.9f, 0.93f, 0.4f) }.moved(M4.move(PITCH + 3.4f, 10.4f, 1f) * M4.turnY(-turned() * 6))) }
 private fun slidePot() = Shape(Free(listOf(V3(-33f, 3f, 0f), V3(33f, 3f, 5f), V3(33f, 3f, 0f))), V3(75f, 20f, 14f)) { val x = ((number("wiper") ?: 0.5).toFloat().coerceIn(0f, 1f) - 0.5f) * 56f
     listOf(Piece("slidepot") { paint(0x8D9196, 0.4f, 0.9f); box(75f, 1f, 7f, 9f, 0.4f); plastic(0x111113); box(62f, 7f, 7.05f, 1.6f); post(V3(-33f, 3f, 0f), 0f); post(V3(33f, 3f, 5f), 0f); post(V3(33f, 3f, 0f), 0f) }, Piece("slidecap") { plastic(0x38393E, 0.5f); box(11f, 9f, 16f, 7f, 0.8f); box(1.4f, 5f, 9f, 1f); plastic(0xF4F4F1); box(0.8f, 16f, 16.05f, 6f) }.moved(M4.move(x, 0f, 0f))) }
+/** Where a finger takes hold of a part to turn it: the middle and radius of its knob, and for a slider the way from one end to the other. */
+class Handle(val at: V3, val r: Float, val rail: V3? = null) { fun moved(m: M4) = Handle(m.point(at), r, rail?.let(m::direction)) }
+fun handleOf(def: PartDefinition, part: Part): Handle? { val turn = (part.values["wiper"] ?: def.fields.firstOrNull { it.key == "wiper" }?.default ?: return null).let { Units.parse(it)?.value } ?: 0.5; val s = shapeOf(def, part)
+    return when (def.physical(part).id) { "POT-9MM" -> Handle(V3(PITCH * 2, 17f, -5.2f), 4.6f); "TRIM-3386" -> Handle(V3(PITCH, 5.9f, -2.75f), 2.9f); "TRIM-3296" -> Handle(V3(PITCH + 3.4f, 11.3f, 1f), 1.2f)
+        "SLIDE-60" -> Handle(V3((turn.toFloat().coerceIn(0f, 1f) - 0.5f) * 56f, 14f, 0f), 6f, V3(56f, 0f, 0f)); else -> Handle(V3(s.centre.x, s.size.y, s.centre.z), min(s.size.x, s.size.z) * 0.35f) } }
 /** Where a wire can be clipped onto a part on the table. */
 internal fun Mesher.post(p: V3, floor: Float = 0f) { paint(GOLD, 0.3f, 1f); at(p.x, 0f, p.z) { cylinder(1.1f, max(floor, p.y - 3f), p.y, 0.2f, 12) } }
 

@@ -80,13 +80,14 @@ fun pace(x: Double) = if (x > 1.03) "${Units.format(x, "", 2)}× faster" else if
         if (!l.drawn) Group("Damage") { Item("Parts can burn out", about = "Off, you only get a warning", trailing = { Toggle(s.burn, "Parts can burn out") { set(s.copy(burn = it)) } }) }
         if (l.notes.isNotEmpty()) Group("Simplified models in use") { Column(Modifier.padding(Space.m), Arrangement.spacedBy(6.dp)) { l.notes.forEach { Txt(it, Bench.t.small, Bench.c.ink2) } } } } }
 
-@Composable fun BoardTools(b: BoardModel, modifier: Modifier, wide: Boolean, tight: Boolean, onLibrary: () -> Unit, onInspector: () -> Unit) = Column(modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+@Composable fun BoardTools(b: BoardModel, modifier: Modifier, wide: Boolean, tight: Boolean, onLibrary: () -> Unit, onRoom: () -> Unit, onInspector: () -> Unit) = Column(modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
     val m = b.m; var menu by remember { mutableStateOf<String?>(null) }; val scope = rememberCoroutineScope(); Alarm(m, b.live); Hint(b, wide && !tight, onInspector)
     FloatBar { Row(Modifier.horizontalScroll(rememberScrollState())) {
         if (!wide) { IconBtn(Glyph.PLUS, "Add a part", tint = Bench.c.accent, onClick = onLibrary); IconBtn(Glyph.UNDO_2, "Undo", enabled = m.undoLabel != null) { m.undo() }; IconBtn(Glyph.REDO_2, "Redo", enabled = m.redoLabel != null) { m.redo() } }
         IconBtn(Glyph.HAND, "Move and turn", on = b.tool == BoardTool.Hand) { b.choose(BoardTool.Hand) }; IconBtn(Glyph.WIRE, "Jumper wire", on = b.tool == BoardTool.Wire) { b.choose(if (b.tool == BoardTool.Wire) BoardTool.Hand else BoardTool.Wire) }
         Box { IconBtn(Glyph.GRID_3X3, "Add a breadboard") { menu = "board" }; if (menu == "board") ContextMenu(IntOffset(0, -400), boards.map { (t, n) -> MenuItem(n, Glyph.PLUS) { b.board(t) } }, "Add a breadboard") { menu = null } }
         Box { IconBtn(Glyph.EYE, "Look from another side") { menu = "view" }; if (menu == "view") ContextMenu(IntOffset(0, -600), Orbit.VIEWS.map { v -> MenuItem(v.first) { b.view = v } }, "Look at the bench") { menu = null } }
+        IconBtn(Glyph.SUN, "Light and table", onClick = onRoom)
         Box { IconBtn(Glyph.BLOCKS, "Build from the schematic", on = b.guiding, enabled = !b.building) { menu = "build" }; if (menu == "build") ContextMenu(IntOffset(0, -300), listOf(MenuItem("Show me step by step", Glyph.LIST) { b.choose(BoardTool.Hand); b.clear(); b.guiding = true }, MenuItem("Build the rest at once", Glyph.ZAP) { scope.launch { b.buildAll() } }), "Build from the schematic") { menu = null } }
         IconBtn(Glyph.ZOOM_IN, "Closer") { b.orbit = b.orbit.zoomed(1.3f, b.orbit.w / 2, b.orbit.h / 2) }; IconBtn(Glyph.ZOOM_OUT, "Further away") { b.orbit = b.orbit.zoomed(1 / 1.3f, b.orbit.w / 2, b.orbit.h / 2) }; IconBtn(Glyph.MAXIMIZE, "Fit the bench to the screen") { b.fitRequest++ } } }
 }

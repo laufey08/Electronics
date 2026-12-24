@@ -28,7 +28,7 @@ import bench.model.*
 import bench.schematic.*
 import kotlinx.coroutines.*
 
-private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR, LOOK, RUN }
+private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR, LOOK, RUN, ROOM }
 
 @Composable fun EditorScreen(m: EditorModel, onBack: () -> Unit) {
     val dens = LocalDensity.current; val v = remember(m) { Viewport(dens.density) }; val b = remember(m) { BoardModel(m) }; val board = m.face == Face.BOARD; var touched by remember { mutableStateOf<Pair<IntOffset, Thing?>?>(null) }; var panel by remember { mutableStateOf<Panel?>(null) }; var menu by remember { mutableStateOf<Triple<IntOffset, Item?, Pt>?>(null) }; val focus = remember { FocusRequester() }; val scope = rememberCoroutineScope()
@@ -42,9 +42,11 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR, LOOK, RUN }
         val tight = full - side < 500.dp; val padL = if (place.dock == Dock.LEFT) side else 0.dp; val padR = if (place.dock == Dock.RIGHT) side else 0.dp
         // Results at the side take the place of the panel that stood there, and give it back when they leave.
         LaunchedEffect(side > 0.dp, place.dock) { if (side > 0.dp) { val l = place.dock == Dock.LEFT; val was = if (l) left else right; if (was) { if (l) left = false else right = false; try { awaitCancellation() } finally { if (l) left = true else right = true } } } }
+        // On a tablet the light stands beside the bench, so that the bench shows every change at once.
+        val room = wide && board && panel == Panel.ROOM; val around = @Composable { Column(Modifier.verticalScroll(rememberScrollState())) { RoomPanel(b.room) { r, done -> b.room = r; if (done) scope.launch { m.s.settings.setRoom(r) } } } }
         val resultsH = if (low) height * place.bottom else 0.dp
         // Tell the canvas what is hidden behind panels, so "fit" uses the free space.
-        val inset = with(dens) { Rect((padL + if (wide && left) 316.dp else 0.dp).toPx(), (top + bar + 60.dp).toPx(), (padR + if (wide && right) 316.dp else 0.dp).toPx(), (if (roomy || (if (board) b.quiet else m.tool == Tool.Select && m.selection.isEmpty())) 84.dp else 146.dp).toPx()) }; SideEffect { v.inset = inset }
+        val inset = with(dens) { Rect((padL + if (wide && left) 316.dp else 0.dp).toPx(), (top + bar + 60.dp).toPx(), (padR + if (wide && (right || room)) 316.dp else 0.dp).toPx(), (if (roomy || (if (board) b.quiet else m.tool == Tool.Select && m.selection.isEmpty())) 84.dp else 146.dp).toPx()) }; SideEffect { v.inset = inset }
         LaunchedEffect(m.showResults, wide, place.dock) { if (m.showResults) { delay(16); m.fitRequest++ } }
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
@@ -53,9 +55,9 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR, LOOK, RUN }
                 // On an upright tablet the toolbar reaches under the panels, so they stop above it.
                 val under = if (roomy) 12.dp else if (if (board) b.quiet else m.tool == Tool.Select && m.selection.isEmpty()) 76.dp else 138.dp
                 Box(Modifier.fillMaxSize().padding(start = padL, end = padR)) {
-                if (wide) { SidePanel(left, true, top + bar, under) { Shelf(m, b) {} }; SidePanel(right, false, top + bar, under) { Inspector(m, Modifier.fillMaxSize()) } }
+                if (wide) { SidePanel(left, true, top + bar, under) { Shelf(m, b) {} }; SidePanel(right || room, false, top + bar, under) { if (!room) Inspector(m, Modifier.fillMaxSize()) else Column { Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = Space.s, top = 4.dp), verticalAlignment = Alignment.CenterVertically) { Txt("Light and table", Bench.t.title, modifier = Modifier.weight(1f)); IconBtn(Glyph.X, "Close light and table") { panel = null } }; around() } } }
                 val foot = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).then(if (low) Modifier else Modifier.navigationBarsPadding())
-                if (board) BoardTools(b, foot, wide, tight, { panel = Panel.LIBRARY }) { panel = Panel.INSPECTOR } else Tools(m, foot, wide, roomy, tight, { panel = Panel.LIBRARY }) { panel = Panel.INSPECTOR }
+                if (board) BoardTools(b, foot, wide, tight, { panel = Panel.LIBRARY }, { panel = if (panel == Panel.ROOM) null else Panel.ROOM }) { panel = Panel.INSPECTOR } else Tools(m, foot, wide, roomy, tight, { panel = Panel.LIBRARY }) { panel = Panel.INSPECTOR }
                 }
                 if (out && !low) ResultsCard(m, if (board) b else null, place, top + bar, least, sides, ::put, ::keep)
             }
@@ -68,6 +70,8 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR, LOOK, RUN }
         val how by m.s.settings.run.collectAsState(null); LaunchedEffect(how) { how?.let { m.live.setup = it; b.live.setup = it } }
         Sheet(panel == Panel.RUN, "Run settings", { panel = null }, 0.85f) { Column(Modifier.verticalScroll(rememberScrollState())) { RunPanel(if (board) b.live else m.live) { r -> m.live.setup = r; b.live.setup = r; scope.launch { m.s.settings.setRun(r) } }; Button("Current, lights and colours", Modifier.padding(16.dp).fillMaxWidth(), kind = Btn.TINTED, glyph = Glyph.EYE) { panel = Panel.LOOK } } }
         Sheet(panel == Panel.LOOK, "What the running circuit shows", { panel = null }, 0.8f) { Column(Modifier.verticalScroll(rememberScrollState())) { LookPanel(m.live.look) { l -> m.live.look = l; b.live.look = l; scope.launch { m.s.settings.setMotion(l) } } } }
+        val saved by m.s.settings.room.collectAsState(null); LaunchedEffect(saved) { saved?.let { b.room = it } }
+        if (!wide) Sheet(panel == Panel.ROOM, "Light and table", { panel = null }, 0.45f, dim = false) { around() }
         Sheet(panel == Panel.CHECKS, "Wiring checks", { panel = null }, 0.6f) { Checks(m) { panel = null } }
         if (!wide) { Sheet(panel == Panel.LIBRARY, "Library", { panel = null }, 0.9f) { Shelf(m, b) { panel = null } }; Sheet(panel == Panel.INSPECTOR, if (m.selection.isEmpty()) "Circuit" else "Inspector", { panel = null }, 0.8f) { Inspector(m, Modifier.weight(1f, false)) } }
         Toast(m, Modifier.align(Alignment.BottomCenter).padding(bottom = if (low) resultsH + 92.dp else 92.dp).navigationBarsPadding())

@@ -6,6 +6,7 @@ import com.google.android.filament.*
 import com.google.android.filament.android.*
 import com.google.android.filament.View as Pane
 import java.nio.*
+import kotlin.math.*
 
 /** One piece to draw. [id] stays the same while the thing it belongs to exists, so moving it costs nothing. [tint] is red, green, blue and strength. */
 class Shown(val id: Any, val piece: Piece, val tint: Int = 0)
@@ -24,7 +25,8 @@ class Stage(private val view: SurfaceView) : Choreographer.FrameCallback {
     /** Shows this point enlarged in the square of [loupeSize] pixels at [loupeAt], measured from the top left. */
     var zoomOn: V3? = null; set(v) { if (v != field) { field = v; ask() } }
     var loupeAt = 0 to 0; var loupeSize = 1
-    var dark = false; set(v) { field = v; light() }
+    var place = bench.app.Studio(); set(v) { if (v != field) { field = v; light() } }
+    private var grade: ColorGrading? = null
 
     init {
         val k = asset("studio.ktx"); val size = k.getInt(36); val levels = k.getInt(56); roomTexture = Texture.Builder().width(size).height(size).levels(levels).sampler(Texture.Sampler.SAMPLER_CUBEMAP).format(Texture.InternalFormat.R11F_G11F_B10F).build(engine); var at = 64 + k.getInt(60)
@@ -41,7 +43,10 @@ class Stage(private val view: SurfaceView) : Choreographer.FrameCallback {
         ui.attachTo(view)
     }
     private fun asset(n: String): ByteBuffer { val b = view.context.assets.open("scene/$n").use { it.readBytes() }; return ByteBuffer.allocateDirect(b.size).order(ByteOrder.nativeOrder()).put(b).also { it.flip() } }
-    private fun light() { room.intensity = if (dark) 3_500f else 14_000f; val m = engine.lightManager; m.setIntensity(m.getInstance(sun), if (dark) 26_000f else 95_000f); ask() }
+    /** Every 25 points of brightness double the light, because eyes count that way too. */
+    private fun light() { val k = 2f.pow((place.light - 70) / 25f); room.intensity = 14_000f * k; val m = engine.lightManager; val s = m.getInstance(sun); m.setIntensity(s, 95_000f * k); m.setShadowCaster(s, place.shadows); val a = Math.toRadians(place.from.toDouble()); m.setDirection(s, -cos(a).toFloat() * 0.63f, -1f, sin(a).toFloat() * 0.63f)
+        // Everything gets warmer or colder together, as with a camera that is set for white light.
+        val old = grade; grade = if (place.warmth == 50) null else ColorGrading.Builder().whiteBalance((place.warmth - 50) / 50f * 0.7f, 0f).build(engine); main.colorGrading = grade; loupe.colorGrading = grade; old?.let(engine::destroyColorGrading); ask() }
 
     /** Draws a few frames, because a new surface or shadow needs more than one to settle. */
     fun ask() { if (dead) return; if (wanted == 0) Choreographer.getInstance().postFrameCallback(this); wanted = 3 }
@@ -72,7 +77,9 @@ class Stage(private val view: SurfaceView) : Choreographer.FrameCallback {
         val i = IndexBuffer.Builder().indexCount(m.indices.size).bufferType(IndexBuffer.Builder.IndexType.UINT).build(engine); i.setBuffer(engine, ByteBuffer.allocateDirect(m.indices.size * 4).order(ByteOrder.nativeOrder()).asIntBuffer().put(m.indices).also { it.flip() })
         val c = (m.low + m.high) * 0.5f; val h = (m.high - m.low) * 0.5f; return Shape(v, i, Box(c.x, c.y, c.z, h.x, h.y, h.z)) }
 
-    fun close() { if (dead) return; dead = true; Choreographer.getInstance().removeFrameCallback(this); ui.detach(); engine.destroy() }
+    fun close() { if (dead) return; dead = true; Choreographer.getInstance().removeFrameCallback(this); ui.detach()
+        // The engine refuses to let go of a material while a piece still wears it, and ends the whole app.
+        actors.values.forEach(::drop); actors.clear(); engine.destroy() }
 
     private companion object {
         // The soft part of the room's light, as cmgen worked it out from tools/studio.py: nine terms of red, green and blue.

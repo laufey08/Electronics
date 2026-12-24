@@ -34,6 +34,9 @@ class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: S
     /** The simulation of what is plugged in. */ override val live = LiveBench(m)
     /** Pins on the same metal as the tapped hole or wire. */ val joinedRefs by derivedStateOf { (hole ?: jumper?.a)?.let { project.pinsAt(it, m.lib) }.orEmpty() }
     fun path(j: Jumper) = scene.path(j)
+    var room by mutableStateOf(bench.app.Studio())
+    /** The knob of a part, where it is on the bench. */
+    fun handle(p: BbPart): Handle? { val part = project.circuit.parts[p.part]?.takeIf { it.model == null } ?: return null; return m.lib.of(project.circuit, part)?.let { handleOf(it, part) }?.moved(placer.pose(p)) }
     val jumper get() = project.breadboard.jumpers.firstOrNull { it.id == wire }
     /** Selected parts that are on the bench. */
     val parts by derivedStateOf { val s = m.selectedParts.mapTo(HashSet()) { it.id }; project.breadboard.parts.filter { it.part in s } }

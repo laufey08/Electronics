@@ -141,14 +141,14 @@ class MenuItem(val label: String, val glyph: Glyph? = null, val danger: Boolean 
 }
 
 /** Bottom sheet that follows the finger, can be caught mid-flight, and closes on a downward flick. */
-@Composable fun Sheet(open: Boolean, title: String, onClose: () -> Unit, tall: Float = 0.62f, action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+@Composable fun Sheet(open: Boolean, title: String, onClose: () -> Unit, tall: Float = 0.62f, /** Off when what lies behind is what is being changed. */ dim: Boolean = true, action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val y = remember { Animatable(1f) }; val scope = rememberCoroutineScope(); val spec = Bench.motion.settle<Float>(); var alive by remember { mutableStateOf(open) }
     LaunchedEffect(open) { if (open) { alive = true; y.animateTo(0f, spec) } else { y.animateTo(1f, spec); alive = false } }
     if (!alive && !open) return
     androidx.activity.compose.BackHandler(open, onClose)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val full = with(LocalDensity.current) { maxHeight.toPx() } * tall
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1 - y.value.coerceIn(0f, 1f) }.background(Color(0x59000F0D)).pointerInput(Unit) { detectTapGestures { onClose() } }.semantics { contentDescription = "Close"; onClick { onClose(); true } })
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1 - y.value.coerceIn(0f, 1f) }.background(if (dim) Color(0x59000F0D) else Color.Transparent).pointerInput(Unit) { detectTapGestures { onClose() } }.semantics { contentDescription = "Close"; onClick { onClose(); true } })
         Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 720.dp).fillMaxWidth().heightIn(max = maxHeight * tall).graphicsLayer { translationY = y.value.coerceAtLeast(-0.03f) * full }.clip(RoundedCornerShape(Round.sheet, Round.sheet, 0.dp, 0.dp)).background(Bench.c.surface).pointerInput(Unit) { detectTapGestures { } }.imePadding().navigationBarsPadding()) {
             Column(Modifier.fillMaxWidth().draggable(rememberDraggableState { d -> scope.launch { y.snapTo((y.value + d / full).coerceAtLeast(0f)) } }, Orientation.Vertical, onDragStopped = { v -> if (y.value > 0.35f || v > 1400) onClose() else y.animateTo(0f, spec, v / full) })) {
                 Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).size(38.dp, 5.dp).clip(CircleShape).background(Bench.c.line))

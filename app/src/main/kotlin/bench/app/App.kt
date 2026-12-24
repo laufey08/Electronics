@@ -44,6 +44,16 @@ data class LiveLook(val flow: Boolean = true, /** Follow the electrons, from min
     companion object { fun load(t: String?): LiveLook { val p = t?.split(";")?.takeIf { it.size == 9 } ?: return LiveLook(); return LiveLook(p[0] == "true", p[1] == "true", Marks.entries.firstOrNull { it.name == p[2] } ?: Marks.LIGHT, p[3].toFloatOrNull()?.takeIf { it in 0.1f..5.01f } ?: 1f, p[4] == "true", p[5] == "true", p[6] == "true", p[7].toIntOrNull()?.takeIf { it in 0..359 } ?: 42, p[8].toIntOrNull()?.takeIf { it in 0..100 } ?: 100) } }
 }
 
+/** The room around the breadboard. It does not follow the light or dark theme, so that the bench can always be seen well. */
+data class Studio(/** 0 to 100; 70 is a well-lit workshop. */ val light: Int = 70, /** 0 is cold, 50 is white, 100 is lamp light. */ val warmth: Int = 50, /** Where the light comes from, in degrees around the bench. */ val from: Int = 210, val shadows: Boolean = true, /** The table's colour. */ val hue: Int = 150, val strength: Int = 8, val tone: Int = 84) {
+    fun save() = listOf(light, warmth, from, shadows, hue, strength, tone).joinToString(";")
+    val table get() = androidx.compose.ui.graphics.Color.hsl(hue.toFloat(), strength / 100f, tone / 100f)
+    /** The same room with another table. */ fun on(o: Studio) = copy(hue = o.hue, strength = o.strength, tone = o.tone)
+    companion object { fun load(t: String?): Studio { val p = t?.split(";")?.takeIf { it.size == 7 } ?: return Studio(); val d = Studio(); fun n(i: Int, top: Int, or: Int) = p[i].toIntOrNull()?.takeIf { it in 0..top } ?: or
+        return Studio(n(0, 100, d.light), n(1, 100, d.warmth), n(2, 359, d.from), p[3] == "true", n(4, 359, d.hue), n(5, 100, d.strength), n(6, 100, d.tone)) }
+        val tables = listOf("Light" to Studio(), "White" to Studio(strength = 0, tone = 96), "Grey" to Studio(strength = 0, tone = 55), "Wood" to Studio(hue = 30, strength = 42, tone = 58), "Green mat" to Studio(hue = 165, strength = 45, tone = 32), "Blue mat" to Studio(hue = 212, strength = 45, tone = 40), "Black" to Studio(strength = 4, tone = 14)) }
+}
+
 /** How a circuit runs when nothing in particular is being analysed. The same for both views, and remembered. */
 data class RunSetup(/** Simulated seconds per second. */ val speed: Double = 1.0, /** Begin as if the power had been on for long, instead of from 0 V. */ val settled: Boolean = false, /** Pause by itself after this much simulated time; 0 never does. */ val until: Double = 0.0, /** Step length against the usual one. */ val steps: Double = 1.0, val burn: Boolean = true) {
     fun save() = listOf(speed, settled, until, steps, burn).joinToString(";")
@@ -53,6 +63,8 @@ data class RunSetup(/** Simulated seconds per second. */ val speed: Double = 1.0
 }
 
 class Settings(private val context: Context) {
+    private val rooms = stringPreferencesKey("room"); val room = context.store.data.map { Studio.load(it[rooms]) }
+    suspend fun setRoom(r: Studio) { context.store.edit { it[rooms] = r.save() } }
     private val runs = stringPreferencesKey("run"); val run = context.store.data.map { RunSetup.load(it[runs]) }
     suspend fun setRun(r: RunSetup) { context.store.edit { it[runs] = r.save() } }
     private val moves = stringPreferencesKey("motion"); val motion = context.store.data.map { LiveLook.load(it[moves]) }
