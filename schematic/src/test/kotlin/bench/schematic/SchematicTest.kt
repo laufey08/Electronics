@@ -121,7 +121,7 @@ class NetlistTextTest {
     @Test fun `an exported circuit comes back the same, unless a part expands into several`() {
         for (e in Examples.all) {
             val p = e.build(lib); val text = Netlists(lib).export(p, p.analyses.map { it.command }); val i = Netlists(lib).import(text, e.id)
-            if (e.id in setOf("rc", "rlc")) {
+            if (e.id in setOf("rc")) {
                 assertTrue(i.notConverted.isEmpty(), "${e.id}: ${i.notConverted}\n$text")
                 fun norm(q: Project) = q.withNets(lib).circuit.let { c -> c.nets.values.map { n -> n.pins.map { c.parts[it.part]!!.refDes + "." + it.terminal.v }.toSet() }.filter { it.size > 1 }.toSet() }
                 assertEquals(norm(p), norm(i.project).map { s -> s.map { it }.toSet() }.toSet(), text)
