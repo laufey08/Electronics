@@ -4,7 +4,7 @@
 A project holds one circuit. You draw it, BENCH works out which pins are joined, and the simulator solves the voltages and currents. Nothing leaves the tablet.
 
 ## Draw
-1. Tap **+** on the home screen, or open an example.
+1. Tap **New project** on the home screen, or open an example.
 2. Open the library (the books icon), pick a part, and tap the sheet. While placing, use the rotate and mirror buttons in the hint bar.
 3. Choose the wire tool and tap or drag from one pin to another. With the pen you can start on a pin without choosing the tool.
 4. Every circuit needs a **ground**. It is the point that counts as 0 V.
@@ -35,8 +35,8 @@ If a run fails, BENCH says what happened, which part or node it probably is, and
 ## Measure
 After a run the probe is chosen. Tap a wire for its voltage, a part for its current, hold a part for its power. In the plot:
 
-- Pinch and drag to look closer. Tap to place cursors A and B; the table below shows the difference, slope and frequency.
-- **+** adds a trace from a formula: `V(out)/V(in)`, `d(V(out))`, `avg(...)`, `rms(...)`, `dB(V(out))`.
+- Pinch and drag to look closer. Tap to place cursors A and B; the table below shows the difference, slope, frequency, average and RMS between them.
+- **+** adds a trace from a formula: `V(out)/V(in)`, `d(V(out))` for the slope, `integ(I(R1))` for the running total, `dB(V(out))`.
 - *Spectrum* shows which frequencies a signal contains and its distortion.
 
 ## How far to trust it
