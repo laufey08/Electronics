@@ -1,0 +1,80 @@
+package bench.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** How far a model can be trusted. Shown on every part. */
+@Serializable enum class ModelQuality { MANUFACTURER, FITTED, GENERIC, FUNCTIONAL }
+
+@Serializable data class SymbolPin(val t: TerminalId, val x: Int, val y: Int, val name: String = "", val number: String = "")
+
+/**
+ * One drawable unit. [art] is a list of small drawing commands, so symbols stay data:
+ * "L x1 y1 x2 y2 ..." line, "P ..." filled polygon, "C x y r" circle, "A x y r start sweep" arc, "T x y text".
+ */
+@Serializable data class SymbolUnit(val name: String = "", val pins: List<SymbolPin>, val art: List<String>)
+
+/**
+ * SPICE text for one part. Tokens: `@` is the element name, `<X>` the node on terminal X, `{key}` an evaluated value,
+ * `$model` the model name. [models] is text included once per netlist.
+ */
+@Serializable data class SpiceBinding(val lines: List<String>, val models: List<String> = emptyList(), val quality: ModelQuality)
+
+/** Pad number to terminal. A null terminal is a pad with no connection. */
+@Serializable data class PackageMap(val id: String, val pads: Map<String, TerminalId?>, val smd: Boolean = false)
+
+@Serializable data class PinoutSource(val document: String, val url: String? = null, val checked: String)
+
+/** An editable value. [unit] is for display; [choices] limits it to a list. */
+@Serializable data class Field(val key: String, val label: String, val default: String, val unit: String = "", val choices: List<String> = emptyList())
+
+@Serializable data class PartDefinition(
+    val id: PartDefId,
+    val name: String,
+    val category: String,
+    val prefix: String,
+    val description: String = "",
+    val fields: List<Field> = emptyList(),
+    val units: List<SymbolUnit>,
+    val spice: SpiceBinding? = null,
+    val packages: List<PackageMap> = emptyList(),
+    val ratings: Map<String, Double> = emptyMap(),
+    val pinoutSource: PinoutSource? = null,
+    val datasheet: String? = null,
+    val body3d: String? = null,
+    val footprintReady: Boolean = false,
+    val keywords: List<String> = emptyList(),
+) {
+    val terminals: Set<TerminalId> get() = units.flatMapTo(LinkedHashSet()) { u -> u.pins.map { it.t } }
+
+    /** Badges are computed from what exists, so a badge can never promise something missing. */
+    val badges: Set<Badge> get() = buildSet {
+        if (spice != null) add(Badge.SIMULATE)
+        if (body3d != null && packages.isNotEmpty()) add(Badge.BREADBOARD)
+        if (footprintReady && packages.isNotEmpty() && pinoutSource != null) add(Badge.PCB)
+    }
+}
+
+@Serializable enum class Badge(val label: String) {
+    @SerialName("simulate") SIMULATE("Simulate"), @SerialName("breadboard") BREADBOARD("Breadboard"), @SerialName("pcb") PCB("PCB")
+}
+
+fun interface PartSource { fun find(id: PartDefId): PartDefinition? }
+
+/** The definition of a part, building one on the fly for a part that is an instance of a sheet. */
+fun PartSource.of(circuit: Circuit, part: Part): PartDefinition? {
+    if (!part.definition.v.startsWith(Sheet.PREFIX)) return find(part.definition)
+    val sheet = circuit.sheets[SheetId(part.definition.v.removePrefix(Sheet.PREFIX))] ?: return null
+    return sheet.asPart()
+}
+
+fun Sheet.asPart(): PartDefinition {
+    val left = ports.take((ports.size + 1) / 2)
+    val right = ports.drop(left.size)
+    val h = maxOf(left.size, right.size, 1) * 2
+    val pins = left.mapIndexed { i, p -> SymbolPin(TerminalId(p), -5, i * 2 - h / 2 + 1, p) } +
+        right.mapIndexed { i, p -> SymbolPin(TerminalId(p), 5, i * 2 - h / 2 + 1, p) }
+    val art = listOf("L -4 ${-h / 2} 4 ${-h / 2} 4 ${h / 2} -4 ${h / 2} -4 ${-h / 2}", "T 0 ${-h / 2 - 1} $name") +
+        pins.map { "L ${it.x} ${it.y} ${if (it.x < 0) -4 else 4} ${it.y}" }
+    return PartDefinition(PartDefId(Sheet.PREFIX + id.v), name, "Sheets", "X", units = listOf(SymbolUnit("", pins, art)))
+}

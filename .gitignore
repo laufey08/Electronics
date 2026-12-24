@@ -1,0 +1,13 @@
+.gradle/
+build/
+native/out/
+local.properties
+.idea/
+*.iml
+.kotlin/
+.cxx/
+*.jks
+*.keystore
+!tools/dev.keystore
+.superpowers/
+__pycache__/
