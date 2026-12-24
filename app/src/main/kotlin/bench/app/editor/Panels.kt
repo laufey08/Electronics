@@ -124,7 +124,8 @@ private fun fit(t: String, s: androidx.compose.ui.text.TextStyle): androidx.comp
     EditRow(m)
 }
 
-@Composable private fun EditRow(m: EditorModel) = if (m.face == Face.SCHEMATIC) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Round.group)).background(Bench.c.group), Arrangement.SpaceEvenly) { IconBtn(Glyph.ROTATE_CW, "Rotate") { m.rotate() }; IconBtn(Glyph.FLIP, "Mirror") { m.mirror() }; IconBtn(Glyph.COPY, "Duplicate") { m.duplicate() }; IconBtn(Glyph.SCISSORS, "Cut") { m.cut() }; IconBtn(Glyph.TRASH, "Delete", tint = Bench.c.danger) { m.delete() } } else {}
+@Composable private fun EditRow(m: EditorModel) = if (m.face == Face.SCHEMATIC) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Round.group)).background(Bench.c.group), Arrangement.SpaceEvenly) { val free = m.loose.isNotEmpty(); val fixed = m.locked.isNotEmpty(); if (m.selectedParts.isNotEmpty()) IconBtn(if (fixed) Glyph.LOCK else Glyph.LOCK_OPEN, if (fixed) "Unlock" else "Lock in place", on = fixed) { m.lock(!fixed) }
+    IconBtn(Glyph.ROTATE_CW, "Rotate", enabled = free) { m.rotate() }; IconBtn(Glyph.FLIP, "Mirror", enabled = free) { m.mirror() }; IconBtn(Glyph.COPY, "Duplicate") { m.duplicate() }; IconBtn(Glyph.SCISSORS, "Cut", enabled = free) { m.cut() }; IconBtn(Glyph.TRASH, "Delete", enabled = free, tint = Bench.c.danger) { m.delete() } } else {}
 
 /** The value of an expression such as {R*2} right now, or a plain-words error. */
 fun evaluate(p: Project, text: String): Pair<Double?, String?> = try { val v = Units.parse(text); if (v != null) v.value to v.warning else if ('{' in text) ParamScope(p.circuit.params + DirectiveParser.parse(p.schematic.directives.map { it.text }).params).value(text).let { it to "= ${Units.format(it)}" } else null to "This is not a number. Write it like 4k7, 100n or 2.2u." } catch (e: ExprException) { null to e.message }
@@ -147,24 +148,21 @@ fun evaluate(p: Project, text: String): Pair<Double?, String?> = try { val v = U
     if (importing && d != null) ModelImport(m, part, d) { importing = false }
 }
 
-fun signalOf(p: Part) = if (p.definition.v == "vsource") Signal.of(p.values["value"] ?: "5") else null
+fun signalOf(p: Part) = bench.board.panelOf(p)
 /** The front panel of a supply or generator: a mode switch and its knobs. The SPICE text stays in step underneath. */
-@Composable fun SignalPanel(m: EditorModel, part: Part, s: Signal, wide: Boolean = false) { var n by remember { mutableIntStateOf(0) }; fun set(x: Signal, k: String) = m.edit("Set ${part.refDes}", "$k${part.id.v}$n") { m.ed.setValue(it, part.id, "value", x.text()) }
-    @Composable fun modes() = Row(if (wide) Modifier else Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { Waveform.entries.forEach { w -> Chip(w.label, s.shape == w) { n++; set(s.to(w), "mode") } } }
-    @Composable fun knob(label: String, value: String, at: Double, key: String, to: (Double) -> Signal) = Column(if (wide) Modifier.width(150.dp) else Modifier.fillMaxWidth()) { Row { Txt(label, Bench.t.small, Bench.c.ink2, Modifier.weight(1f)); Txt(value, Bench.t.numberSmall) }; Slide(at.toFloat(), { set(to(it.toDouble()), key) }, "$label of ${part.refDes}", onDone = { n++ }) }
-    fun volts(x: Double) = Math.round(x * 20) / 20.0
-    val v = Units.format(s.level, "V")
-    @Composable fun knobs() { knob(if (s.shape == Waveform.DC) "Voltage" else "Middle", v, (s.level + 30) / 60, "level") { s.copy(level = volts(it * 60 - 30)) }; if (s.shape == Waveform.DC) return
-        // A squared scale for size and a stretched one for frequency, so that small values can be set as finely as large ones.
-        knob("Amplitude, middle to top", Units.format(s.swing, "V"), kotlin.math.sqrt(s.swing / 30), "swing") { s.copy(swing = (it * it * 30).let { x -> if (x < 1) Math.round(x * 100) / 100.0 else volts(x) }.coerceAtLeast(0.01)) }
-        knob("Frequency", Units.format(s.hertz, "Hz"), (kotlin.math.log10(s.hertz) + 1) / 8, "hertz") { s.copy(hertz = "%.2g".format(java.util.Locale.ROOT, Math.pow(10.0, it * 8 - 1)).toDouble()) }
-        if (s.shape == Waveform.PULSE) knob("Time high", "${Math.round(s.duty * 100)}%", s.duty, "duty") { s.copy(duty = (Math.round(it * 100) / 100.0).coerceIn(0.01, 0.99)) } }
-    if (wide) Row(Modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { modes(); knobs() } else Column(Modifier.padding(horizontal = Space.m, vertical = 6.dp), Arrangement.spacedBy(6.dp)) { modes(); knobs() } }
+@Composable fun SignalPanel(m: EditorModel, part: Part, s: Signal, wide: Boolean = false) { var n by remember { mutableIntStateOf(0) }; fun set(x: Signal, k: String) = m.signal(part.id, x, "$k$n")
+    @Composable fun modes() = Row(if (wide) Modifier else Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { Waveform.entries.forEach { w -> Chip(w.label, s.shape == w) { n++; set(s.to(w), "mode"); n++ } } }
+    @Composable fun number(k: Control) = NumberBox(k.text, "Type the ${k.label.lowercase()}") { m.prompt = Prompt.Number("${part.refDes}, ${k.label.lowercase()}", k.unit, k.text, k.range) { n++; set(k.typed(it), k.key); n++ } }
+    @Composable fun slider(k: Control) = Slide(k.turn.toFloat(), { set(k.turned(it.toDouble()), k.key) }, "${k.label} of ${part.refDes}", onDone = { n++ })
+    @Composable fun knobs() = s.controls().forEach { k -> if (wide) { Column(Modifier.width(150.dp)) { Txt(k.label, Bench.t.small, Bench.c.ink2, Modifier.padding(start = 6.dp), 1); slider(k) }; number(k) } else Column { Row(verticalAlignment = Alignment.CenterVertically) { Txt(k.label, Bench.t.small, Bench.c.ink2, Modifier.weight(1f)); number(k) }; slider(k) } }
+    if (wide) Row(Modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { modes(); knobs() } else Column(Modifier.padding(horizontal = Space.m, vertical = 6.dp), Arrangement.spacedBy(6.dp)) { modes(); knobs() } }
+/** Beside the slider of a knob or sensor: its value, which can be typed. */
+@Composable fun DialNumber(m: EditorModel, part: Part, label: String, dial: Dial, v: String) = NumberBox(dial.label(v), "Type the ${label.lowercase()}") { m.prompt = Prompt.Number("${part.refDes}, ${label.lowercase()}", dial.unit, dial.label(v), dial.range) { m.value(part.id, dial.key, dial.typed(it)) } }
 
 @Composable private fun ValueRow(m: EditorModel, part: Part, f: bench.model.Field) {
     val dial = dialOf(m.lib.of(m.project.circuit, part), part)?.takeIf { it.key == f.key }; var typing by remember(part.id, f.key) { mutableStateOf(false) }
     if (dial != null && !typing) { val v = part.values[f.key] ?: f.default; var n by remember { mutableIntStateOf(0) }
-        Column(Modifier.padding(start = Space.m, end = 4.dp, top = 6.dp)) { Row(verticalAlignment = Alignment.CenterVertically) { Txt(f.label, Bench.t.small, Bench.c.ink2, Modifier.weight(1f)); Txt(dial.label(v), Bench.t.number); IconBtn(Glyph.KEYBOARD, "Type an exact ${f.label.lowercase()}", tint = Bench.c.ink2) { typing = true } }
+        Column(Modifier.padding(start = Space.m, end = 4.dp, top = 6.dp)) { Row(verticalAlignment = Alignment.CenterVertically) { Txt(f.label, Bench.t.small, Bench.c.ink2, Modifier.weight(1f)); DialNumber(m, part, f.label, dial, v); IconBtn(Glyph.KEYBOARD, "Write a formula for ${f.label.lowercase()}", tint = Bench.c.ink2) { typing = true } }
             Slide((dial.turn(v) ?: 0.0).toFloat(), { m.turn(part.id, dial, it.toDouble(), "slide$n") }, f.label, Modifier.padding(end = 8.dp), onDone = { n++ }) }; return }
     val v = part.values[f.key] ?: f.default; val text = f.unit == NetlistWriter.TEXT || f.unit in NetlistWriter.PLAIN
     Column(Modifier.padding(horizontal = Space.m, vertical = 6.dp), Arrangement.spacedBy(4.dp)) {

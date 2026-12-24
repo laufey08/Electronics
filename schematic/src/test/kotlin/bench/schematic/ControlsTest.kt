@@ -33,4 +33,5 @@ class ControlsTest {
         val q = ed.setValue(p, part.id, f.key, f.next(part)); assertNotEquals(before, lines(q), id); assertEquals(before.size, lines(q).size); assertEquals(before, lines(ed.setValue(q, part.id, f.key, f.next(q.circuit.parts.getValue(part.id)))), id) } }
     @Test fun `a curved plate does not make the body larger`() { val (p, _) = one("capacitor_electrolytic"); val s = p.schematic.symbols.single(); val b = draw.body(p, s); assertEquals(0.78, b.y1 - s.place.at.y, 0.05); assertEquals(-1.7, b.y0 - s.place.at.y, 0.05); assertEquals(2.6, b.w, 0.05) }
     @Test fun `knobs appear only where they can be turned`() { val (p, _) = one("potentiometer"); assertFalse("50 %" in Lines().also { draw.draw(p, Sheet.ROOT, it) }.words); assertTrue("50 %" in Lines().also { draw.draw(p, Sheet.ROOT, it, controls = true) }.words) }
+    @Test fun `a typed position is exact and in the unit that is shown`() { val d = Dial("wiper", 0.0, 1.0, 0.01, unit = "%", scale = 100.0) { "$it" }; assertEquals("0.333", d.typed(33.3)); assertEquals(0.0..100.0, d.range); assertEquals("25", Dial("t", -40.0, 125.0, 1.0, unit = "°C") { "$it" }.typed(25.0)) }
 }

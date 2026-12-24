@@ -47,4 +47,20 @@ class OverlapTest {
                 slow = maxOf(slow, System.nanoTime() - t); steps++; (p.crossed() - was.crossed()).forEach { over += "seed $seed step $i ${if (wire) "wire" else "part"}: $it" }
                 if (wire) { val now = p.withNets(lib).circuit.nets.values.map { it.pins }; nets.forEach { old -> assertTrue(now.any { it.containsAll(old) }, "seed $seed step $i lost $old") } } } }
         assertTrue(over.size * 100 <= steps, "${over.size} overlaps in $steps steps, slowest ${slow / 1_000_000} ms\n" + over.take(12).joinToString("\n")); println("overlaps ${over.size} of $steps, slowest ${slow / 1_000_000} ms") }
+
+    private fun Project.wireAt(x: Int, y: Int) = schematic.wires.single { it.contains(Pt(x, y)) }
+    private fun Project.joins(a: Pt, b: Pt) = withNets(lib).let { q -> val m = netMap(q.circuit, q.schematic, lib).second.getValue(Sheet.ROOT); m[a] != null && m[a] == m[b] }
+    /** The stub to ground goes straight on from the left side of the loop, whichever of the two was drawn first. */
+    @Test fun `deleting the wire to ground leaves the loop alone`() { val left = listOf(Pt(0, 0), Pt(0, 30)); val side = listOf(Pt(0, 20), Pt(30, 20), Pt(30, 0))
+        for (order in listOf(listOf(left, side), listOf(side, left))) { val p = order.fold(empty) { q, w -> ed.wire(q, w) }; assertTrue(p.joins(Pt(0, 0), Pt(30, 0)) && p.joins(Pt(0, 30), Pt(30, 0)))
+            assertEquals(4, p.schematic.wires.size); assertEquals(4, p.schematic.wires.map { it.id }.toSet().size)
+            val q = ed.delete(p, setOf(Item.W(p.wireAt(0, 25).id))); assertTrue(q.joins(Pt(0, 0), Pt(30, 0)), "the loop is whole"); assertEquals(3, q.schematic.wires.size)
+            val r = ed.delete(p, setOf(Item.W(p.wireAt(0, 10).id))); assertTrue(r.joins(Pt(0, 30), Pt(30, 0))); assertTrue(r.schematic.wires.none { it.contains(Pt(0, 10)) }) } }
+    @Test fun `an old drawing is split too, and wires that only cross are not`() { val w = { id: String, a: Pt, b: Pt -> Wire(id, Sheet.ROOT, a, b) }
+        val p = ed.tidy(empty.copy(schematic = SchematicLayout(wires = listOf(w("w1", Pt(0, 0), Pt(0, 30)), w("w2", Pt(0, 20), Pt(20, 20)), w("w3", Pt(10, 0), Pt(10, 40))))), Sheet.ROOT)
+        assertEquals(4, p.schematic.wires.size); assertEquals(p, ed.tidy(p, Sheet.ROOT)); assertFalse(p.joins(Pt(0, 0), Pt(10, 0))) }
+    @Test fun `once a branch is gone the straight wire is one piece again`() { val p = ed.wire(ed.wire(empty, listOf(Pt(0, 0), Pt(0, 30))), listOf(Pt(0, 20), Pt(30, 20))); assertEquals(3, p.schematic.wires.size)
+        assertEquals(1, ed.delete(p, setOf(Item.W(p.wireAt(10, 20).id))).schematic.wires.size) }
+    @Test fun `a lock is remembered and says what it holds`() { val p = put(put(empty, "resistor", Placement(Pt(0, 0)), "R1"), "resistor", Placement(Pt(20, 0)), "R2"); val all = p.schematic.symbols.mapTo(HashSet<Item>()) { Item.Sym(it.part, it.unit) }; val one = setOf(all.first())
+        val q = ed.lock(p, one, true); assertEquals(one, ed.locked(q, all)); assertEquals(q, ProjectFile.read(java.io.ByteArrayInputStream(java.io.ByteArrayOutputStream().also { ProjectFile.write(q, it) }.toByteArray()))); assertEquals(p, ed.lock(q, all, false)) }
 }

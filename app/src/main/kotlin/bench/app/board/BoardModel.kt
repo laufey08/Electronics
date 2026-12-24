@@ -35,8 +35,8 @@ class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: S
     /** Pins on the same metal as the tapped hole or wire. */ val joinedRefs by derivedStateOf { (hole ?: jumper?.a)?.let { project.pinsAt(it, m.lib) }.orEmpty() }
     fun path(j: Jumper) = scene.path(j)
     var room by mutableStateOf(bench.app.Studio())
-    /** The knob of a part, where it is on the bench. */
-    fun handle(p: BbPart): Handle? { val part = project.circuit.parts[p.part]?.takeIf { it.model == null } ?: return null; return m.lib.of(project.circuit, part)?.let { handleOf(it, part) }?.moved(placer.pose(p)) }
+    /** The knobs of a part, where they are on the bench. */
+    fun handles(p: BbPart): List<Handle> { val part = project.circuit.parts[p.part]?.takeIf { it.model == null } ?: return emptyList(); val at = placer.pose(p); return m.lib.of(project.circuit, part)?.let { handlesOf(it, part) }.orEmpty().map { it.moved(at) } }
     val jumper get() = project.breadboard.jumpers.firstOrNull { it.id == wire }
     /** Selected parts that are on the bench. */
     val parts by derivedStateOf { val s = m.selectedParts.mapTo(HashSet()) { it.id }; project.breadboard.parts.filter { it.part in s } }
@@ -62,7 +62,7 @@ class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: S
     /** Puts a probe into a hole, or takes it away. */
     fun probe(id: String, at: Hole?) = m.edit(if (at == null) "Take a probe away" else "Place a probe") { it.probe(id, at) }
 
-    fun choose(t: BoardTool) { tool = t; from = null; held = null; if (t != BoardTool.Hand) clear() }
+    fun choose(t: BoardTool) { tool = t; from = null; held = null; spot = null; if (t != BoardTool.Hand) clear(); if (t is BoardTool.Place && legs == null) begin(t) }
     fun clear() { wire = null; hole = null; probe = null; m.selection = emptySet() }
     fun select(t: Thing?) { clear(); when (t) { is Thing.OfPart -> m.selection = items(t.id); is Thing.OfWire -> wire = t.id; is Thing.OfProbe -> probe = t.id; else -> {} } }
     private fun items(id: PartId): Set<Item> = project.schematic.symbols.filter { it.part == id }.mapTo(LinkedHashSet<Item>()) { Item.Sym(it.part, it.unit) }.ifEmpty { setOf(Item.Sym(id, 0)) }
@@ -75,13 +75,34 @@ class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: S
 
     // ---- What a hand can carry. Places are in holes. ----
 
-    fun carry(id: PartId, x: Float, z: Float, turn: Int = 0): Held? { val b = project.breadboard.parts.firstOrNull { it.part == id } ?: return null; val part = project.circuit.parts[id] ?: return null; val at = placer.where(b)
+    fun carry(id: PartId, x: Float, z: Float, turn: Int = 0): Held? { val b = project.breadboard.parts.firstOrNull { it.part == id } ?: return null; if (b.locked) { refuse(b); return null }; val part = project.circuit.parts[id] ?: return null; val at = placer.where(b)
         val s = placer.find(part, x, z, at.rot + turn, keep = at.leads?.turned(turn)) ?: return null; return hold(project, s, "Move ${part.refDes}", x, z) }
-    fun fresh(t: BoardTool.Place, x: Float, z: Float): Held? { val (q, id) = if (t.part != null) project to t.part else ed.newPart(project, t.def).let { (q, id) -> (t.saved?.fill(q, id) ?: q) to id }; val part = q.circuit.parts[id] ?: return null
+    /** The project with the part that is about to be placed. */
+    private fun made(t: BoardTool.Place): Pair<Project, Part>? { val (q, id) = if (t.part != null) project to t.part else ed.newPart(project, t.def).let { (q, id) -> (t.saved?.fill(q, id) ?: q) to id }; return q.circuit.parts[id]?.let { q to it } }
+    /** The body of the part that is being placed, and its two legs when they bend: such a part is placed by its two holes. */
+    val shape by derivedStateOf { (tool as? BoardTool.Place)?.let(::made)?.let { (q, part) -> Placer(q, m.lib).shape(part) } }
+    val legs get() = shape?.legs as? Bent
+    /** What people call the first and the second leg. */
+    fun leg(i: Int): String { val part = (tool as? BoardTool.Place)?.let(::made)?.second ?: return "leg"; val n = m.lib.of(project.circuit, part)?.physical(part)?.pads?.values?.toList()?.getOrNull(i)?.v; return when (n) { null, "1", "2" -> if (i == 0) "first leg" else "other leg"; "A" -> "anode (A)"; "K" -> "cathode (K)"; "+" -> "plus leg"; "-" -> "minus leg"; else -> "leg $n" } }
+    /** Where the part in the hand is, in holes, until it is set in. */
+    var spot by mutableStateOf<Pair<Float, Float>?>(null); private set
+    fun put(x: Float, z: Float) { val t = tool as? BoardTool.Place ?: return; spot = x to z; held = fresh(t, x, z) }
+    /** The nearest free place to the middle of the view, so that the part is there to be moved. */
+    private fun begin(t: BoardTool.Place) { val (q, part) = made(t) ?: return; val pl = Placer(q, m.lib); val x = orbit.at.x / PITCH; val z = orbit.at.z / PITCH
+        for (r in 0..60 step 2) for (k in 0 until if (r == 0) 1 else 12) { val a = k * PI.toFloat() / 6; val u = x + r * sin(a); val v = z - r * cos(a); if (pl.find(part, u, v, t.rot)?.ok == true) return put(u, v) }; put(x, z) }
+    /** Plugs in what is in the hand, for good. */
+    fun setIn(): Boolean { val t = tool as? BoardTool.Place ?: return false; val (x, z) = spot ?: return false
+        // Worked out anew, because something may have been undone meanwhile.
+        put(x, z); val h = held ?: return false; if (h.why != null) { m.message = h.why; return false }; if (!drop()) return false; choose(BoardTool.Hand); select(h.hide.first()); return true }
+    /** A two-legged part between two holes. */
+    fun stretch(a: Hole, to: Hole?, p: V3): Held? { val (q, part) = made(tool as? BoardTool.Place ?: return null) ?: return null; if (to == null) return held; val h = hold(q, Placer(q, m.lib).legs(part, a, to), "Place ${part.refDes}", p.x / PITCH, p.z / PITCH); return Held(h.hide, h.ghosts, placer.end(to) ?: p, h.why, h.warn, h.label, project.named(to, m.lib), h.then) }
+    /** Plugs in the two legs. The next one like it can follow at once, unless it came from the schematic. */
+    fun plugIn(): Boolean { val t = tool as? BoardTool.Place ?: return false; val h = held ?: return false; if (!drop()) return false; from = null; if (t.part != null) { choose(BoardTool.Hand); select(h.hide.first()) } else m.selection = items((h.hide.first() as Thing.OfPart).id); return true }
+    fun fresh(t: BoardTool.Place, x: Float, z: Float): Held? { val (q, part) = made(t) ?: return null
         return hold(q, Placer(q, m.lib).find(part, x, z, t.rot) ?: return null, "Place ${part.refDes}", x, z) }
     private fun hold(q: Project, s: Spot, label: String, x: Float, z: Float): Held { val pl = Placer(q, m.lib); val g = listOfNotNull(Scene(q, m.lib).part(s.part, at = pl)); val y = if (pl.shape(q.circuit.parts.getValue(s.part.part))?.legs is Free) 0f else TOP
         return Held(setOf(Thing.OfPart(s.part.part)), g, V3(x * PITCH, y, z * PITCH), s.why, s.warn, label) { p -> ed.place(p.copy(circuit = q.circuit, models = q.models), s) } }
-    fun bend(id: PartId, pad: String, to: Hole?, p: V3): Held? { val b = project.breadboard.parts.firstOrNull { it.part == id } ?: return null; if (to == null) return null; val s = placer.bend(b, pad, to); return hold(project, s, "Bend a lead", p.x / PITCH, p.z / PITCH).let { Held(it.hide, it.ghosts, p, it.why, it.warn, it.label, project.named(to, m.lib), it.then) } }
+    fun bend(id: PartId, pad: String, to: Hole?, p: V3): Held? { val b = project.breadboard.parts.firstOrNull { it.part == id }?.takeIf { !it.locked } ?: return null; if (to == null) return null; val s = placer.bend(b, pad, to); return hold(project, s, "Bend a lead", p.x / PITCH, p.z / PITCH).let { Held(it.hide, it.ghosts, p, it.why, it.warn, it.label, project.named(to, m.lib), it.then) } }
     /** A wire between a hole and a finger. */
     fun lay(a: Hole, to: Hole?, finger: V3, moving: Jumper? = null, first: Boolean = false): Held { val p = placer.end(a) ?: finger; val q = to?.let(placer::end) ?: finger; val c = moving?.color ?: colour; val id = moving?.id ?: "new"
         val why = if (to == null) "There is no free hole here" else if (to == a) "Both ends are in the same hole" else null; val ghost = Drawn(Thing.OfWire(id), listOf(moving.let { m0 -> val j = m0 ?: Jumper(id, a, a, c); wire(if (first) run(q, p, j) else run(p, q, j), c) }))
@@ -111,8 +132,16 @@ class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: S
 
     // ---- Buttons ----
 
-    fun rotate() { (tool as? BoardTool.Place)?.let { tool = it.copy(rot = (it.rot + 1) % 4); return }; val b = parts.singleOrNull() ?: return; val at = placer.where(b); held = carry(b.part, at.x, at.z, 1); drop() }
-    fun lift() { val w = wire; if (w != null) { m.edit("Remove a wire") { ed.unwire(it, w) }; wire = null; return }; val p = parts.map { it.part }; if (p.isEmpty()) return; m.edit(if (p.size == 1) "Take ${project.circuit.parts[p[0]]?.refDes} off" else "Take ${p.size} parts off") { q -> p.fold(q, ed::lift) } }
+    private fun refuse(b: BbPart) { m.message = "${project.circuit.parts[b.part]?.refDes} is locked in place. Unlock it first" }
+    /** Holds things where they are, or lets them go. */
+    fun lock(things: Set<Thing>, on: Boolean) { m.edit(if (on) "Lock in place" else "Unlock") { ed.lock(it, things, on) } }
+    /** Everything that has a place of its own on the bench. */
+    val things get() = project.breadboard.let { l -> l.parts.map { Thing.OfPart(it.part) } + l.boards.map { Thing.OfBoard(it.id) } }.toSet<Thing>()
+    val anyLocked get() = project.breadboard.let { l -> l.parts.any { it.locked } || l.boards.any { it.locked } }
+    val allLocked get() = project.breadboard.let { l -> l.parts.all { it.locked } && l.boards.all { it.locked } }
+
+    fun rotate() { (tool as? BoardTool.Place)?.let { tool = it.copy(rot = (it.rot + 1) % 4); spot?.let { (x, z) -> put(x, z) }; return }; val b = parts.singleOrNull() ?: return; val at = placer.where(b); held = carry(b.part, at.x, at.z, 1); drop() }
+    fun lift() { val w = wire; if (w != null) { m.edit("Remove a wire") { ed.unwire(it, w) }; wire = null; return }; parts.firstOrNull { it.locked }?.let { refuse(it); return }; val p = parts.map { it.part }; if (p.isEmpty()) return; m.edit(if (p.size == 1) "Take ${project.circuit.parts[p[0]]?.refDes} off" else "Take ${p.size} parts off") { q -> p.fold(q, ed::lift) } }
     fun paint(c: Int) { colour = c; val w = wire ?: return; m.edit("Wire colour", "paint$w") { ed.paint(it, w, c) } }
     fun board(t: BoardType) { m.edit("Add a breadboard") { ed.addBoard(it, t) }; fitRequest++ }
     private companion object { const val SOFT = 0x38 shl 24; const val STRONG = 0x80 shl 24 }

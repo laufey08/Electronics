@@ -49,6 +49,11 @@ class UseTest {
         assertEquals(0.632, Span.at(g.x, Trace.eval(t, g).re, 1e-3), 0.003)
         tap(-4, -3); assertTrue(m.wave.all.any { it.text == "I(R1)" }, m.wave.all.joinToString { it.text }); tap(1, -3); assertEquals(1, m.wave.all.size) }
 
+    @Test fun `a locked symbol stays put and a drag on it moves the view`() { open(Examples.all.first().build(s.library)); m.showPart("R1"); rule.waitForIdle(); fun place() = m.project.schematic.symbols.first { it.part == m.selectedParts.single().id }
+        val was = place(); val q = was.place.at; m.lock(true); val o = v.ox
+        drag(q, Pt(q.x + 5, q.y)); assertEquals(was.copy(locked = true), place()); assertTrue(v.ox > o); m.rotate(); assertTrue("locked" in m.message!!); m.delete(); m.nudge(Pt(1, 0)); assertEquals(was.copy(locked = true), place())
+        m.selectAll(); val all = m.project.schematic.symbols.associate { it.part to it.place }; m.nudge(Pt(0, 1)); assertEquals(1, m.project.schematic.symbols.count { it.place == all[it.part] }, "only the locked one stays"); m.showPart("R1"); m.lock(false); val r = place().place.at; drag(r, Pt(r.x, r.y - 4)); assertNotEquals(r, place().place.at) }
+
     @Test fun `fingers undo, redo, zoom, pan and open the menu`() { open(Examples.all.first().build(s.library)); val before = m.project; m.showPart("R1"); rule.waitForIdle(); val sym = m.project.schematic.symbols.first { m.project.circuit.parts[it.part]!!.refDes == "R1" }.place.at
         m.selection = emptySet(); drag(sym, Pt(sym.x, sym.y - 4)); assertNotEquals(before.schematic, m.project.schematic); assertEquals(before.circuit.nets.values.map { it.pins }.toSet(), m.project.circuit.nets.values.map { it.pins }.toSet())
         fingers(2); assertEquals(before.schematic, m.project.schematic); fingers(3); assertNotEquals(before.schematic, m.project.schematic)

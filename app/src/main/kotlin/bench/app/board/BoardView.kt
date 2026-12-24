@@ -52,7 +52,7 @@ private val LOUPE = 168.dp
         Canvas(Modifier.fillMaxSize().semantics { contentDescription = label }.pointerInput(b) { val slop = viewConfiguration.touchSlop; var lastPen = -10_000L
             awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); val first = e.changes.first()
                 if (e.type == PointerEventType.Scroll) { b.orbit = b.orbit.zoomed(1.12f.pow(-first.scrollDelta.y), first.position.x, first.position.y); first.consume(); continue }
-                if (!first.pressed && first.type != PointerType.Touch) { tip = if (e.type == PointerEventType.Exit) null else first.position; if (first.type == PointerType.Stylus) lastPen = first.uptimeMillis; if (b.tool is BoardTool.Place) tip?.let { b.held = ghost(b, it) }; continue }
+                if (!first.pressed && first.type != PointerType.Touch) { tip = if (e.type == PointerEventType.Exit) null else first.position; if (first.type == PointerType.Stylus) lastPen = first.uptimeMillis; val a = b.from; if (b.legs != null && a != null) b.held = tip?.let { t -> b.orbit.ray(t.x, t.y).plane(TOP)?.let { p -> b.stretch(a, hole(b, t), p) } }; continue }
                 if (!first.changedToDown()) continue
                 // A palm lands while the pen is near or just after.
                 val pen = first.type == PointerType.Stylus || first.type == PointerType.Eraser; if (!pen && first.type == PointerType.Touch && first.uptimeMillis - lastPen < 400) { while (currentEvent.changes.any { it.pressed }) awaitPointerEvent(); continue }
@@ -65,7 +65,7 @@ private val LOUPE = 168.dp
             if (b.held == null) { for (p in b.parts.take(40)) hull(b.picker.box(p.part).mapNotNull { v -> o.screen(v)?.let { Offset(it.x, it.y) } }).takeIf { it.size > 2 }?.let { h -> val path = Path().apply { moveTo(h[0].x, h[0].y); h.drop(1).forEach { lineTo(it.x, it.y) }; close() }; drawPath(path, c.select.copy(alpha = 0.10f)); drawPath(path, c.select.copy(alpha = 0.30f), style = Stroke(9.dp.toPx(), join = StrokeJoin.Round)); drawPath(path, c.select, style = Stroke(2.5.dp.toPx(), join = StrokeJoin.Round)) }
                 b.jumper?.let { j -> b.path(j)?.mapNotNull { v -> o.screen(v)?.let { Offset(it.x, it.y) } }?.let { l -> val path = Path().apply { l.forEachIndexed { i, q -> if (i == 0) moveTo(q.x, q.y) else lineTo(q.x, q.y) } }; drawPath(path, c.select.copy(alpha = 0.35f), style = Stroke(16.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }; for (q in j.bends) dot(V3(q.x * PITCH, TOP + j.height, q.y * PITCH), 0.8f, c.select, true) }
                 // The knob wears a ring of its own, because it can be turned right there.
-                if (b.tool == BoardTool.Hand) b.parts.singleOrNull()?.let { p -> b.handle(p) }?.let { h -> o.screen(h.at)?.let { s -> val r = max(o.scale(s.z) * h.r, 14.dp.toPx()) + 3.dp.toPx(); val at = Offset(s.x, s.y); val w = Stroke(3.dp.toPx(), cap = StrokeCap.Round); if (h.rail != null) drawCircle(c.accent, r, at, style = w) else for (k in 0..1) { val a = -150f + 180f * k; drawArc(c.accent, a, 120f, false, at - Offset(r, r), Size(r * 2, r * 2), style = w)
+                if (b.tool == BoardTool.Hand) b.parts.singleOrNull()?.let(b::handles)?.forEach { h -> o.screen(h.at)?.let { s -> val r = max(o.scale(s.z) * h.r, 14.dp.toPx()) + 3.dp.toPx(); val at = Offset(s.x, s.y); val w = Stroke(3.dp.toPx(), cap = StrokeCap.Round); if (h.rail != null) drawCircle(c.accent, r, at, style = w) else for (k in 0..1) { val a = -150f + 180f * k; drawArc(c.accent, a, 120f, false, at - Offset(r, r), Size(r * 2, r * 2), style = w)
                     val e = (a + 120f) * PI.toFloat() / 180; val tip = at + Offset(cos(e), sin(e)) * r; val f = Offset(-sin(e), cos(e)); val n = Offset(cos(e), sin(e)); val l = 6.dp.toPx(); drawPath(Path().apply { (tip + f * l).let { moveTo(it.x, it.y) }; (tip + n * l * 0.8f).let { lineTo(it.x, it.y) }; (tip - n * l * 0.8f).let { lineTo(it.x, it.y) }; close() }, c.accent) } } }
                 b.parts.singleOrNull()?.let { p -> val roomy = o.scale(o.far) * PITCH > 15.dp.toPx() || p.leads.size <= 4; val names = b.project.circuit.parts[p.part]?.let { b.m.lib.of(b.project.circuit, it)?.physical(it)?.pads }; for ((pad, h) in p.leads) b.placer.end(h)?.let { dot(it, 0.6f, c.select, true); if (roomy) names?.get(pad)?.let { n -> tag(it, n.v, false) } } } }
             // Everything on the same metal as the tapped hole.
@@ -84,7 +84,7 @@ private val LOUPE = 168.dp
             for (id in b.live.broken.keys) { val p = b.project.breadboard.parts.firstOrNull { it.part == id } ?: continue; val at = b.placer.where(p); val now = clock.floatValue; for (k in 0..6) { val u = ((now * 0.28f + k / 7f) % 1f); val s = o.screen(V3(at.x * PITCH + sin(u * 5 + k) * 2.5f, TOP + 5f + u * 32f, at.z * PITCH + cos(u * 4 + k * 2) * 1.5f)) ?: continue; drawCircle(Color(0xFF77797C).copy(alpha = 0.42f * (1 - u) * min(1f, u * 6 + 0.25f)), o.scale(s.z) * (2.2f + u * 6f), Offset(s.x, s.y)) } }
             (b.from ?: b.hole)?.let { h -> b.placer.end(h)?.let { dot(it, 0.7f, c.select); dot(it, 0.7f, c.select, true); if (b.held == null) tag(it, b.project.named(h, b.m.lib), true) } }
             b.held?.takeIf { it.tag != null && it.why == null }?.let { dot(it.at, 0.7f, c.select, true); tag(it.at, it.tag!!, true) }
-            if (b.tool == BoardTool.Wire) tip?.let { t -> hole(b, t)?.let { h -> b.placer.end(h)?.let { dot(it, 0.7f, c.select, true) } } }
+            if (b.tool == BoardTool.Wire || b.legs != null) tip?.let { t -> hole(b, t)?.let { h -> b.placer.end(h)?.let { dot(it, 0.7f, c.select, true) } } }
             // Names beside the probes, because colours alone do not tell everybody which is which.
             for (p in b.project.breadboard.probes) b.placer.end(p.at)?.let { a -> dot(a, 0.5f, Color(0xFF000000.toInt() or (PROBES[p.id] ?: 0))) }
             b.jumper?.takeIf { b.held == null }?.let { j -> for (h in listOf(j.a, j.b)) b.placer.end(h)?.let { dot(it, 0.7f, c.select, true) } }
@@ -103,7 +103,6 @@ private fun free(b: BoardModel, h: Hole): Hole? = if (h.board.startsWith(ON_TABL
 /** The free hole or terminal a finger means. Terminals of parts on the table stand at their own heights, so they are looked for on the screen. */
 private fun Density.hole(b: BoardModel, o: Offset, except: String? = null): Hole? { val near = b.placer.posts().mapNotNull { (h, p) -> b.orbit.screen(p)?.let { h to hypot(it.x - o.x, it.y - o.y) } }.minByOrNull { it.second }; if (near != null && near.second < 24.dp.toPx()) return near.first
     val p = b.orbit.ray(o.x, o.y).plane(TOP) ?: return null; return b.placer.open(p.x / PITCH, p.z / PITCH, 1.1f, except) }
-private fun ghost(b: BoardModel, o: Offset): Held? { val t = b.tool as? BoardTool.Place ?: return null; val p = b.orbit.ray(o.x, o.y).plane(TOP) ?: return null; return b.fresh(t, p.x / PITCH, p.z / PITCH) }
 
 /** The outline around points, by Andrew's method: sorted from left to right, keeping only turns to one side. */
 internal fun hull(p: List<Offset>): List<Offset> { val s = p.distinct().sortedWith(compareBy({ it.x }, { it.y })); if (s.size < 3) return s; fun half(q: List<Offset>) = ArrayList<Offset>().also { h -> for (x in q) { while (h.size > 1 && (h[h.size - 1] - h[h.size - 2]).let { a -> val d = x - h[h.size - 2]; a.x * d.y - a.y * d.x } <= 0) h.removeAt(h.size - 1); h += x }; h.removeAt(h.size - 1) }
@@ -114,6 +113,9 @@ private enum class Grab { WAIT, KNOB, TURN, PAN, CARRY, WIRE, DONE }
 private suspend fun AwaitPointerEventScope.touch(b: BoardModel, down: PointerInputChange, slop: Float, haptics: Haptics, finger: (Offset?) -> Unit, menu: (IntOffset, Thing?) -> Unit) {
     val m = b.m; val start = down.position; val t0 = down.uptimeMillis; var mode = Grab.WAIT; var fingers = 1; var last = start; var moved = 0f; var seen: Any? = null; val secondary = currentEvent.buttons.isSecondaryPressed
     fun ray(o: Offset) = b.orbit.ray(o.x, o.y)
+    // A part with two legs is placed like a wire, from hole to hole. A stiff one stands there as a ghost that is moved until it is set in.
+    val two = b.legs != null; val ghost = b.spot.takeIf { b.tool is BoardTool.Place && !two }; val stiff = ghost != null
+    val grabbed = ghost != null && b.shape!!.size.let { z -> b.orbit.screen(V3(ghost.first * PITCH, TOP + z.y / 2, ghost.second * PITCH))?.let { hypot(it.x - start.x, it.y - start.y) < max(b.orbit.scale(it.z) * max(z.x, max(z.y, z.z)) * 0.6f, 36.dp.toPx()) } == true }; val under = ray(start).plane(TOP)
     fun mm(px: Float) = px / b.orbit.scale(b.orbit.far)
     fun near(h: Hole, r: Dp = 26.dp) = b.placer.end(h)?.let(b.orbit::screen)?.let { hypot(it.x - start.x, it.y - start.y) < r.toPx() } == true
     // A finger right on the hole of a wire means the wire, even where a part leans over it.
@@ -125,51 +127,54 @@ private suspend fun AwaitPointerEventScope.touch(b: BoardModel, down: PointerInp
         val r = if (thing == Thing.OfWire(j.id)) min(26f, hypot(p.x - q.x, p.y - q.y).toDp().value / 3).dp else 26.dp; val first = hypot(p.x - start.x, p.y - start.y) < hypot(q.x - start.x, q.y - start.y); if (near(if (first) j.a else j.b, r)) first to j else null }
     val high = strand?.let { if (it.bends.isEmpty()) TOP else TOP + it.height } ?: TOP; val grip = strand?.takeIf { end == null && thing == Thing.OfWire(it.id) }?.let { j -> ray(start).plane(high)?.let { b.grip(j, it) } }
     val pen = (thing as? Thing.OfProbe)?.takeIf { hand }
-    val lead: Pair<PartId, String>? = b.parts.singleOrNull()?.takeIf { b.tool == BoardTool.Hand && b.project.circuit.parts[it.part]?.let(b.placer::shape)?.legs is Bent }?.let { p -> p.leads.entries.firstOrNull { near(it.value, 18.dp) }?.let { p.part to it.key } }
-    val part = (thing as? Thing.OfPart)?.id?.let { id -> b.project.breadboard.parts.firstOrNull { it.part == id } }; val level = if (part?.leads?.values?.firstOrNull()?.board?.startsWith(ON_TABLE) == true) 0f else TOP; val centre = part?.let(b.placer::where); val touched = ray(start).plane(level); val picked = b.hole?.takeIf { hand && near(it, 20.dp) }; val origin = if (b.tool == BoardTool.Wire) b.from ?: hole(b, start) else picked?.let { free(b, it) }
+    val lead: Pair<PartId, String>? = b.parts.singleOrNull()?.takeIf { b.tool == BoardTool.Hand && b.project.circuit.parts[it.part]?.let(b.placer::shape)?.legs is Bent && !it.locked }?.let { p -> p.leads.entries.firstOrNull { near(it.value, 18.dp) }?.let { p.part to it.key } }
+    val part = (thing as? Thing.OfPart)?.id?.let { id -> b.project.breadboard.parts.firstOrNull { it.part == id } }; val level = if (part?.leads?.values?.firstOrNull()?.board?.startsWith(ON_TABLE) == true) 0f else TOP; val centre = part?.let(b.placer::where); val touched = ray(start).plane(level); val picked = b.hole?.takeIf { hand && near(it, 20.dp) }; val origin = if (b.tool == BoardTool.Wire || two) b.from ?: hole(b, start) else picked?.let { free(b, it) }
     // A finger on the knob turns it. The body and the pins beside it still move the part.
     val dial = part?.takeIf { hand && lead == null && end == null }?.let { p -> val q = b.project.circuit.parts[p.part]; dialOf(q?.let { m.lib.of(b.project.circuit, it) }, q ?: return@let null)?.takeIf { it.key == "wiper" }?.let { it to q } }
-    val knob = dial?.let { b.handle(part!!) }?.takeIf { h -> val c = b.orbit.screen(h.at); c != null && hypot(c.x - start.x, c.y - start.y) < max(b.orbit.scale(c.z) * h.r, 18.dp.toPx()) && part!!.leads.values.none { near(it, 9.dp) } }; val from = dial?.let { (d, q) -> d.turn(q.values[d.key] ?: m.lib.of(b.project.circuit, q)!!.fields.first { it.key == d.key }.default) } ?: 0.0
+    val front = part?.takeIf { hand && end == null }?.let { b.project.circuit.parts[it.part] }?.let(::panelOf)
+    fun far(h: Handle) = b.orbit.screen(h.at)?.let { hypot(it.x - start.x, it.y - start.y) } ?: 1e9f
+    val knob = if (dial == null && front == null || part!!.leads.values.any { near(it, 9.dp) }) null else b.handles(part).minByOrNull(::far)?.takeIf { h -> far(h) < max(b.orbit.scale(b.orbit.screen(h.at)!!.z) * h.r, 18.dp.toPx()) }; val from = dial?.let { (d, q) -> d.turn(q.values[d.key] ?: m.lib.of(b.project.circuit, q)!!.fields.first { it.key == d.key }.default) } ?: 0.0
     /** The way a slider runs on the screen. */
     val rail = knob?.rail?.let { r -> val x = b.orbit.screen(knob.at - r * from.toFloat()); val y = b.orbit.screen(knob.at + r * (1 - from.toFloat())); if (x == null || y == null) null else Offset(y.x - x.x, y.y - x.y).takeIf { it.getDistance() > 24.dp.toPx() } }
     /** What is in the hand when the finger is at [o]. */
     fun hold(o: Offset): Held? { val p = ray(o).plane(level) ?: return b.held; val t = b.tool
-        val h = when { t is BoardTool.Place -> ghost(b, o); t is BoardTool.Shift -> { val d = p - (touched ?: return null); b.shift(t.board, (d.x / PITCH).roundToInt(), (d.z / PITCH).roundToInt()) }
+        val h = when { two -> b.stretch(origin ?: return null, hole(b, o), p); t is BoardTool.Shift -> { val d = p - (touched ?: return null); b.shift(t.board, (d.x / PITCH).roundToInt(), (d.z / PITCH).roundToInt()) }
             origin != null -> b.lay(origin, hole(b, o), p); end != null -> { val (first, j) = end; b.lay(if (first) j.b else j.a, hole(b, o, j.id), p, j, first) }
             grip != null && strand != null -> ray(o).plane(high)?.let { b.bend(strand, grip, Pt((it.x / PITCH).roundToInt(), (it.z / PITCH).roundToInt())) }; pen != null -> b.carry(pen.id, any(b, o), p)
             lead != null -> b.bend(lead.first, lead.second, hole(b, o, lead.first.v), p) ?: b.held
             centre != null && touched != null -> { val x = centre.x + (p.x - touched.x) / PITCH; val z = centre.z + (p.z - touched.z) / PITCH; b.carry(part.part, x, z) }; else -> null }
         // One tick for every hole passed, as if it clicked in.
         val now = h?.ghosts?.firstOrNull()?.pieces?.firstOrNull()?.let { it.at to it.key }; if (now != null && now != seen && h.why == null) haptics.tick(); seen = now; return h }
-    if (b.tool is BoardTool.Place) { b.held = hold(start); finger(start) }
     while (true) {
         val left = 420 - (currentEvent.changes.firstOrNull()?.uptimeMillis?.minus(t0) ?: 0)
         val e = if (mode == Grab.WAIT && fingers == 1 && !secondary && b.tool !is BoardTool.Place) withTimeoutOrNull(left.coerceAtLeast(1)) { awaitPointerEvent() } else awaitPointerEvent()
         if (e == null) { haptics.hold(); mode = Grab.DONE; menu(IntOffset(start.x.roundToInt(), start.y.roundToInt()), thing); continue }
         val on = e.changes.filter { it.pressed && !(down.type == PointerType.Stylus && it.type == PointerType.Touch) }; e.changes.forEach { it.consume() }
-        if (on.size > fingers) { fingers = on.size; if (mode != Grab.DONE) { b.held = null; finger(null); mode = Grab.PAN }; last = Offset.Unspecified }
+        if (on.size > fingers) { fingers = on.size; if (mode != Grab.DONE) { if (!stiff) b.held = null; finger(null); mode = Grab.PAN }; last = Offset.Unspecified }
         if (on.isEmpty()) break
         if (on.size >= 2) { if (mode == Grab.PAN) { val at = e.calculateCentroid(); val d = e.calculatePan(); val z = e.calculateZoom(); val r = e.calculateRotation(); moved += d.getDistance() + abs(z - 1) * 200 + abs(r); if (at != Offset.Unspecified) { var q = b.orbit.dragged(at.x - d.x, at.y - d.y, at.x, at.y).zoomed(z, at.x, at.y); if (abs(r) > 0.05f) { val c = q.ray(at.x, at.y).plane(q.at.y); q = q.copy(yaw = q.yaw + r * PI.toFloat() / 180); if (c != null) q.screen(c)?.let { s -> q = q.dragged(s.x, s.y, at.x, at.y) } }; b.orbit = q } }; last = Offset.Unspecified; continue }
         val o = on[0].position
-        if (mode == Grab.WAIT && (o - start).getDistance() > slop) { mode = when { secondary -> Grab.PAN; knob != null -> Grab.KNOB; b.tool == BoardTool.Wire -> if (origin != null) Grab.WIRE else Grab.TURN; b.tool is BoardTool.Touch -> Grab.TURN; picked != null && origin != null && end == null -> Grab.WIRE; b.tool != BoardTool.Hand || end != null || grip != null || pen != null || lead != null || part != null -> Grab.CARRY; else -> Grab.TURN }
+        if (mode == Grab.WAIT && (o - start).getDistance() > slop) { mode = when { secondary -> Grab.PAN; knob != null -> Grab.KNOB; stiff -> if (grabbed) Grab.CARRY else Grab.TURN; b.tool == BoardTool.Wire || two -> if (origin != null) Grab.WIRE else Grab.TURN; b.tool is BoardTool.Touch -> Grab.TURN; picked != null && origin != null && end == null -> Grab.WIRE; b.tool != BoardTool.Hand || end != null || grip != null || pen != null || lead != null || part != null && !part.locked -> Grab.CARRY; else -> Grab.TURN }
             if (mode == Grab.CARRY && (end != null || grip != null || pen != null) && !(strand != null && b.wire == strand.id)) b.select(thing)
             if (mode == Grab.KNOB) { b.select(thing); haptics.tick() }
             if (mode == Grab.CARRY && part != null && lead == null && end == null && b.tool == BoardTool.Hand && b.parts.none { it.part == part.part }) b.select(thing) }
-        when (mode) { Grab.KNOB -> { val d = o - start; val t = from + if (rail != null) (d.x * rail.x + d.y * rail.y) / rail.getDistanceSquared() else (d.x - d.y) / 200.dp.toPx(); if (m.turn(part!!.part, dial!!.first, t, t0)) haptics.tick() }; Grab.CARRY, Grab.WIRE -> { b.held = hold(o); finger(o) }
+        when (mode) { Grab.KNOB -> { val d = o - start; val by = (if (rail != null) (d.x * rail.x + d.y * rail.y) / rail.getDistanceSquared() else (d.x - d.y) / 200.dp.toPx()).toDouble()
+                if (if (front != null) m.signal(part!!.part, front.twist(knob!!.big, by), t0) else m.turn(part!!.part, dial!!.first, from + by, t0)) haptics.tick() }; Grab.CARRY, Grab.WIRE -> { if (ghost != null) { val p = ray(o).plane(TOP); if (p != null && under != null) { val was = b.held?.ghosts?.firstOrNull()?.pieces?.firstOrNull()?.at; b.put(ghost.first + (p.x - under.x) / PITCH, ghost.second + (p.z - under.z) / PITCH); if (b.held?.ghosts?.firstOrNull()?.pieces?.firstOrNull()?.at?.m?.contentEquals(was?.m) == false) haptics.tick() } } else b.held = hold(o); finger(o) }
             Grab.TURN -> if (last != Offset.Unspecified) b.orbit = b.orbit.turned((o.x - last.x) / 260.dp.toPx(), (o.y - last.y) / 260.dp.toPx())
             Grab.PAN -> if (last != Offset.Unspecified) b.orbit = b.orbit.dragged(last.x, last.y, o.x, o.y); else -> {} }
-        if (b.tool is BoardTool.Place) { b.held = hold(o); finger(o) }
         last = o
     }
     finger(null); val quick = currentEvent.changes.first().uptimeMillis - t0 < 300
     if (mode == Grab.PAN) { if (fingers >= 2 && quick && moved < slop * 1.5f) { haptics.done(); if (fingers == 2) m.undo() else m.redo() }; return }
     if (mode == Grab.DONE || mode == Grab.TURN || mode == Grab.KNOB) return
-    if (b.tool is BoardTool.Place) { val t = b.tool as BoardTool.Place; val id = t.part; if (b.drop()) { haptics.done(); if (id != null) { b.choose(BoardTool.Hand); b.select(Thing.OfPart(id)) } } else haptics.no(); return }
+    if (stiff) { if (mode == Grab.WAIT && under != null) { b.put(under.x / PITCH, under.z / PITCH); haptics.tick() }; return }
+    if (two && mode == Grab.WIRE) { if (b.plugIn()) haptics.done() else haptics.no(); return }
     if (mode == Grab.CARRY || mode == Grab.WIRE) { b.from = null; if (b.drop()) { haptics.done(); if (b.tool is BoardTool.Shift) b.choose(BoardTool.Hand) } else haptics.no(); return }
     // A tap.
     if (secondary) { menu(IntOffset(start.x.roundToInt(), start.y.roundToInt()), thing); return }
     when (b.tool) {
         BoardTool.Wire -> { val h = hole(b, start); val a = b.from; when { h == null -> { m.message = "Tap a free hole, or the terminal of a part on the table"; haptics.no() }; a == null -> { b.from = h; haptics.tick() }; else -> { b.held = b.lay(a, h, V3(0f, TOP, 0f)); b.from = null; if (b.drop()) haptics.done() else haptics.no() } } }
+        is BoardTool.Place -> { val h = hole(b, start); val a = b.from; when { h == null || h.board.startsWith(ON_TABLE) -> { m.message = "Tap a free hole of the breadboard"; haptics.no() }; a == null -> { b.clear(); b.from = h; haptics.tick() }; a == h -> { b.from = null; haptics.tick() }; else -> { b.held = b.stretch(a, h, V3(0f, TOP, 0f)); if (b.plugIn()) haptics.done() else haptics.no() } } }
         BoardTool.Hand -> { val id = (thing as? Thing.OfPart)?.id
             // The second tap on a part goes to the pin under the finger.
             val pin = b.project.breadboard.parts.firstOrNull { it.part == id && b.parts.any { p -> p.part == id } }?.leads?.values?.filter { near(it, if (m.lever(id!!) == null) 20.dp else 10.dp) }?.minByOrNull { h -> b.placer.end(h)?.let(b.orbit::screen)?.let { hypot(it.x - start.x, it.y - start.y) } ?: 1e9f }

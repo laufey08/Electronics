@@ -6,6 +6,12 @@ import kotlin.math.*
 /** A place for a part: where its leads go, and, when it cannot go there, [why]. [warn] is for places that work but are probably a mistake. */
 class Spot(val part: BbPart, val why: String? = null, val warn: String? = null) { val ok get() = why == null }
 
+/** The ground that something covers, in millimetres: its middle, half its length and depth, and the direction of its length. */
+private class Print(val x: Float, val z: Float, val l: Float, val d: Float, val ux: Float, val uz: Float) {
+    private fun half(ax: Float, az: Float) = l * abs(ax * ux + az * uz) + d * abs(az * ux - ax * uz)
+    /** Two boxes are apart when some side of either has the other one wholly beyond it. Bodies may touch, and give a little. */
+    fun hits(o: Print) = listOf(ux to uz, -uz to ux, o.ux to o.uz, -o.uz to o.ux).all { (ax, az) -> half(ax, az) + o.half(ax, az) - abs((x - o.x) * ax + (z - o.z) * az) > 0.45f } }
+
 /** Quarter turns of a stiff part, read back from the holes its pins are in. */
 internal fun rotation(legs: Fixed, cells: List<Cell>): Int = (0..3).firstOrNull { r -> legs.pins.indices.all { (legs.pins[it] - legs.pins[0]).turned(r) == cells[it] - cells[0] } } ?: 0
 private fun pads(k: PackageMap) = k.pads.keys.toList()
@@ -18,6 +24,15 @@ class Placer(private val project: Project, private val lib: PartSource) {
     private fun hidden(except: PartId?): Set<Cell> = layout.parts.filter { it.part != except }.flatMapTo(HashSet()) { b -> covered(b) }
     private fun covered(b: BbPart): List<Cell> { val s = circuit.parts[b.part]?.let(::shape) ?: return emptyList(); val l = s.legs as? Fixed ?: return emptyList(); val cells = b.leads.values.map { bench.cell(it) ?: return emptyList() }; val r = rotation(l, cells); return s.hides.map { (it - l.pins[0]).turned(r) + cells[0] } }
     internal val every by lazy { hidden(null) }
+    /** What a part covers when its pins are in these cells: its body, and for bent leads the lead as well. */
+    private fun prints(s: Shape, c: List<Cell>): List<Print> = when (val l = s.legs) { is Free -> emptyList()
+        is Fixed -> { val m = M4.move(c[0].mm()) * M4.turnY(rotation(l, c) * PI_F / 2) * M4.move(l.pins[0].mm() * -1f); val at = m.point(V3(s.centre.x, 0f, s.centre.z)); val u = m.direction(V3(1f, 0f, 0f)); listOf(Print(at.x, at.z, s.size.x / 2, s.size.z / 2, u.x, u.z)) }
+        is Bent -> { val a = c[0].mm(); val e = c[1].mm(); val v = e - a; val n = max(v.length, 0.01f); val u = v * (1 / n); val mid = lerp(a, e, 0.5f); val up = s.size.x > s.size.z * 1.6f && n < s.size.x + 1.6f && s.size.x < 21f && s.size.y < s.size.x * 0.7f
+            // A long body between close holes stands on its first lead.
+            listOf(if (up) Print(a.x, a.z, s.size.z / 2, s.size.z / 2, u.x, u.z) else Print(mid.x, mid.z, s.size.x / 2, s.size.z / 2, u.x, u.z), Print(mid.x, mid.z, n / 2, 0.3f, u.x, u.z)) } }
+    private val ground by lazy { layout.parts.mapNotNull { b -> val c = b.leads.values.map { bench.cell(it) ?: return@mapNotNull null }; circuit.parts[b.part]?.takeIf { c.isNotEmpty() }?.let(::shape)?.let { b.part to prints(it, c) } } }
+    /** The part whose body is where this one would go. */
+    private fun blocking(part: Part, c: List<Cell>): String? { val me = prints(shape(part) ?: return null, c); return ground.firstOrNull { (id, o) -> id != part.id && o.any { x -> me.any(x::hits) } }?.let { circuit.parts[it.first]?.refDes } }
 
     /** [keep] is how far apart the bent leads already are, so that moving a part does not straighten them. */
     fun find(part: Part, x: Float, z: Float, rot: Int, reach: Int = 2, keep: Cell? = null): Spot? {
@@ -39,6 +54,7 @@ class Placer(private val project: Project, private val lib: PartSource) {
         for (dx in -reach..reach) for (dz in -reach..reach) { val c = near + Cell(dx, dz); var d = hypot(c.x - x, c.z - z); if (d >= far) continue
             val (pins, body) = at(c); val holes = pins.map { bench.hole(it) }; if (holes.any { it == null }) continue
             if (holes.any { it in taken } || pins.any { it in hidden } || body.any { it in takenCells || it in hidden }) { why = "Something is already plugged in here"; continue }
+            val other = blocking(part, pins); if (other != null) { why = "$other is in the way"; continue }
             // A chip dropped a little off the groove is meant to bridge it.
             if (holes.size > 3 && shorted(part, names.zip(holes.filterNotNull()).toMap()) != null) d += 9f; if (d >= far) continue
             best = holes.filterNotNull(); far = d }
@@ -58,11 +74,14 @@ class Placer(private val project: Project, private val lib: PartSource) {
     /** The terminals of everything that lies on the table. */
     fun posts(): List<Pair<Hole, V3>> = layout.parts.flatMap { b -> if (b.leads.values.firstOrNull()?.board?.startsWith(ON_TABLE) != true) emptyList() else b.leads.values.mapNotNull { h -> postAt(b, h)?.let { h to it } } }
 
+    /** A part with two bendable legs, put into two holes. */
+    fun legs(part: Part, a: Hole, to: Hole): Spot { val n = pads(lib.of(circuit, part)!!.physical(part)); return bend(BbPart(part.id, linkedMapOf(n[0] to a, n[1] to a)), n[1], to) }
+
     /** Moves one lead of a part with bendable leads, or gives the reason why not. */
     fun bend(b: BbPart, pad: String, to: Hole): Spot { val part = circuit.parts.getValue(b.part); val l = shape(part)?.legs as? Bent ?: return Spot(b, "These pins are stiff. Move the whole part instead"); val c = bench.cell(to)
-        val other = b.leads.entries.firstOrNull { it.key != pad }?.value?.let { bench.cell(it) } ?: return Spot(b, "Place the part first"); val next = b.copy(leads = b.leads + (pad to to))
+        val other = b.leads.entries.firstOrNull { it.key != pad }?.value?.let { bench.cell(it) } ?: return Spot(b, "A leg goes into a hole of the breadboard"); val next = b.copy(leads = b.leads + (pad to to))
         val d = if (c == null) 99f else hypot((c.x - other.x).toFloat(), (c.z - other.z).toFloat())
-        return Spot(next, when { c == null -> "There is no hole here"; d < 0.5f || bench.used[to].let { it != null && it != b.part.v } || c in every -> "This hole is taken"; d > l.max + 0.01f -> "The leads are not that long"; else -> null }, shorted(part, next.leads)) }
+        return Spot(next, when { c == null -> "There is no hole here"; d < 0.5f || bench.used[to].let { it != null && it != b.part.v } || c in every -> "This hole is taken"; d > l.max + 0.01f -> "These holes are ${d.roundToInt()} apart, and the legs of ${part.refDes} reach over ${l.max} at most. Pick a closer hole, or use a jumper wire"; else -> blocking(part, next.leads.values.mapNotNull { bench.cell(it) })?.let { "$it is in the way" } }, shorted(part, next.leads)) }
 
     /** The free hole or table terminal nearest to a point, for the end of a wire. */
     fun open(x: Float, z: Float, reach: Float = 0.9f, except: String? = null): Hole? {

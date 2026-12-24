@@ -272,7 +272,7 @@ class Editor(private val lib: PartSource) {
         return if (n === p) p else tidy(cut(n, sheet), sheet)
     }
 
-    /** Removes zero-length and repeated wires, and joins pieces that continue in a straight line with nothing else at the joint. */
+    /** Removes zero-length and repeated wires, splits them where others join, and joins pieces that continue in a straight line with nothing else at the joint. */
     fun tidy(p: Project, sheet: SheetId): Project {
         var ws = p.schematic.wires.filter { it.sheet == sheet && it.a != it.b }.distinctBy { setOf(it.a, it.b) }
         val pins = pins(p, p.schematic.symbols.filter { it.sheet == sheet }); val marks = p.schematic.labels.filter { it.sheet == sheet }.mapTo(HashSet()) { it.at }
@@ -289,8 +289,16 @@ class Editor(private val lib: PartSource) {
             if (back) { val near = if (abs(x.x - joint.key.x) + abs(x.y - joint.key.y) < abs(y.x - joint.key.x) + abs(y.y - joint.key.y)) x else y; if (ws.any { it !in joint.value && near != it.a && near != it.b && it.contains(near) }) { kept += joint.key; continue } }
             ws = ws.filter { it != u && it != v } + if (back) listOf(if (abs(x.x - joint.key.x) + abs(x.y - joint.key.y) >= abs(y.x - joint.key.x) + abs(y.y - joint.key.y)) u.copy(a = joint.key, b = x) else u.copy(a = joint.key, b = y)) else listOf(u.copy(a = x, b = y))
         }
+        // Every stretch between two junctions is a wire of its own, so that deleting one leaves the rest of the circuit alone.
+        val used = p.schematic.wires.mapTo(HashSet()) { it.id }; var n = 0; val ends = ws.flatMapTo(HashSet()) { listOf(it.a, it.b) } + pins
+        ws = ws.flatMap { w -> val on = ends.filter { it != w.a && it != w.b && w.contains(it) }.sortedBy { abs(it.x - w.a.x) + abs(it.y - w.a.y) }
+            if (on.isEmpty()) listOf(w) else (listOf(w.a) + on + w.b).zipWithNext().mapIndexed { i, (a, b) -> w.copy(id = if (i == 0) w.id else generateSequence { "w${++n}" }.first(used::add), a = a, b = b) } }.distinctBy { setOf(it.a, it.b) }
         return p.sch { copy(wires = wires.filter { it.sheet != sheet } + ws) }
     }
+
+    /** A locked part stays where it is until it is let go. This is about its place only: its values can still change. */
+    fun lock(p: Project, sel: Set<Item>, on: Boolean): Project = p.sch { copy(symbols = symbols.map { if (Item.Sym(it.part, it.unit) in sel) it.copy(locked = on) else it }) }
+    fun locked(p: Project, sel: Set<Item>): Set<Item> = p.schematic.symbols.filter { it.locked }.mapTo(HashSet<Item>()) { Item.Sym(it.part, it.unit) }.apply { retainAll(sel) }
 
     /** Deletes the selection. A part goes completely, with all its units; its breadboard and PCB placements go with it. */
     fun delete(p: Project, sel: Set<Item>): Project {

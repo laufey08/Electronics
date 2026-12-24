@@ -113,6 +113,10 @@ enum class Btn { FILLED, TINTED, PLAIN, DANGER }
         Row(Modifier.clip(CircleShape).background(if (on) c.accent else c.field).padding(horizontal = if (onClick == null) 9.dp else 14.dp, vertical = if (onClick == null) 3.dp else 8.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) { if (glyph != null) GlyphIcon(glyph, if (on) c.onAccent else c.ink2, 14.dp); Txt(text, Bench.t.smallStrong, if (on) c.onAccent else c.ink2, max = 1) } }
 }
 
+/** A number that opens the keypad. Always equally wide, so that nothing beside it moves while the number changes. */
+@Composable fun NumberBox(text: String, label: String, onClick: () -> Unit) { val src = remember { MutableInteractionSource() }
+    Box(Modifier.size(88.dp, Space.touch).press(src).clickable(src, null, onClickLabel = label, role = Role.Button, onClick = onClick), Alignment.Center) { Box(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(10.dp)).background(Bench.c.field).border(1.dp, Bench.c.line, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp), Alignment.Center) { Txt(text, Bench.t.numberSmall, Bench.c.ink, max = 1) } } }
+
 @Composable fun Slide(value: Float, onChange: (Float) -> Unit, label: String, modifier: Modifier = Modifier, steps: Int = 0, track: List<Color>? = null, onDone: () -> Unit = {}) {
     val c = Bench.c; var w by remember { mutableIntStateOf(1) }; val change by rememberUpdatedState(onChange); val done by rememberUpdatedState(onDone)
     fun at(x: Float, pad: Float): Float { val f = ((x - pad) / (w - 2 * pad)).coerceIn(0f, 1f); return if (steps > 0) (f * steps).roundToInt() / steps.toFloat() else f }
@@ -161,7 +165,7 @@ class MenuItem(val label: String, val glyph: Glyph? = null, val danger: Boolean 
     Column(Modifier.widthIn(max = 400.dp).clip(RoundedCornerShape(Round.sheet)).background(Bench.c.surface).padding(Space.xl), Arrangement.spacedBy(Space.m)) { Txt(title, Bench.t.title, modifier = Modifier.semantics { heading() }); if (text.isNotEmpty()) Txt(text, Bench.t.body, Bench.c.ink2); buttons() } }
 
 /** Engineering keypad: digits plus the size letters, with the value it will be read as shown in words. */
-@Composable fun Keypad(value: String, onChange: (String) -> Unit, unit: String, onDone: () -> Unit, modifier: Modifier = Modifier) {
+@Composable fun Keypad(value: String, onChange: (String) -> Unit, unit: String, onDone: () -> Unit, modifier: Modifier = Modifier, /** Buttons to the next value that is sold, for resistors and the like. */ series: Boolean = true) {
     val h = Bench.haptics; val c = Bench.c
     // Every key types text that means the same to SPICE, so "Meg" can never be confused with milli.
     val keys = listOf("7", "8", "9", "p", "n", "4", "5", "6", "µ", "m", "1", "2", "3", "k", "Meg", ".", "0", "−", "e", "⌫")
@@ -171,7 +175,7 @@ class MenuItem(val label: String, val glyph: Glyph? = null, val danger: Boolean 
             Column(Modifier.weight(1f).height(52.dp).press(src, 0.92f).clip(RoundedCornerShape(12.dp)).background(if (digit) c.field else c.accent.copy(alpha = 0.13f)).combinedClickable(src, null, role = Role.Button, onLongClick = { if (k == "⌫") { h.hold(); onChange("") } }) { h.tick()
                 onChange(when (k) { "⌫" -> if (value.endsWith("Meg")) value.dropLast(3) else value.dropLast(1); "−" -> if (value.endsWith("e")) "$value-" else if (value.startsWith("-")) value.drop(1) else "-$value"
                     in setOf("p", "n", "µ", "m", "k", "Meg") -> value.trimEnd { it.isLetter() } + k; else -> value + k }) }.semantics { contentDescription = names[k] ?: k }, Arrangement.Center, Alignment.CenterHorizontally) { Txt(k, Bench.t.title, if (digit) c.ink else c.accent) } } } }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Button("Lower", Modifier.weight(1f), Btn.TINTED) { onChange(Preferred.step(value, -1)) }; Button("Higher", Modifier.weight(1f), Btn.TINTED) { onChange(Preferred.step(value, 1)) }; Button("Done", Modifier.weight(1f), onClick = onDone) }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { if (series) { Button("Lower", Modifier.weight(1f), Btn.TINTED) { onChange(Preferred.step(value, -1)) }; Button("Higher", Modifier.weight(1f), Btn.TINTED) { onChange(Preferred.step(value, 1)) } }; Button("Done", Modifier.weight(1f), onClick = onDone) }
     }
 }
 

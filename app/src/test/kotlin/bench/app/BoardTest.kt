@@ -35,7 +35,7 @@ class BoardTest {
     private fun at(h: Hole) = at(b.placer.end(h)!!)
     private fun tap(o: Offset) { glass.performTouchInput { click(o) }; rule.waitForIdle() }
     private fun drag(from: Offset, to: Offset) { glass.performTouchInput { down(from); for (i in 1..10) moveTo(from + (to - from) * (i / 10f)); up() }; rule.waitForIdle() }
-    private fun put(def: String, x: Float, z: Float): PartId { val had = m.project.circuit.parts.keys; b.choose(BoardTool.Place(PartDefId(def))); tap(at(V3(x * PITCH, TOP, z * PITCH))); assertNull(m.message); b.choose(BoardTool.Hand); return (m.project.circuit.parts.keys - had).single() }
+    private fun put(def: String, x: Float, z: Float): PartId { val had = m.project.circuit.parts.keys; val t = BoardTool.Place(PartDefId(def)); b.choose(t); if (b.legs != null) b.fresh(t, x, z)!!.let { h -> h.then(b.project).breadboard.parts.last().leads.values.forEach { tap(at(it)) } } else { tap(at(V3(x * PITCH, TOP, z * PITCH))); assertTrue(b.setIn(), "$def ${m.message}") }; assertNull(m.message); b.choose(BoardTool.Hand); return (m.project.circuit.parts.keys - had).single() }
 
     @Test fun `fit uses the room that panels leave`() { var inset by mutableStateOf(Rect(0f, 200f, 800f, 200f)); open { inset }; b.board(BoardType.HALF); rule.waitForIdle(); fun edges(): Rect { val (lo, hi) = b.extent; val c = listOf(lo.x, hi.x).flatMap { x -> listOf(lo.y, hi.y).flatMap { y -> listOf(lo.z, hi.z).map { at(V3(x, y, it)) } } }; return Rect(c.minOf { it.x }, c.minOf { it.y }, c.maxOf { it.x }, c.maxOf { it.y }) }
         val was = edges(); assertTrue(was.right < b.orbit.w - 800, "$was"); inset = Rect(0f, 400f, 0f, 200f); rule.waitForIdle(); b.fitRequest++; rule.waitForIdle(); val now = edges(); assertTrue(now.top >= 399, "$now"); assertEquals(b.orbit.w / 2, now.center.x, 30f) }
@@ -72,17 +72,47 @@ class BoardTest {
     @Test fun `a knob on the board turns under the finger, and its pins move the part`() { open(); b.board(BoardType.HALF); rule.waitForIdle()
         for ((def, x) in listOf("potentiometer" to 5f, "trimmer" to 14f, "trimmer_multiturn" to 22f)) { val id = put(def, x, 9f); b.clear(); rule.waitForIdle(); fun wiper() = m.project.circuit.parts.getValue(id).values["wiper"]?.toDouble() ?: 0.5
             fun bb() = b.project.breadboard.parts.first { it.part == id }
-            val k = b.handle(bb())!!; val was = bb(); val o = b.orbit; drag(at(k.at), at(k.at) + Offset(120f, 0f)); assertTrue(wiper() > 0.6, "$def ${wiper()}"); assertEquals(was, bb()); assertEquals(o, b.orbit); assertEquals(id, b.parts.single().part)
+            val k = b.handles(bb()).single(); val was = bb(); val o = b.orbit; drag(at(k.at), at(k.at) + Offset(120f, 0f)); assertTrue(wiper() > 0.6, "$def ${wiper()}"); assertEquals(was, bb()); assertEquals(o, b.orbit); assertEquals(id, b.parts.single().part)
             val up = wiper(); drag(at(k.at), at(k.at) + Offset(-200f, 0f)); assertTrue(wiper() < up - 0.2); val now = wiper(); m.undo(); assertEquals(up, wiper(), 1e-9, "one drag is one step back"); assertTrue(now < up)
             b.clear(); rule.waitForIdle(); val pin = at(bb().leads.getValue("1")); drag(pin, pin + (at(hole("c", 9)) - at(hole("c", 8)))); assertEquals(was.leads.getValue("1").col + 1, bb().leads.getValue("1").col, "$def ${m.message}"); m.message = null }
-        b.orbit = b.orbit.copy(far = b.orbit.far * 1.5f); val s = put("slide_pot", 15f, -10f); val p = b.project.breadboard.parts.first { it.part == s }; val a = b.handle(p)!!; drag(at(a.at), at(a.at + a.rail!! * 0.25f)); assertEquals(0.75, m.project.circuit.parts.getValue(s).values["wiper"]!!.toDouble(), 0.03, "the cap stays under the finger") }
+        b.orbit = b.orbit.copy(far = b.orbit.far * 1.5f); val s = put("slide_pot", 15f, -10f); val p = b.project.breadboard.parts.first { it.part == s }; val a = b.handles(p).single(); drag(at(a.at), at(a.at + a.rail!! * 0.25f)); assertEquals(0.75, m.project.circuit.parts.getValue(s).values["wiper"]!!.toDouble(), 0.03, "the cap stays under the finger") }
+
+    @Test fun `the knobs of the supply itself set the voltage, and the frequency of a wave`() { open(); b.board(BoardType.HALF); rule.waitForIdle(); b.orbit = b.orbit.copy(far = b.orbit.far * 2f); val v = put("vsource", 12f, -19f); fun sig() = panelOf(m.project.circuit.parts.getValue(v))!!
+        b.fitRequest++; rule.waitForIdle(); fun box() = b.project.breadboard.parts.single()
+        fun knob(i: Int) = at(b.handles(box())[i].at)
+        val was = box(); assertEquals(5.0, sig().level); drag(knob(0), knob(0) + Offset(140f, 0f)); val up = sig().level; assertTrue(up > 7, "$up"); drag(knob(1), knob(1) - Offset(60f, 0f)); assertTrue(sig().level in up - 1..up - 0.05, "from $up to ${sig().level}"); assertEquals(was, box()); m.undo(); assertEquals(up, sig().level)
+        m.signal(v, Signal(Waveform.SINE, 0.0, 2.0, 1000.0), "t"); rule.waitForIdle(); drag(knob(1), knob(1) + Offset(120f, 0f)); assertTrue(sig().hertz > 2000, "${sig()}"); assertEquals(2.0, sig().swing); drag(knob(0), knob(0) + Offset(100f, 0f)); assertTrue(sig().swing > 3) }
+
+    @Test fun `a part with two legs asks for its two holes`() { open(); b.board(BoardType.HALF); rule.waitForIdle(); b.choose(BoardTool.Place(PartDefId("led_red"))); assertEquals("anode (A)", b.leg(0)); val x = hole("c", 4)
+        tap(at(x)); assertEquals(x, b.from); assertEquals(0, b.project.breadboard.parts.size); tap(at(hole("c", 28))); assertTrue("jumper wire" in m.message!!, m.message); assertEquals(x, b.from, "the first hole is kept"); assertEquals(0, b.project.breadboard.parts.size); m.message = null
+        val y = hole("d", 6); tap(at(y)); assertNull(m.message); assertEquals(listOf(x, y), b.project.breadboard.parts.single().leads.values.toList()); assertEquals(b.project.breadboard.parts.single().part, b.parts.single().part, "it is highlighted with its two holes"); assertNull(b.from)
+        // Pressing on one hole and letting go on the other does the same, and the next one can follow at once.
+        drag(at(hole("b", 12)), at(hole("b", 15))); assertEquals(listOf(hole("b", 12), hole("b", 15)), b.project.breadboard.parts.last().leads.values.toList()); assertEquals(2, b.project.breadboard.parts.size) }
+
+    @Test fun `a chip can be moved and turned freely until it is set in`() { open(); b.board(BoardType.HALF); rule.waitForIdle(); b.choose(BoardTool.Place(PartDefId("NE555"))); assertNotNull(b.held); assertNull(b.held!!.why, "it waits at a free place"); fun leads() = b.held!!.then(b.project).breadboard.parts.last().leads.getValue("1")
+        fun ghost() = b.spot!!.let { at(V3(it.first * PITCH, TOP + 2f, it.second * PITCH)) }
+        val was = leads(); val step = at(hole("c", 9)) - at(hole("c", 4)); val o = b.orbit; drag(ghost(), ghost() + step); assertEquals(was.col + 5, leads().col); assertEquals(o, b.orbit); assertEquals(0, b.project.breadboard.parts.size); b.rotate(); b.rotate(); assertNotEquals(was.row, leads().row)
+        // Beside it, a finger turns the view and the chip stays; two fingers zoom without losing it.
+        val now = leads(); val away = Offset(b.orbit.w / 2, b.orbit.h * 0.96f); drag(away, away + Offset(-120f, 0f)); assertTrue(b.orbit.yaw != o.yaw); glass.performTouchInput { pinch(Offset(500f, 400f), Offset(400f, 400f), Offset(700f, 400f), Offset(800f, 400f)) }; assertEquals(now, leads())
+        assertTrue(b.setIn()); assertEquals(now, b.project.breadboard.parts.single().leads.getValue("1")); assertEquals(BoardTool.Hand, b.tool); assertEquals(1, b.parts.size); m.undo(); assertEquals(0, b.project.breadboard.parts.size) }
+
+    @Test fun `what is locked stays put, and its knob still turns`() { open(); b.board(BoardType.HALF); rule.waitForIdle(); val r = put("resistor", 20f, 4f); val id = put("potentiometer", 8f, 9f); fun bb() = b.project.breadboard.parts.first { it.part == id }
+        val was = bb(); val body = at(b.placer.where(was).let { V3(it.x * PITCH, TOP + 1f, it.z * PITCH) } + V3(5f, 0f, 3f)); b.lock(setOf(Thing.OfPart(id)), true); rule.waitForIdle(); assertEquals(was.copy(locked = true), bb())
+        val o = b.orbit; drag(body, body + Offset(90f, 0f)); assertEquals(was.copy(locked = true), bb()); assertTrue(b.orbit.yaw != o.yaw, "the view turns instead"); b.orbit = o; rule.waitForIdle()
+        b.select(Thing.OfPart(id)); b.rotate(); assertTrue("locked" in m.message!!); b.lift(); assertEquals(was.copy(locked = true), bb())
+        val k = b.handles(bb()).single(); drag(at(k.at), at(k.at) + Offset(120f, 0f)); assertTrue(m.project.circuit.parts.getValue(id).values.getValue("wiper").toDouble() > 0.6)
+        // A board that moves takes it along; a locked board does not move.
+        val board = b.project.breadboard.boards.single().id; assertNull(b.shift(board, 3, 0)!!.why); b.lock(b.things, true); assertTrue(b.allLocked); assertNotNull(b.shift(board, 3, 0)!!.why); assertTrue(b.project.breadboard.parts.first { it.part == r }.locked)
+        b.lock(b.things, false); assertFalse(b.anyLocked); b.select(Thing.OfPart(id)); b.lift(); assertEquals(1, b.project.breadboard.parts.size) }
+
+    @Test fun `bodies do not go through each other`() { open(); b.board(BoardType.HALF); rule.waitForIdle(); val a = put("potentiometer", 8f, 9f); val z = b.placer.where(b.project.breadboard.parts.single()); b.choose(BoardTool.Place(PartDefId("potentiometer"))); b.put(z.x, z.z); val h = b.held!!; if (h.why == null) { b.setIn(); val p = b.project.breadboard.parts.map(b.placer::where); assertTrue(kotlin.math.abs(p[0].x - p[1].x) >= 3.7f || kotlin.math.abs(p[0].z - p[1].z) >= 4.1f, "${p.map { it.x to it.z }}") } else assertTrue("in the way" in h.why!! || "plugged in" in h.why!!, "$a ${h.why}") }
 
     @Test fun `what does not fit is refused and stays where it was`() { open(); b.board(BoardType.HALF); rule.waitForIdle(); val chip = put("NE555", 8f, 5.5f); val before = m.project; assertEquals(8, before.breadboard.parts.single().leads.size)
         val c = b.placer.where(before.breadboard.parts.single()); val o = at(V3(c.x * PITCH, TOP + 3f, c.z * PITCH)); drag(o, o + (at(hole("c", 9)) - at(hole("c", 1))) * 6f); assertSame(before, m.project); assertNotNull(m.message); m.message = null
-        b.choose(BoardTool.Place(PartDefId("transformer"))); tap(at(V3(20 * PITCH, TOP, 6 * PITCH))); assertTrue("beside the board" in m.message!!, m.message); assertEquals(setOf(chip), m.project.circuit.parts.keys) }
+        b.choose(BoardTool.Place(PartDefId("transformer"))); tap(at(V3(20 * PITCH, TOP, 6 * PITCH))); assertFalse(b.setIn()); assertTrue("beside the board" in m.message!!, m.message); assertEquals(setOf(chip), m.project.circuit.parts.keys) }
 
     @Test fun `parts of the schematic wait to be placed and stay selected in both views`() { open(Examples.all.first { it.id == "blink" }.build(engineLibrary())); b.board(BoardType.FULL); rule.waitForIdle(); val n = b.waiting.size; val u = b.waiting.first { it.definition.v.contains("555") }
-        b.choose(BoardTool.Place(u.definition, u.id)); tap(at(V3(20 * PITCH, TOP, 5.5f * PITCH))); assertEquals(n - 1, b.waiting.size); assertEquals(BoardTool.Hand, b.tool); assertEquals(listOf(u.id), m.selectedParts.map { it.id }); assertTrue(m.selection.all { (it as Item.Sym).part == u.id }); val parts = m.project.circuit.parts
+        b.choose(BoardTool.Place(u.definition, u.id)); tap(at(V3(20 * PITCH, TOP, 5.5f * PITCH))); assertEquals(n, b.waiting.size, "not before it is set in"); b.setIn(); assertEquals(n - 1, b.waiting.size); assertEquals(BoardTool.Hand, b.tool); assertEquals(listOf(u.id), m.selectedParts.map { it.id }); assertTrue(m.selection.all { (it as Item.Sym).part == u.id }); val parts = m.project.circuit.parts
         b.lift(); assertEquals(n, b.waiting.size); assertEquals(parts, m.project.circuit.parts, "taking it off the board leaves the schematic alone") }
 
     @Test fun `fingers turn, pan, zoom, undo and open the menu`() { open(); b.board(BoardType.HALF); rule.waitForIdle(); val o = b.orbit; val away = Offset(b.orbit.w / 2, b.orbit.h * 0.96f)
@@ -94,7 +124,7 @@ class BoardTest {
     @Test fun `the guide shows each step, notices what is done by hand and ends`() { open(Examples.all.first { it.id == "blink" }.build(engineLibrary())); b.guiding = true; fun wait(f: () -> Boolean) = rule.waitUntil(20_000) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); f() }
         wait { b.step != null }; assertTrue(b.step!!.thing is Thing.OfBoard); b.doStep(); wait { b.step != null }; val chip = (b.step!!.thing as Thing.OfPart).id
         // The chip goes in by hand, somewhere else than proposed; the guide carries on from there.
-        b.choose(BoardTool.Place(PartDefId("NE555"), chip)); b.step = null; rule.waitForIdle(); tap(at(V3(20 * PITCH, TOP, 5.5f * PITCH))); assertEquals(1, b.project.breadboard.parts.size); wait { b.step != null }; assertTrue(b.step!!.thing != Thing.OfPart(chip))
+        b.choose(BoardTool.Place(PartDefId("NE555"), chip)); b.step = null; rule.waitForIdle(); tap(at(V3(20 * PITCH, TOP, 5.5f * PITCH))); b.setIn(); assertEquals(1, b.project.breadboard.parts.size); wait { b.step != null }; assertTrue(b.step!!.thing != Thing.OfPart(chip))
         var n = 0; while (b.guiding && n++ < 60) { b.doStep(); wait { b.step != null || !b.guiding } }; assertEquals("Everything is built", m.message); assertEquals(emptyList(), compareNetlists(b.project.circuit.intent(), b.project.breadboard.physicalNets(b.project.circuit, m.lib), b.project.circuit.parts.keys)) }
 
     @Test fun `power makes the LED blink, a value changes while it runs, and too much current burns it`() { open(Examples.all.first { it.id == "blink" }.build(engineLibrary())); kotlinx.coroutines.runBlocking { b.buildAll() }; rule.waitForIdle(); assertEquals(0, b.waiting.size)

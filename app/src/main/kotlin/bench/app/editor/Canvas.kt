@@ -59,11 +59,11 @@ private enum class Mode { WAIT, PAN, MOVE, BOX, WIRE, PLACE, DONE, TURN, PROBE }
     val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle; LaunchedEffect(m.live.on) { if (m.live.on) life.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { m.live.run { withFrameNanos { } } } }
     val words = rememberTextMeasurer(); val type = Bench.t.smallStrong
     val turning by rememberTurning(m)
-    val dragging = drag != null; val sel = m.selection; val p = m.project; val detail = if (v.scale < 3.2f * density.density) 0 else if (v.scale < 5f * density.density) 1 else 2
+    val dragging = drag != null; val sel = m.selection; val going = m.loose; val p = m.project; val detail = if (v.scale < 3.2f * density.density) 0 else if (v.scale < 5f * density.density) 1 else 2
     val lit = remember(p, sel, m.sheet) { litWires(m, sel) }
     // The sheet is recorded once and replayed while panning and zooming, so only edits cost drawing time.
-    val sheetPicture = remember(p, sel, lit, m.sheet, dragging, detail, c) { record { m.draw.draw(p, m.sheet, CanvasPen(it, c, face), selected = sel, lit = lit, detail = detail, junctions = if (dragging) emptyList() else m.junctions, skip = if (dragging) sel else emptySet(), controls = true) } }
-    val moving = remember(p, sel, dragging, c, detail) { if (!dragging) null else record { m.draw.draw(p, m.sheet, CanvasPen(it, c, face), selected = sel, detail = detail, junctions = emptyList(), skip = m.draw.inside(p, m.sheet, Box(-1e7, -1e7, 1e7, 1e7)) - sel, controls = true) } }
+    val sheetPicture = remember(p, sel, lit, m.sheet, dragging, detail, c) { record { m.draw.draw(p, m.sheet, CanvasPen(it, c, face), selected = sel, lit = lit, detail = detail, junctions = if (dragging) emptyList() else m.junctions, skip = if (dragging) going else emptySet(), controls = true) } }
+    val moving = remember(p, sel, dragging, c, detail) { if (!dragging) null else record { m.draw.draw(p, m.sheet, CanvasPen(it, c, face), selected = sel, detail = detail, junctions = emptyList(), skip = m.draw.inside(p, m.sheet, Box(-1e7, -1e7, 1e7, 1e7)) - going, controls = true) } }
     val readings = remember(p, m.readings, m.sheet, c, m.following) { m.readings?.let { d -> record { drawReadings(m, d, CanvasPen(it, c, face)) } } }
     val ghost = (m.tool as? Tool.Place)?.let { t -> remember(t, c) { val d = m.s.library.of(p.circuit, Part(PartId("?"), "", t.def)); if (d == null) null else record { cv -> m.draw.symbol(d.units[0], Placement(Pt(0, 0), t.rot, t.mirror), CanvasPen(cv, c, face), Ink.SELECTED) } } }
 
@@ -138,6 +138,8 @@ private suspend fun AwaitPointerEventScope.gesture(m: EditorModel, v: Viewport, 
                     m.tool == Tool.Wire || m.tool == Tool.Bus -> Mode.WIRE.also { if (m.path.isEmpty()) m.path = listOf(g0) }
                     // The pen draws a wire when it starts on something a wire can join, whatever tool is active.
                     isPen && !erase && (m.tool == Tool.Select || m.tool == Tool.Probe) && m.connects(g0) && item !in m.selection -> Mode.WIRE.also { m.path = listOf(g0) }
+                    // A locked part is like the paper: a drag that starts on it moves the view.
+                    m.tool == Tool.Select && item != null && m.ed.locked(m.project, setOf(item)).isNotEmpty() -> Mode.PAN
                     m.tool == Tool.Select && item != null -> Mode.MOVE.also { if (item !in m.selection) m.selection = if (m.adding || mods.isShiftPressed) m.selection + item else setOf(item); haptics.tick() }
                     m.tool == Tool.Select -> Mode.BOX; else -> Mode.PAN }
                 when (mode) {

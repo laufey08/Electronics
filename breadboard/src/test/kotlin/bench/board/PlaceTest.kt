@@ -74,4 +74,11 @@ class PlaceTest {
         for (r in 0..row) for (h in 0..1) Dump.write("shelf$r$h", Scene(p.copy(breadboard = p.breadboard.copy(boards = p.breadboard.boards.filter { it.id == "b$r" }, parts = p.breadboard.parts.filter { b -> b.leads.values.first().board == "b$r" })), lib).let { it.boards() + it.parts { live } }, V3(40f + h * 80, 75f, r * 22 * PITCH + 75f), V3(40f + h * 80, 8f, r * 22 * PITCH + 14f))
         Dump.write("table", Scene(p.copy(breadboard = p.breadboard.copy(boards = emptyList(), parts = p.breadboard.parts.filter { b -> b.leads.values.first().board.startsWith("@") })), lib).parts(), V3(205f, 190f, 200f), V3(205f, 0f, free * PITCH / 2 - 10))
     }
+
+    @Test fun `bodies keep out of each other, but resistors lie side by side`() { var p = bench(Triple("A", "potentiometer", null), Triple("B", "potentiometer", null), Triple("R1", "resistor", null), Triple("R2", "resistor", null), Triple("R3", "resistor", null)).put("A", 10f, 9f); val at = Placer(p, lib).where(p.breadboard.parts[0])
+        fun at(id: String, x: Float, z: Float, rot: Int = 0) = Placer(p, lib).find(p.circuit.parts.getValue(PartId(id)), x, z, rot, 0)!!
+        assertNotNull(at("B", at.x + 3, at.z).why); assertNull(at("B", at.x + 5, at.z).why); val pins = p.breadboard.parts[0].leads.values.map { p.breadboard.boards[0].cell(it) }; assertTrue(pins[1] + Cell(0, -2) in Placer(p, lib).every, "nothing reaches the holes under a potentiometer")
+        p = p.put("R1", 22f, 9f); assertNull(at("R2", 22f, 10f).why, "neighbouring rows"); val r = p.breadboard.parts.last().leads.values.toList(); fun across(from: Hole, to: Hole) = Placer(p, lib).legs(p.circuit.parts.getValue(PartId("R3")), from, to)
+        val mid = (r[0].col + r[1].col) / 2; val row = r[0].row; assertEquals("c", row); assertEquals("R1 is in the way", across(Hole(r[0].board, "d", mid), Hole(r[0].board, "a", mid)).why)
+        assertNull(across(Hole(r[0].board, "a", 1), Hole(r[0].board, "b", 5)).why, "slanting is fine"); assertTrue("reach over" in across(Hole(r[0].board, "a", 1), Hole(r[0].board, "a", 28)).why!!) }
 }

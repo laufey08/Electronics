@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the interface icons as path text. Usage: tools/icons.py <unpacked lucide-static folder>. Lucide is ISC licensed."""
 import json, sys, re
-NAMES = """play pause step-forward chart-line square undo-2 redo-2 plus search x check chevron-left chevron-right chevron-down chevron-up folder folder-plus file-input share-2 trash copy
+NAMES = """lock lock-open play pause step-forward chart-line square undo-2 redo-2 plus search x check chevron-left chevron-right chevron-down chevron-up folder folder-plus file-input share-2 trash copy
 clipboard-paste scissors rotate-cw mouse-pointer-2 tag type settings layers maximize zoom-in zoom-out triangle-exclamation-point circle-x info star ellipsis
 sliders-horizontal activity ruler crosshair download file-text image pencil list eye move square-dashed-mouse-pointer panel-left panel-right cpu circuit-board zap
 book-open locate-fixed keyboard gauge audio-waveform corner-down-right spline circle-dot arrow-left arrow-right library git-branch thermometer dices repeat grid-3x3 bookmark external-link palette sun

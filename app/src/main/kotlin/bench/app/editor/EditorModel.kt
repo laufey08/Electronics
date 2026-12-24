@@ -22,7 +22,8 @@ class Done(val id: Int, val command: String, val project: Project, val result: S
 }
 
 /** What a dialog is asking for. */
-sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val old: Label? = null) : Prompt; data class Note(val at: Pt, val old: Directive? = null) : Prompt; data class Rename(val old: String) : Prompt; data object Sheet : Prompt; data class Keep(val part: PartId) : Prompt; data class Edit(val part: PartId, val key: String) : Prompt }
+sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val old: Label? = null) : Prompt; data class Note(val at: Pt, val old: Directive? = null) : Prompt; data class Rename(val old: String) : Prompt; data object Sheet : Prompt; data class Keep(val part: PartId) : Prompt; data class Edit(val part: PartId, val key: String) : Prompt
+    /** A number in [unit], from the keypad. */ class Number(val title: String, val unit: String, val now: String, val range: ClosedFloatingPointRange<Double>, val set: (Double) -> Unit) : Prompt }
 
 /** The views of the one shared circuit. */
 enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard") }
@@ -31,7 +32,8 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
 @Stable class EditorModel(val s: Services, start: Project, val recovered: Boolean = false) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val ed get() = s.editor; val lib get() = s.library; val draw get() = s.drawing
-    private val history = History(start.withNets(s.library))
+    // Drawings from before 0.2.1 have wires that run on past a junction; tidying splits them there.
+    private val history = History(start.circuit.sheets.keys.fold(start, s.editor::tidy).withNets(s.library))
     var project by mutableStateOf(history.now); private set
     var undoLabel by mutableStateOf<String?>(null); private set
     var redoLabel by mutableStateOf<String?>(null); private set
@@ -79,12 +81,18 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
     /** Whether sheet [outer] contains, at any depth, an instance of sheet [inner]. */
     private fun inside(outer: String, inner: String, depth: Int = 0): Boolean = depth < 50 && project.circuit.parts.values.filter { it.sheet.v == outer && it.definition.v.startsWith(Sheet.PREFIX) }.any { val d = it.definition.v.removePrefix(Sheet.PREFIX); d == inner || inside(d, inner, depth + 1) }
 
-    fun delete() { if (selection.isEmpty()) return; val sel = selection; edit("Delete") { ed.delete(it, sel) }; selection = emptySet() }
-    fun rotate() { (tool as? Tool.Place)?.let { tool = it.copy(rot = (it.rot + 1) % 4); return }; val sel = selection; val was = project; edit("Rotate") { ed.rotate(it, sel, sheet) }; touched(was) }
+    /** What is selected and locked in place, and the rest, which may move. */
+    val locked by derivedStateOf { ed.locked(project, selection) }
+    val loose get() = selection - locked
+    /** What an edit of places may touch. Says so when a locked part is left out. */
+    private fun free(): Set<Item> { val l = locked; if (l.isNotEmpty()) { val names = l.mapNotNull { project.circuit.parts[(it as Item.Sym).part]?.refDes }.distinct(); message = if (names.size == 1) "${names[0]} is locked in place. Unlock it first" else "${names.size} parts are locked in place. Unlock them first" }; return selection - l }
+    fun lock(on: Boolean, all: Boolean = false) { val sel = if (all) project.schematic.symbols.filter { it.sheet == sheet }.mapTo(HashSet<Item>()) { Item.Sym(it.part, it.unit) } else selection; edit(if (on) "Lock in place" else "Unlock") { ed.lock(it, sel, on) } }
+    fun delete() { if (selection.isEmpty()) return; val sel = free(); edit("Delete") { ed.delete(it, sel) }; selection = selection - sel }
+    fun rotate() { (tool as? Tool.Place)?.let { tool = it.copy(rot = (it.rot + 1) % 4); return }; val sel = free(); val was = project; edit("Rotate") { ed.rotate(it, sel, sheet) }; touched(was) }
     private fun touched(was: Project) { if (ed.joined(was, project)) message = "It now touches a wire it was not connected to. Undo, or move it to a free place." }
-    fun mirror() { (tool as? Tool.Place)?.let { tool = it.copy(mirror = !it.mirror); return }; val sel = selection; val was = project; edit("Mirror") { ed.mirror(it, sel, sheet) }; touched(was) }
-    fun nudge(d: Pt) { val sel = selection; if (sel.isNotEmpty()) edit("Move", "nudge") { ed.move(it, sel, d, sheet) } }
-    fun align(a: Editor.Align) { val sel = selection; edit("Align") { ed.align(it, sel, a, sheet) } }
+    fun mirror() { (tool as? Tool.Place)?.let { tool = it.copy(mirror = !it.mirror); return }; val sel = free(); val was = project; edit("Mirror") { ed.mirror(it, sel, sheet) }; touched(was) }
+    fun nudge(d: Pt) { val sel = free(); if (sel.isNotEmpty()) edit("Move", "nudge") { ed.move(it, sel, d, sheet) } }
+    fun align(a: Editor.Align) { val sel = free(); edit("Align") { ed.align(it, sel, a, sheet) } }
     fun selectAll() { selection = draw.inside(project, sheet, Box(-1e6, -1e6, 1e6, 1e6)) }
     fun copy() { if (selection.isNotEmpty()) { clip = ed.copy(project, selection); message = "Copied" } }
     fun cut() { copy(); delete() }
@@ -100,6 +108,8 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
         fun now(p: Project) = p.circuit.parts[id]?.let { q -> dial.turn(q.values[dial.key] ?: lib.of(p.circuit, q)?.fields?.firstOrNull { it.key == dial.key }?.default ?: "") } ?: 0.0
         val way = (dial.turn(v) ?: 0.0).compareTo(now(project)); if (way != 0) turned = Turned(id, way, System.nanoTime() - (turned?.takeIf { it.part == id && it.way == way }?.let { (System.nanoTime() - it.at) % 1_363_636_363L } ?: 0L))
         edit("Turn", "turn:${id.v}:$gesture") { ed.setValue(it, id, dial.key, v) }; follow(); return true }
+    /** Sets the front panel of a supply. True when that changed it. */
+    fun signal(id: PartId, s: Signal, gesture: Any): Boolean { val p = project.circuit.parts[id] ?: return false; if (s.text() == (p.values["value"] ?: "5")) return false; edit("Set ${p.refDes}", "signal:${id.v}:$gesture") { ed.setValue(it, id, "value", s.text()) }; return true }
     /** What was turned or flipped last. */ var turned by mutableStateOf<Turned?>(null)
     fun lever(id: PartId) = project.circuit.parts[id]?.let { leverOf(lib.of(project.circuit, it), it) }
     fun flip(id: PartId, l: Lever) { turned = Turned(id, 0, System.nanoTime()); edit("Switch") { ed.setValue(it, id, l.key, l.next(it.circuit.parts.getValue(id))) }; follow() }
@@ -121,7 +131,7 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
         val out = pin?.let { Math.abs(a.x - it.x) > Math.abs(a.y - it.y) } ?: (Math.abs(b.x - a.x) >= Math.abs(b.y - a.y)); return ed.route(a, b, out) }
     /** The wire as it will be drawn from [pts] to [to]. */
     fun preview(pts: List<Pt>, to: Pt): List<Pt> = (pts + route(pts.last(), to).drop(1)).let { if (tool == Tool.Bus) it else ed.around(project, it, sheet) }
-    fun drop(by: Pt) { val sel = selection; edit("Move") { ed.drop(it, sel, by, sheet) } }
+    fun drop(by: Pt) { val sel = loose; edit("Move") { ed.drop(it, sel, by, sheet) } }
     fun finishWire(pts: List<Pt>) { path = emptyList(); val bus = tool == Tool.Bus; val was = project; if (pts.distinct().size > 1) edit(if (bus) "Draw bus" else "Draw wire") { if (bus) ed.bus(it, pts, sheet) else ed.wire(it, pts, sheet) }
         if (!bus && pts.distinct().size > 1 && project === was) message = "That wire would lie on top of a part or another wire, so it was left out. To join both ends of a part, draw the wire around it." }
 
