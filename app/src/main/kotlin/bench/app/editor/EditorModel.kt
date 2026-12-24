@@ -57,6 +57,7 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
     /** The schematic with its power on. */ val live by lazy { bench.app.board.LiveBench(this, drawn = true) }
     /** The instruments stand where the results would. */ var instruments by mutableStateOf(false); /** They open on the multimeter. */ var meterWanted by mutableStateOf(false)
     val leads by lazy { SheetLeads(this) }
+    /** The programs of the microcontrollers. */ val code by lazy { bench.app.code.CodeModel(this) }
     val junctions by derivedStateOf { draw.junctions(project, sheet) }
 
     // ---- Editing ----
@@ -66,8 +67,8 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
         val parts = project.circuit.parts; if (sheet !in project.circuit.sheets) sheet = Sheet.ROOT
         val sch = project.schematic; val w = sch.wires.mapTo(HashSet()) { it.id }; val l = sch.labels.mapTo(HashSet()) { it.id }; val d = sch.directives.mapTo(HashSet()) { it.id }; val b = sch.buses.mapTo(HashSet()) { it.id }
         val keep = selection.filterTo(LinkedHashSet()) { when (it) { is Item.Sym -> it.part in parts; is Item.W -> it.id in w; is Item.L -> it.id in l; is Item.D -> it.id in d; is Item.B -> it.id in b } }; if (keep != selection) selection = keep }
-    fun undo() { val l = undoLabel; if (history.undo()) { path = emptyList(); sync(); autosave(); message = "Undid: $l" } }
-    fun redo() { val l = redoLabel; if (history.redo()) { sync(); autosave(); message = "Redid: $l" } }
+    fun undo() { code.keep(); val l = undoLabel; if (history.undo()) { path = emptyList(); sync(); autosave(); message = "Undid: $l" } }
+    fun redo() { code.keep(); val l = redoLabel; if (history.redo()) { sync(); autosave(); message = "Redid: $l" } }
 
     fun choose(t: Tool) { path = emptyList(); tool = t; if (t != Tool.Select && t != Tool.Probe) selection = emptySet() }
     fun open(id: SheetId) { path = emptyList(); selection = emptySet(); sheet = id; fitRequest++ }
@@ -163,7 +164,7 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
     private suspend fun save() { val p = project; try { s.save(p); if (p === project) saved = true } catch (e: java.io.IOException) { message = failed(e) } }
     private fun failed(e: java.io.IOException) = if (e is BadProjectException) "Not saved. ${e.message}." else "Saving failed: ${e.message}. Free some storage, then make any change to try again."
     /** Called when the app leaves the screen: does not wait for the one-second pause. */
-    fun saveNow() { pending?.cancel(); if (!saved) { val p = project; s.scope.launch { val bad = try { s.save(p); null } catch (e: java.io.IOException) { e }; withContext(Dispatchers.Main) { if (bad != null) message = failed(bad) else if (p === project) saved = true } } } }
+    fun saveNow() { code.keep(); pending?.cancel(); if (!saved) { val p = project; s.scope.launch { val bad = try { s.save(p); null } catch (e: java.io.IOException) { e }; withContext(Dispatchers.Main) { if (bad != null) message = failed(bad) else if (p === project) saved = true } } } }
     fun close() { stop(); saveNow(); scope.cancel() }
 
     // ---- Simulating ----
@@ -175,7 +176,7 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
     /** Steady voltages and currents from the last operating point, drawn on the schematic. */
     var readings by mutableStateOf<Done?>(null)
     /** The panel of results or instruments; each view remembers whether its own is open. */
-    var showResults: Boolean get() = face in open; set(v) { open = if (v) open + face else open - face }
+    var showResults: Boolean get() = face in open; set(v) { open = if (v) open + face else open - face; if (v) code.open = false }
     private var open by mutableStateOf(emptySet<Face>())
     val wave = WaveState()
     var command by mutableStateOf(start.analyses.firstOrNull()?.command ?: ".tran 10m")

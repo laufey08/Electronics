@@ -41,6 +41,18 @@ interface Leads { val live: LiveBench; val project: Project; /** The probe that 
     /** Average current through a wire, from its first end to its second. */
     fun wire(id: String): Float? { fresh; return if (running) march?.flow?.wire(id, steady) else null }
     /** Voltage of a net right now, named as in the netlist. */ fun glance(net: String): Double? = if (running) alive?.glance(net) else null
+    // ---- Microcontrollers ----
+    /** The running chips. */ var chips by mutableStateOf<List<ChipView>>(emptyList()); private set
+    /** Where chips stand still at a breakpoint: name to program counter. */ var stopped by mutableStateOf<Map<String, Int>>(emptyMap()); private set
+    /** Goes up when something came over a serial port. */ var heard by mutableIntStateOf(0); private set
+    private val logs = HashMap<String, bench.firmware.SerialLog>(); private var line: LiveLink? = null
+    fun chip(ref: String): ChipView? { fresh; return chips.firstOrNull { it.ref == Names.element(ref) } }
+    fun log(ref: String) = logs.getOrPut(Names.element(ref)) { bench.firmware.SerialLog() }
+    fun clear(ref: String) { log(ref).clear(); heard++ }
+    /** An order for a chip, made by [Chips]. */ fun tell(vararg orders: String) { line?.order(orders.joinToString("\n")) }
+    private fun listen(l: LiveLink, plan: LivePlan) { if (chips.isEmpty() && plan.lines.any { it.startsWith(Chips.CHIP) }) chips = ChipView.all(l.memory)
+        for (c in chips) { val s = c.said(); if (s.isNotEmpty()) { logs.getOrPut(c.ref) { bench.firmware.SerialLog() }.add(s, time); heard++ } }
+        val s = chips.filter { it.state == ChipView.State.STOPPED }.associate { it.ref to it.pc }; if (s != stopped) { stopped = s; fresh++ } }
     // ---- Instruments ----
     val scope = Scope(); var set by mutableStateOf(ScopeSet(channels = List(4) { Channel() })); var capture by mutableStateOf<Capture?>(null); private set
     var meterMode by mutableStateOf(MeterMode.VDC); var meter by mutableStateOf<String?>(null); private set
@@ -66,7 +78,7 @@ interface Leads { val live: LiveBench; val project: Project; /** The probe that 
     /** Voltages to go on from, when the run has to be started again. */
     private var held: Map<String, Double> = emptyMap()
 
-    fun power() { on = !on; paused = false; time = 0.0; plan(); if (!on) { held = emptyMap(); rest() } }
+    fun power() { on = !on; paused = false; time = 0.0; plan(); if (!on) { held = emptyMap(); rest() } else { logs.values.forEach { it.clear() }; heard++ } }
     private fun plan() { stopAt = if (setup.until > 0) time + setup.until else Double.POSITIVE_INFINITY }
     fun pause() { if (!on) return power(); paused = !paused; if (!paused) plan() }
     /** While paused: lets a tenth of a second of watching go by. */
@@ -76,30 +88,30 @@ interface Leads { val live: LiveBench; val project: Project; /** The probe that 
     fun replace(id: PartId) { broken = broken - id; alive?.strain?.remove(id) }
     fun reading(id: PartId): Reading? { fresh; return if (running && id !in broken) alive?.reading(id) else null }
     fun volts(pins: Collection<PinRef>): Double? { fresh; return if (running) pins.firstNotNullOfOrNull { netOf[it] }?.let { alive?.volts(it) } else null }
-    private fun rest() { running = false; measured = 0.0; meter = null; tally.reset(); looks = emptyMap(); troubles = emptyList(); march = null; steady = FloatArray(0) }
+    private fun rest() { running = false; measured = 0.0; meter = null; tally.reset(); looks = emptyMap(); troubles = emptyList(); march = null; steady = FloatArray(0); chips = emptyList(); stopped = emptyMap(); line = null }
 
     /** Works for as long as it is not cancelled. [frame] waits for the next picture. */
     suspend fun run(frame: suspend () -> Unit) {
         val runner = m.s.live ?: return stop("This build has no simulator"); var link: LiveLink? = null; var plan: LivePlan? = null; var reader: LiveReader? = null; var seen: Any? = null
-        var touching: List<List<PinRef>> = emptyList(); var wall = System.nanoTime(); var sim = 0.0; var slow = wall; var tries = 0; var beatAt = wall; var base = 0.0
+        var touching: List<List<PinRef>> = emptyList(); var wall = System.nanoTime(); var sim = 0.0; var slow = wall; var tries = 0; var beatAt = wall; var base = 0.0; var marks = m.code.breaks
         try { while (true) { frame()
-            if (renew) { renew = false; link?.end(); link = null; plan = null; reader = null; alive = null; held = emptyMap(); base = 0.0; broken = emptyMap() }
+            if (renew) { renew = false; link?.end(); link = null; plan = null; reader = null; alive = null; held = emptyMap(); base = 0.0; broken = emptyMap(); logs.values.forEach { it.clear() }; heard++ }
             val key = listOf(m.project, broken.keys, meterMode == MeterMode.AMPS, setup.steps)
             if (key != seen || link == null) { val p = m.project; val gone = broken.keys; if (if (drawn) p.schematic.symbols.none { it.sheet == Sheet.ROOT } else p.breadboard.parts.isEmpty()) return stop(if (drawn) "Draw a circuit first" else "Put some parts on the breadboard first")
-                val (built, next, ways) = withContext(Dispatchers.Default) { if (drawn) { val d = p.drawn().withNets(m.lib); return@withContext Triple(d, LivePlan(d, m.lib, setup.steps), Flow(d.sheetTracks(m.lib))) }; var b = p.built(m.lib).without(gone); val at = PROBES.keys.map { id -> p.probe(id)?.let { p.pinsAt(it.at, m.lib).filter { it.part !in gone } }.orEmpty() }
+                val (built, next, ways) = withContext(Dispatchers.Default) { if (drawn) { val d = p.drawn().withNets(m.lib); touching = PROBES.keys.map { id -> p.sheetProbe(id)?.let { p.pinsAt(it, m.lib) }.orEmpty() }; return@withContext Triple(d, LivePlan(d, m.lib, setup.steps, touching.flatten().toSet()), Flow(d.sheetTracks(m.lib))) }; var b = p.built(m.lib).without(gone); val at = PROBES.keys.map { id -> p.probe(id)?.let { p.pinsAt(it.at, m.lib).filter { it.part !in gone } }.orEmpty() }
                     val red = at[RED].firstOrNull(); val black = at[RED + 1].firstOrNull(); val inLine = meterMode == MeterMode.AMPS && red != null && black != null && at[RED].toSet() != at[RED + 1].toSet()
-                    if (inLine) b = Meter.inLine(b, red!!, black!!); touching = at; Triple(b, LivePlan(b, m.lib, setup.steps), Flow(b.benchTracks(m.lib))) }
+                    if (inLine) b = Meter.inLine(b, red!!, black!!); touching = at; Triple(b, LivePlan(b, m.lib, setup.steps, touching.flatten().toSet()), Flow(b.benchTracks(m.lib))) }
                 if (next.problems.isNotEmpty()) return stop(next.problems.first())
                 val orders = plan?.takeIf { link?.alive == true }?.takeIf { (seen as? List<*>)?.last() == setup.steps }?.let { old -> LivePlan.change(old, next) }; val a = Alive(built, m.lib, next); val was = alive
-                if (orders != null && was != null) { a.keep(was); if (orders.isNotEmpty()) link!!.order(orders.joinToString("\n")) }
-                else { link?.end(); reader?.let { hold(next, it); base += it.time.coerceAtLeast(0.0) }; val l = withContext(Dispatchers.IO) { try { runner.live(next.job(held, setup.settled)) } catch (e: EngineDiedException) { null } } ?: return stop("The simulator could not be started"); link = l; LiveMemory(l.memory).rate = if (paused) 0.0 else setup.speed; reader = a.reader(l.memory); was?.let(a::cool); sim = 0.0; wall = System.nanoTime() }
-                march = March(ways, if (drawn) 3f else 8f); if (drawn) { touching = withContext(Dispatchers.Default) { PROBES.keys.map { id -> p.sheetProbe(id)?.let { p.pinsAt(it, m.lib) }.orEmpty() } }; clamp = if (meterMode != MeterMode.AMPS) null else p.sheetProbe("RED")?.let { ways.clamp(V3(it.x.toFloat(), it.y.toFloat(), 0f)) }?.flatMap { (pin, k) -> a.signals(pin).filter { it.first >= 0 }.map { (s, w) -> s to w * k } } }; alive = a; plan = next; seen = key; notes = next.notes; netOf = built.circuit.nets.values.filter { it.sheet == Sheet.ROOT }.flatMap { n -> n.pins.map { it to Names.node(n.name) } }.toMap(); slots = IntArray(0) }
+                if (orders != null && was != null) { a.keep(was); val b = m.code.breaks; val all = (if (b != marks) b else emptyList()) + orders; marks = b; if (all.isNotEmpty()) link!!.order(all.joinToString("\n")) }
+                else { link?.end(); reader?.let { hold(next, it); base += it.time.coerceAtLeast(0.0) }; val l = withContext(Dispatchers.IO) { try { marks = m.code.breaks; chips = emptyList(); runner.live(next.job(held, setup.settled, marks)) } catch (e: EngineDiedException) { null } } ?: return stop("The simulator could not be started"); link = l; line = l; LiveMemory(l.memory).rate = if (paused) 0.0 else setup.speed; reader = a.reader(l.memory); was?.let(a::cool); sim = 0.0; wall = System.nanoTime() }
+                march = March(ways, if (drawn) 3f else 8f); if (drawn) { clamp = if (meterMode != MeterMode.AMPS) null else p.sheetProbe("RED")?.let { ways.clamp(V3(it.x.toFloat(), it.y.toFloat(), 0f)) }?.flatMap { (pin, k) -> a.signals(pin).filter { it.first >= 0 }.map { (s, w) -> s to w * k } } }; alive = a; plan = next; seen = key; notes = next.notes; netOf = built.circuit.nets.values.filter { it.sheet == Sheet.ROOT }.flatMap { n -> n.pins.map { it to Names.node(n.name) } }.toMap(); slots = IntArray(0) }
             if (slots.isEmpty()) { slots = IntArray(PROBES.size) { i -> touching[i].firstNotNullOfOrNull { netOf[it] }?.let { if (it == "0") GROUNDED else reader!!.slot[it] } ?: AIR }; ampSlot = reader!!.slot[Meter.CURRENT] ?: AIR; tally.reset() }
             val l = link!!; val r = reader!!; val a = alive!!; val head = LiveMemory(l.memory); val rate = if (paused) 0.0 else setup.speed; if (head.rate != rate) head.rate = rate
             if (r.poll { t, v -> fun at(i: Int) = slots[i].let { if (it >= 0) v(it) else if (it == GROUNDED) 0f else Float.NaN }
                     scope.add(t) { at(if (it == 4) GND else it) }; val c = clamp; if (c != null) tally.add(t, c.sumOf { (s, k) -> v(s) * k }) else if (ampSlot >= 0) tally.add(t, v(ampSlot).toDouble()) else tally.add(t, (at(RED) - at(RED + 1)).toDouble()) }) { running = true; time = base + r.time; if (time >= stopAt) { paused = true; stopAt = Double.POSITIVE_INFINITY }; val broke = a.update(); looks = a.looks; troubles = a.troubles; if (r.time > 0.05) tries = 0
                 if (broke.isNotEmpty() && !drawn && setup.burn) { broken = broken + broke.associateBy { it.part }; m.message = broke.first().say + ". It burned out." } }
-            capture = scope.sweep(set)
+            capture = scope.sweep(set); listen(l, plan!!); if (m.code.breaks != marks) { marks = m.code.breaks; l.order(marks.joinToString("\n")) }
             val t = System.nanoTime(); if (t - slow > 250_000_000L) { slow = t; if (a.settle()) { march?.let { steady = it.flow.amps(a::steady) }; fresh++ }; read() }
             march?.let { w -> if (look.flow && running && !paused) { w.step(w.flow.amps(a::amps), ((t - beatAt) / 1e9f).coerceIn(0f, 0.1f), look.pace * (if (look.electrons) -1 else 1) * if (drawn) 1f else 2.5f); beat++ } }; beatAt = t
             if (t - wall > 500_000_000L) { measured = ((head.time - sim) / ((t - wall) / 1e9)).coerceAtLeast(0.0); sim = head.time; wall = t }

@@ -78,6 +78,11 @@ class Settings(private val context: Context) {
     suspend fun used(id: String) { context.store.edit { it[recent] = (listOf(id) + it[recent].orEmpty().split("\n").filter { s -> s.isNotEmpty() && s != id }).take(16).joinToString("\n") } }
     private val place = stringPreferencesKey("results"); val resultsPlace = context.store.data.map { Place.load(it[place]) }
     suspend fun setResultsPlace(p: Place) { context.store.edit { it[place] = p.save() } }
+    /** A program is tall, so its panel has a place of its own: beside the circuit. */
+    private fun pages(slim: Boolean) = stringPreferencesKey(if (slim) "code-upright" else "code")
+    /** Held upright the tablet has more height than width, so the panel starts below there and is remembered separately. */
+    fun codePlace(slim: Boolean) = context.store.data.map { p -> p[pages(slim)]?.let { Place.load(it) } ?: Place(if (slim) Dock.BOTTOM else Dock.RIGHT, bottom = 0.55f, side = 0.42f, h = 0.8f, y = 0.4f, x = 0.98f) }
+    suspend fun setCodePlace(p: Place, slim: Boolean) { context.store.edit { it[pages(slim)] = p.save() } }
     suspend fun folder(name: String, add: Boolean) { context.store.edit { it[folders] = if (add) it[folders].orEmpty() + name else it[folders].orEmpty() - name } }
 }
 
