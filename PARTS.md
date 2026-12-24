@@ -7,7 +7,7 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 - **Test**: what was measured automatically. "runs" means only that the model simulates without an error.
 - **3D** comes in Run 2 and **footprint** in Run 3, so both columns are still empty.
 
-612 parts: 602 simulate, 429 of them have a measured test, 478 have a pinout that is second-sourced or has only two pins, 58 pinouts are unchecked.
+614 parts: 604 simulate, 431 of them have a measured test, 479 have a pinout that is second-sourced or has only two pins, 59 pinouts are unchecked.
 
 151 listed items are still open; each says why.
 
@@ -716,8 +716,10 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | 93C46 | 93C46 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
 | **Programmable** | | | | | | | |
 | ATmega328P | ATmega328P | yes | functional |  |  | yes (2nd source) | runs |
+| ATmega32A | ATmega32A | yes | functional |  |  | yes (2nd source) | a Mega talks over its second serial port and an ATmega32A blinks |
 | ATtiny85 | ATtiny85 | yes | functional |  |  | yes (2nd source) | an ATtiny85 blinks on a battery and stops when it is flat |
-| Arduino Uno | arduino_uno | yes | functional |  |  | yes (2nd source) | PWM of an Uno has the frequency and the duty of the real one; a button with the internal pull-up lights an LED; shiftOut fills a 74HC595; the converter reads a divider; two boards talk over I2C with real pull-up resistors; without a program nothing happens and that is said |
+| Arduino Mega | arduino_mega | yes | functional |  |  | unchecked | a Mega talks over its second serial port and an ATmega32A blinks |
+| Arduino Uno | arduino_uno | yes | functional |  |  | yes (2nd source) | LiquidCrystal sends what a text display understands; PWM of an Uno has the frequency and the duty of the real one; SPI fills a 74HC595 and reads back what comes in; a button with the internal pull-up lights an LED; shiftOut fills a 74HC595; stepper, pulse length, interrupts and EEPROM work together; the converter reads a divider; two boards talk over I2C with real pull-up resistors; without a program nothing happens and that is said |
 | Arduino Nano | arduino_nano | yes | functional |  |  | yes (2nd source) | runs |
 
 ## 10.7 Input, output, sensors, modules

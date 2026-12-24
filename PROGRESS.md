@@ -2,7 +2,7 @@
 
 To resume: read this file, then `PLAN.md` section 10 (ticked items are done), `docs/SPEC-10-LIBRARY.md` (the library list; it overrides PLAN.md) and `DECISIONS.md`.
 
-**Now:** Run 2 (3D breadboard) on branch `run-2`. Target device: Xiaomi Pad 7. Last version sent: 0.2.2.
+**Now:** Run 2 (3D breadboard) on branch `run-2`. Target device: Xiaomi Pad 7. Last version sent: 0.3.0.
 
 ## Goals now, in this order
 Requests made while Run 2 was being built. Ticked means: passes its tests on the laptop build. The 3D picture has only been seen on a slow emulator, never on a real graphics chip.
@@ -17,7 +17,8 @@ Requests made while Run 2 was being built. Ticked means: passes its tests on the
 - [x] F. Send a signed APK with pictures: 0.2.0, the first one with the breadboard.
 - [x] F2. 0.2.1, from what came back after the first use on the tablet: crash on leaving the breadboard (3D objects were freed in the wrong order), knobs that turn on the board itself, light and table of the 3D view, typing a number beside every slider, a bar that stands still while a slider moves, placing by two holes or as a ghost, bodies that cannot overlap, locks, wires deleted stretch by stretch.
 - [x] F3. 0.2.2: wires go around bodies, Uno, Nano and stepper driver with their own bodies, bending along a chosen line, several parts at once, groups, highlights, copy and paste in both views, text notes on the bench.
-- [ ] **Next: 0.3.0, Arduino.** Write code, compile it, upload it to the board in the app and run it with the circuit (PLAN 2.24 to 2.35). Asked for by the user, so it comes before the rest.
+- [x] F4. 0.3.0, microcontrollers: a compiler for Arduino code inside the app, a simulated AVR chip that runs in step with the circuit, code editor with Check, Upload, serial monitor and curves, stops at lines, Intel HEX in and out; Uno, Nano, Mega 2560, ATmega328P, ATmega32A, ATtiny85 (PLAN 2.24 to 2.33).
+- [ ] **Next: 0.4.0, parts.** See `docs/PLAN-2.md`. Being written on the branch `parts`.
 - [ ] G (started, not in the repo yet). 7-segment and other displays, motor, buzzer, relay, lamp, animated in both views.
 
 After that, the rest of Run 2 from PLAN.md: logic analyser and Bode plotter (2.18, 2.19), Differences screen and schematic from breadboard (2.20, 2.22), the rest of library 10.7 and 10.8, Arduino (2E), 100-part benchmark, guide part 2 and release (2F). Then Run 3: PCB.

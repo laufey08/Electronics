@@ -263,6 +263,7 @@ AMS1117-5.0	regulator output and dropout
 AMS1117-ADJ	regulator output and dropout
 AO3400	MOSFET threshold and on-resistance
 AO3401	MOSFET threshold and on-resistance
+ATmega32A	a Mega talks over its second serial port and an ATmega32A blinks
 ATtiny85	an ATtiny85 blinks on a battery and stops when it is flat
 BAT85	diode forward voltage
 BC327	BJT gain, base voltage and transition frequency
@@ -408,9 +409,13 @@ TYN612	thyristors latch and release
 UC3842	UC3842 clock, reference and current limit
 UF4007	diode forward voltage
 XR2206	XR2206 frequency and FSK
+arduino_mega	a Mega talks over its second serial port and an ATmega32A blinks
+arduino_uno	LiquidCrystal sends what a text display understands
 arduino_uno	PWM of an Uno has the frequency and the duty of the real one
+arduino_uno	SPI fills a 74HC595 and reads back what comes in
 arduino_uno	a button with the internal pull-up lights an LED
 arduino_uno	shiftOut fills a 74HC595
+arduino_uno	stepper, pulse length, interrupts and EEPROM work together
 arduino_uno	the converter reads a divider
 arduino_uno	two boards talk over I2C with real pull-up resistors
 arduino_uno	without a program nothing happens and that is said
