@@ -22,8 +22,13 @@ class Placer(private val project: Project, private val lib: PartSource) {
     fun shape(p: Part) = lib.of(circuit, p)?.let { shapeOf(it, p) }
     /** Holes under stiff bodies, which nothing else can reach. */
     private fun hidden(except: PartId?): Set<Cell> = layout.parts.filter { it.part != except }.flatMapTo(HashSet()) { b -> covered(b) }
+    /** Holes around a part. */
+    private fun around(b: BbPart, part: Part?): List<Cell> { val s = part?.let(::shape) ?: return emptyList(); val c = b.leads.values.map { bench.cell(it) ?: return emptyList() }; if (c.isEmpty()) return emptyList(); val r = ceil(hypot(s.size.x, s.size.z) / 2 / PITCH + 1).toInt(); val m = where(b)
+        return (-r..r).flatMap { x -> (-r..r).map { Cell(m.x.roundToInt() + x, m.z.roundToInt() + it) } }.filter { bench.hole(it) != null && it !in c } }
+    /** Holes that bodies sit on so closely that no wire gets out: under one part, or between it and the others. */
+    internal fun shaded(b: BbPart, part: Part): List<Cell> = Obstacles(b, part, project, lib, this).shades(around(b, part))
     private fun covered(b: BbPart, part: Part? = circuit.parts[b.part]): List<Cell> { val s = part?.let(::shape) ?: return emptyList(); val l = s.legs as? Fixed ?: return emptyList(); val cells = b.leads.values.map { bench.cell(it) ?: return emptyList() }; val r = rotation(l, cells); return s.hides.map { (it - l.pins[0]).turned(r) + cells[0] } }
-    internal val every by lazy { hidden(null) }
+    internal val every by lazy { hidden(null) + Obstacles(project, lib, this).shades(layout.parts.flatMapTo(HashSet()) { around(it, circuit.parts[it.part]) }) }
     /** What a part covers when its pins are in these cells: its body, and for bent leads the lead as well. */
     private fun prints(s: Shape, c: List<Cell>): List<Print> = when (val l = s.legs) { is Free -> emptyList()
         is Fixed -> { val m = M4.move(c[0].mm()) * M4.turnY(rotation(l, c) * PI_F / 2) * M4.move(l.pins[0].mm() * -1f); val at = m.point(V3(s.centre.x, 0f, s.centre.z)); val u = m.direction(V3(1f, 0f, 0f)); listOf(Print(at.x, at.z, s.size.x / 2, s.size.z / 2, u.x, u.z)) }
@@ -66,13 +71,15 @@ class Placer(private val project: Project, private val lib: PartSource) {
             best = holes.filterNotNull(); far = d }
         // With no room the ghost still follows the finger, so it is clear what is being refused.
         val holes = best ?: return Spot(BbPart(part.id, emptyMap(), near.x, near.z), why)
-        return Spot(BbPart(part.id, names.zip(holes).toMap()), warn = shorted(part, names.zip(holes).toMap()))
+        val b = BbPart(part.id, names.zip(holes).toMap()); return Spot(b, over(b, part), shorted(part, b.leads))
     }
+    /** A body cannot be pushed down onto the end of a wire. */
+    private fun over(b: BbPart, part: Part): String? { val ends = layout.jumpers.flatMap { listOf(it.a, it.b) }.filter { it !in b.leads.values }.mapNotNull { bench.cell(it) }; return if (ends.isNotEmpty() && shaded(b, part).any { it in ends }) "A wire is plugged in under this place" else null }
     /** A part with every pin over a given cell. */
     fun onto(part: Part, pads: List<String>, cells: List<Cell>): Spot { val holes = cells.map { bench.hole(it) ?: return Spot(BbPart(part.id, emptyMap(), cells[0].x, cells[0].z), "Every pin needs a hole of the breadboard") }; val b = BbPart(part.id, pads.zip(holes).toMap()); val taken = bench.used
-        val why = if (holes.any { it in taken } || cells.any { it in every } || covered(b, part).any { c -> bench.hole(c) in taken || c in every }) "Something is already plugged in here" else blocking(part, cells)?.let { "$it is in the way" }; return Spot(b, why, shorted(part, b.leads)) }
+        val why = if (holes.any { it in taken } || cells.any { it in every } || covered(b, part).any { c -> bench.hole(c) in taken || c in every }) "Something is already plugged in here" else blocking(part, cells)?.let { "$it is in the way" } ?: over(b, part); return Spot(b, why, shorted(part, b.leads)) }
     /** Holes that cannot be reached any more once these parts are there as well. */
-    fun with(parts: List<BbPart>): Set<Cell> = every + parts.flatMap { b -> covered(b, circuit.parts.getValue(b.part)) }
+    fun with(parts: List<BbPart>): Set<Cell> = every + parts.flatMap { b -> circuit.parts.getValue(b.part).let { covered(b, it) + shaded(b, it) } }
 
     /** Two different pins in one strip are joined by the board's metal. That is hardly ever wanted. */
     fun shorted(part: Part, leads: Map<String, Hole>): String? { val map = lib.of(circuit, part)?.physical(part)?.pads ?: return null

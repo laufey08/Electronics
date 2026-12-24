@@ -69,7 +69,10 @@ class Builder(private val lib: PartSource) {
                 for ((st, n) in owner) { val left = room.getValue(st) - taken.getValue(st); val more = (size[n] ?: 0) - allPins.count { net(it.first) == n && strip(it.second) == st } - wants.count { it == n }; if (more > 0 && left < 2) return }
                 val x: Float; val z: Float; if (l is Fixed) { val o = M4.turnY(rot * PI_F / 2).point(s.centre); x = cells[0].x + o.x / PITCH; z = cells[0].z + o.z / PITCH } else { x = (cells[0].x + cells[1].x) / 2f; z = (cells[0].z + cells[1].z) / 2f }
                 c += if (mid == null) 0.1f * abs(x - start) else 0.1f * abs(x - mid); if (c >= cost) return; val me = print(s, x, z, rot, span); if (prints.any(me::hits)) return; c += 1.6f * prints.count(me::crowds); if (c >= cost) return
-                val spot = placer.find(part, x, z, rot, 0, keep) ?: return; if (!spot.ok) return; best = spot; cost = c }
+                val spot = placer.find(part, x, z, rot, 0, keep) ?: return; if (!spot.ok) return
+                // The body must leave holes for the wires that are still to come, in its own rows and in those beside it.
+                val lost = placer.shaded(spot.part, part).mapNotNull(bench::hole).filter { it !in holes && free(it) }.groupingBy { strip(it) }.eachCount(); if (lost.any { (st, k) -> val on = nets[uf.find(st)]?.singleOrNull() ?: owner[st]; on != null && (size[on] ?: 0) > 1 && (room[st] ?: 0) - (taken[st] ?: 0) - k < 2 }) return
+                best = spot; cost = c }
             for (b in boards) { val x0 = floor(b.x + b.type.left).toInt(); val x1 = ceil(b.x + b.type.right).toInt(); val z0 = floor(b.y + b.type.back).toInt(); val z1 = ceil(b.y + b.type.front).toInt()
                 for (rot in 0..3) for (x in x0..x1) for (z in z0..z1) { val o = Cell(x, z); if (bench.hole(o) == null) continue
                     when (l) { is Fixed -> { val turned = l.pins.map { (it - l.pins[0]).turned(rot) + o }; look(turned, rot, if (rot == 0) 0f else 0.6f + rot * 0.1f, 0f, null) }

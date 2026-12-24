@@ -39,7 +39,7 @@ class Scene(private val project: Project, private val lib: PartSource) {
     fun all() = boards() + parts() + wires() + probes()
 }
 fun wire(path: List<V3>, colour: Int): Piece = Piece("wire-$colour-" + path.first().let { "${it.x},${it.y},${it.z}" } + path.last().let { "-${it.x},${it.y},${it.z}" } + "-${path.hashCode()}") {
-    val n = path.size; tin(); tube(listOf(path[0] - V3(0f, 3f, 0f), path[1] + V3(0f, 0.2f, 0f)), 0.32f); tube(listOf(path[n - 1] - V3(0f, 3f, 0f), path[n - 2] + V3(0f, 0.2f, 0f)), 0.32f); plastic(WIRES[colour.mod(WIRES.size)].second, 0.38f); tube(path.subList(1, n - 1).let { listOf(it.first() - V3(0f, 1f, 0f)) + it + (it.last() - V3(0f, 1f, 0f)) }, 0.62f, 10) }
+    val n = path.size; tin(); for ((a, b) in listOf(path[0] to path[1], path[n - 1] to path[n - 2])) tube(listOf(a - V3(0f, 3f, 0f), a + V3(0f, 0.1f, 0f), b + V3(0f, 0.2f, 0f)), 0.32f); plastic(WIRES[colour.mod(WIRES.size)].second, 0.38f); tube(path.subList(1, n - 1).let { listOf(it.first() - V3(0f, 1f, 0f)) + it + (it.last() - V3(0f, 1f, 0f)) }, 0.62f, 10) }
 
 private fun Mesher.board(b: Board) {
     val t = b.type; val p = PITCH; val ivory = 0xEFEDE4; val rough = 0.55f; val x0 = t.left * p + 0.06f; val x1 = t.right * p - 0.06f; val z0 = t.back * p; val z1 = t.front * p; val e = 0.5f
