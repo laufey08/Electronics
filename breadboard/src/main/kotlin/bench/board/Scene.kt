@@ -20,7 +20,13 @@ class Scene(private val project: Project, private val lib: PartSource) {
     fun boards() = layout.boards.map { Drawn(Thing.OfBoard(it.id), listOf(boardPiece(it))) }
     fun part(b: BbPart, live: Map<String, Float> = emptyMap(), at: Placer = placer): Drawn? { val part = project.circuit.parts[b.part] ?: return null; val def = lib.of(project.circuit, part) ?: return null; val pose = at.pose(b); return Drawn(Thing.OfPart(b.part), shapeOf(def, part).draw(Look(part, def, at.span(b), live)).map { it.moved(pose) }) }
     fun parts(live: (PartId) -> Map<String, Float> = { emptyMap() }) = layout.parts.mapNotNull { part(it, live(it.part)) }
-    fun path(j: Jumper): List<V3>? { return run(placer.end(j.a) ?: return null, placer.end(j.b) ?: return null, j) }
+    private val solid by lazy { Obstacles(project, lib, placer) }
+    /** The course of a wire between two points: along its bends if it has any, otherwise in an arc, and never through a part. */
+    fun run(a: V3, b: V3, j: Jumper, others: List<List<V3>> = emptyList()): List<V3> = if (j.bends.isEmpty()) solid.arc(a, b, j.id, others) else solid.route(a, b, j)
+    /** Each wire makes way for the ones before it. */
+    private val paths: Map<String, List<V3>> by lazy { val l = LinkedHashMap<String, List<V3>>(); for (j in layout.jumpers) l[j.id] = run(placer.end(j.a) ?: continue, placer.end(j.b) ?: continue, j, l.values.toList()); l }
+    /** A wire as it is, or, when it is not the one in the project, as it would be. */
+    fun path(j: Jumper): List<V3>? = if (layout.jumpers.any { it == j }) paths[j.id] else run(placer.end(j.a) ?: return null, placer.end(j.b) ?: return null, j)
     fun wires() = layout.jumpers.mapNotNull { j -> path(j)?.let { Drawn(Thing.OfWire(j.id), listOf(wire(it, j.color))) } }
     /** The corners of everything, for a camera that shows it all. */
     fun extent(): Pair<V3, V3> { if (layout.boards.isEmpty() && layout.parts.isEmpty()) return V3(0f, 0f, 0f) to V3(160f, 10f, 55f); var y = 14f; val x = ArrayList<Float>(); val z = ArrayList<Float>()

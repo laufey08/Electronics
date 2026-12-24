@@ -110,11 +110,13 @@ class Placer(private val project: Project, private val lib: PartSource) {
 /** The colours wires come in, and what to call them. */
 val WIRES = listOf("Black" to 0x1D1E21, "Red" to 0xD0231C, "Yellow" to 0xF0C21B, "Green" to 0x23934A, "Blue" to 0x2461C9, "Orange" to 0xEB7420, "White" to 0xEDEDE8, "Purple" to 0x7A45B0, "Brown" to 0x70452A, "Grey" to 0x868A90)
 
-/** How a wire hangs: up out of the hole, over, and down again. Long wires rise higher and lean a little to one side, each its own way, so that they can be told apart. */
-fun hang(a: V3, b: V3, id: String): List<V3> {
-    val flat = V3(b.x - a.x, 0f, b.z - a.z); val l = flat.length; val h = id.hashCode(); val lean = ((h and 255) / 127.5f - 1f) * min(l * 0.09f, 7f); val vary = 1f + (h shr 8 and 255) / 255f * 0.35f
-    val up = (2.4f + l * 0.17f).coerceAtMost(30f) * vary; val side = if (l < 0.1f) V3(1f, 0f, 0f) else V3(-flat.z / l, 0f, flat.x / l); val top = max(a.y, b.y)
-    val p = V3(a.x, a.y + 2.2f, a.z); val q = V3(b.x, b.y + 2.2f, b.z); fun c(from: V3, k: Float) = V3(from.x + flat.x * k, top + up * 1.33f, from.z + flat.z * k) + side * (lean * 1.33f)
-    val c1 = c(p, 0.12f); val c2 = c(q, -0.12f); val n = (8 + l / 8).toInt().coerceIn(10, 26)
+/** Which way, and how far, a wire leans by itself: -1 to 1. */
+internal fun lean(id: String) = (id.hashCode() and 255) / 127.5f - 1f
+/** How a wire hangs: up out of the hole, over, and down again. Long wires rise higher and lean a little to one side, each its own way, so that they can be told apart. To clear something, a wire can be led [side] millimetres further to one side, [rise] times higher, and leave its holes more steeply or outwards ([out]). */
+fun hang(a: V3, b: V3, id: String, side: Float = 0f, rise: Float = 1f, out: Float = 0.12f, /** Where the covered part of the wire starts and ends. */ p: V3 = V3(a.x, a.y + 2.2f, a.z), q: V3 = V3(b.x, b.y + 2.2f, b.z)): List<V3> {
+    val flat = V3(b.x - a.x, 0f, b.z - a.z); val l = flat.length; val lean = lean(id) * min(l * 0.09f, 7f) + side; val vary = 1f + (id.hashCode() shr 8 and 255) / 255f * 0.35f
+    val up = (2.4f + l * 0.17f).coerceAtMost(30f) * vary * rise; val across = if (l < 0.1f) V3(1f, 0f, 0f) else V3(-flat.z / l, 0f, flat.x / l); val top = max(a.y, b.y)
+    fun c(from: V3, k: Float) = V3(from.x + flat.x * k, top + up * 1.33f, from.z + flat.z * k) + across * (lean * 1.33f)
+    val c1 = c(p, out); val c2 = c(q, -out); val n = ((8 + l / 8) * (if (side == 0f && rise == 1f) 1f else 1.5f)).toInt().coerceIn(10, 34)
     return listOf(a) + (0..n).map { i -> val t = i / n.toFloat(); val u = 1 - t; p * (u * u * u) + c1 * (3 * u * u * t) + c2 * (3 * u * t * t) + q * (t * t * t) } + b
 }

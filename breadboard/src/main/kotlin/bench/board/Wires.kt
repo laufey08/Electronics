@@ -3,12 +3,9 @@ package bench.board
 import bench.model.*
 import kotlin.math.*
 
-/** The course of a wire between two points: along its bends if it has any, otherwise in an arc. */
-fun run(a: V3, b: V3, j: Jumper): List<V3> = if (j.bends.isEmpty()) hang(a, b, j.id) else route(a, b, j.bends, j.height.toFloat())
-
 /** Up out of the hole, level along the bends with rounded corners as fingers make them, and down. */
-fun route(a: V3, b: V3, bends: List<Pt>, height: Float): List<V3> { val y = max(max(a.y, b.y) + 2.2f, TOP + height); val lip = 1.6f
-    val corners = (listOf(a + V3(0f, lip, 0f), V3(a.x, y, a.z)) + bends.map { V3(it.x * PITCH, y, it.y * PITCH) } + listOf(V3(b.x, y, b.z), b + V3(0f, lip, 0f))).fold(ArrayList<V3>()) { l, p -> if (l.isEmpty() || (p - l.last()).length > 0.05f) l += p; l }
+fun route(a: V3, b: V3, bends: List<Pt>, height: Float, p: V3 = a + V3(0f, 1.6f, 0f), q: V3 = b + V3(0f, 1.6f, 0f)): List<V3> { val y = max(max(a.y, b.y) + 2.2f, TOP + height)
+    val corners = (listOf(p, V3(p.x, y, p.z)) + bends.map { V3(it.x * PITCH, y, it.y * PITCH) } + listOf(V3(q.x, y, q.z), q)).fold(ArrayList<V3>()) { l, p -> if (l.isEmpty() || (p - l.last()).length > 0.05f) l += p; l }
     val out = arrayListOf(a, corners.first())
     for (i in 1 until corners.size - 1) { val p = corners[i]; val u = corners[i - 1] - p; val v = corners[i + 1] - p; val r = min(2f, min(u.length, v.length) * 0.48f); val s = p + u.unit() * r; val e = p + v.unit() * r
         for (k in 0..5) { val t = k / 5f; val w = 1 - t; out += s * (w * w) + p * (2 * w * t) + e * (t * t) } }
