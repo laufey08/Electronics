@@ -42,7 +42,6 @@ import kotlinx.serialization.Serializable
     val ratings: Map<String, Double> = emptyMap(),
     val pinoutSource: PinoutSource? = null,
     val datasheet: String? = null,
-    val body3d: String? = null,
     val footprintReady: Boolean = false,
     val keywords: List<String> = emptyList(),
     /** Heading inside the category, or empty. */
@@ -53,7 +52,7 @@ import kotlinx.serialization.Serializable
     /** Badges are computed from what exists, so a badge can never promise something missing. */
     val badges: Set<Badge> get() = buildSet {
         if (spice != null) add(Badge.SIMULATE)
-        if (body3d != null && packages.isNotEmpty()) add(Badge.BREADBOARD)
+        if (packages.isNotEmpty()) add(Badge.BREADBOARD)
         if (footprintReady && packages.isNotEmpty() && pinoutSource != null) add(Badge.PCB)
     }
 }

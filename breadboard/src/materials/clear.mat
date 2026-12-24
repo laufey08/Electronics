@@ -1,0 +1,22 @@
+material {
+    name : clear,
+    shadingModel : lit,
+    requires : [ color, uv0 ],
+    parameters : [ { type : float4, name : tint }, { type : float3, name : glow } ],
+    blending : transparent,
+    transparency : twoPassesTwoSides
+}
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec4 c = getColor();
+        vec3 rgb = mix(pow(c.rgb, vec3(2.2)), materialParams.tint.rgb, materialParams.tint.a);
+        float g = clamp(max(materialParams.glow.r, max(materialParams.glow.g, materialParams.glow.b)), 0.0, 1.0);
+        float a = mix(c.a, 1.0, g * 0.8);
+        // Filament expects colours already multiplied by the opacity.
+        material.baseColor = vec4(rgb * a, a);
+        material.roughness = getUV0().x;
+        material.metallic = getUV0().y;
+        material.emissive = vec4(materialParams.glow, 0.0);
+    }
+}

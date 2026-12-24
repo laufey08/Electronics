@@ -9,6 +9,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.util.zip.*
+import kotlin.math.abs
 
 class BadProjectException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
@@ -94,8 +95,12 @@ object ProjectFile {
         p.schematic.symbols.forEach { need(it.part in c.parts && it.sheet in c.sheets, "symbol of ${it.part.v}") }
         p.schematic.wires.forEach { need(it.sheet in c.sheets, "wire ${it.id}") }
         val boards = p.breadboard.boards.mapTo(HashSet()) { it.id }
-        p.breadboard.parts.forEach { b -> need(b.part in c.parts && b.leads.values.all { it.board in boards }, "breadboard part") }
-        p.breadboard.jumpers.forEach { need(it.a.board in boards && it.b.board in boards, "jumper ${it.id}") }
+        val posts = p.breadboard.parts.mapTo(HashSet()) { ON_TABLE + it.part.v }
+        fun there(h: Hole) = h.board in boards || h.board in posts
+        need(p.breadboard.boards.size <= 40 && boards.size == p.breadboard.boards.size && boards.none { it.startsWith(ON_TABLE) } && posts.size == p.breadboard.parts.size, "breadboards")
+        need(p.breadboard.boards.all { abs(it.x) < 10_000 && abs(it.y) < 10_000 } && p.breadboard.parts.all { abs(it.x) < 10_000 && abs(it.y) < 10_000 }, "breadboard position")
+        p.breadboard.parts.forEach { b -> need(b.part in c.parts && b.leads.values.all(::there), "breadboard part") }
+        p.breadboard.jumpers.forEach { need(there(it.a) && there(it.b), "jumper ${it.id}") }
         p.pcb.parts.forEach { need(it.part in c.parts, "PCB part") }
     }
 }

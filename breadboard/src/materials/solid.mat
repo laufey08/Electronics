@@ -1,0 +1,17 @@
+material {
+    name : solid,
+    shadingModel : lit,
+    requires : [ color, uv0 ],
+    parameters : [ { type : float4, name : tint } ],
+    culling : back
+}
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        // Corner colours are stored as people pick them (sRGB). tint.a mixes in tint.rgb, for selected and refused parts.
+        vec3 c = pow(getColor().rgb, vec3(2.2));
+        material.baseColor.rgb = mix(c, materialParams.tint.rgb, materialParams.tint.a);
+        material.roughness = getUV0().x;
+        material.metallic = getUV0().y;
+    }
+}

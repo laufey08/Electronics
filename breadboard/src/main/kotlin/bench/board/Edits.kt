@@ -1,0 +1,46 @@
+package bench.board
+
+import bench.model.*
+import kotlin.math.roundToInt
+
+/** Every change to the breadboard, as project in, project out. The schematic is never touched here. */
+class BoardEditor(private val lib: PartSource) {
+    private fun Project.bb(f: (BreadboardLayout) -> BreadboardLayout) = copy(breadboard = f(breadboard))
+    private fun fresh(prefix: String, used: Set<String>) = generateSequence(1) { it + 1 }.map { "$prefix$it" }.first { it !in used }
+
+    /** Puts a board where there is room: below the others. */
+    fun addBoard(p: Project, type: BoardType): Project { val l = p.breadboard.boards; val y = l.maxOfOrNull { (it.y + it.type.front - type.back).roundToInt() } ?: 0; val b = Board(fresh("board", l.mapTo(HashSet()) { it.id }), type, l.lastOrNull()?.x ?: 0, y)
+        val q = p.bb { it.copy(boards = l + b) }; return if (clear(q, b)) q else p.bb { it.copy(boards = l + b.copy(y = y + 40)) } }
+    /** Things on the table must not end up under a board. */
+    private fun clear(p: Project, b: Board): Boolean { val pl = Placer(p, lib); return p.breadboard.parts.none { x -> val s = p.circuit.parts[x.part]?.let(pl::shape); s?.legs is Free && b.covers(x.x.toFloat(), x.y.toFloat(), maxOf(s.size.x, s.size.z) / 2 / PITCH) } }
+    /** Moves a board with everything plugged into it. Null when it would lie on something. */
+    fun moveBoard(p: Project, id: String, x: Int, y: Int): Project? { val b = p.breadboard.boards.firstOrNull { it.id == id } ?: return null; val n = snapBoard(b.copy(x = x, y = y), p.breadboard.boards - b) ?: return null
+        val q = p.bb { l -> l.copy(boards = l.boards.map { if (it.id == id) n else it }) }; if (!clear(q, n)) return null
+        // Stiff parts and short leads that bridge two boards would be torn off.
+        val torn = p.breadboard.parts.any { x2 -> val on = x2.leads.values.map { it.board }.toSet(); id in on && on.size > 1 }; return q.takeIf { !torn || n == b } }
+    fun split(p: Project, id: String) = p.bb { l -> l.copy(boards = l.boards.map { if (it.id == id) it.copy(splitRails = !it.splitRails) else it }) }
+    /** Takes a board away; what was plugged into it comes off too. */
+    fun removeBoard(p: Project, id: String): Project { val q = p.breadboard.parts.filter { b -> b.leads.values.any { it.board == id } }.fold(p) { a, b -> lift(a, b.part) }; return q.bb { l -> l.copy(boards = l.boards.filter { it.id != id }, jumpers = l.jumpers.filter { it.a.board != id && it.b.board != id }) } }
+
+    /** A new part that so far exists only on the breadboard. */
+    fun newPart(p: Project, def: PartDefId, values: Map<String, String> = emptyMap()): Pair<Project, PartId> { val d = requireNotNull(lib.find(def)) { "This part is not in the library" }; val refs = p.circuit.parts.values.mapTo(HashSet()) { it.refDes.uppercase() }
+        val id = PartId(fresh("b", p.circuit.parts.keys.mapTo(HashSet()) { it.v })); val part = Part(id, fresh(d.prefix, refs), def, values = values); return p.copy(circuit = p.circuit.copy(parts = p.circuit.parts + (id to part))) to id }
+    fun place(p: Project, s: Spot): Project { require(s.ok); return p.bb { l -> l.copy(parts = l.parts.filter { it.part != s.part.part } + s.part) } }
+    /** Takes a part off the breadboard. It stays in the project when the schematic has it. */
+    fun lift(p: Project, id: PartId): Project { val q = p.bb { l -> l.copy(parts = l.parts.filter { it.part != id }, jumpers = l.jumpers.filter { ON_TABLE + id.v != it.a.board && ON_TABLE + id.v != it.b.board }) }
+        return if (p.schematic.symbols.any { it.part == id }) q else q.copy(circuit = q.circuit.copy(parts = q.circuit.parts - id)) }
+
+    /** Lays a wire. Null when both ends are the same hole or one is taken. */
+    fun wire(p: Project, a: Hole, b: Hole, colour: Int): Project? { val used = p.breadboard.jumpers.flatMapTo(HashSet()) { listOf(it.a, it.b) } + p.breadboard.parts.flatMap { it.leads.values }; if (a == b || listOf(a, b).any { !it.board.startsWith(ON_TABLE) && it in used }) return null
+        val id = fresh("w", p.breadboard.jumpers.mapTo(HashSet()) { it.id }); return p.bb { it.copy(jumpers = it.jumpers + Jumper(id, a, b, colour)) } }
+    fun moveEnd(p: Project, id: String, first: Boolean, to: Hole): Project { val j = p.breadboard.jumpers.firstOrNull { it.id == id } ?: return p; val n = if (first) j.copy(a = to) else j.copy(b = to); return if (n.a == n.b) p else p.bb { l -> l.copy(jumpers = l.jumpers.map { if (it.id == id) n else it }) } }
+    fun paint(p: Project, id: String, colour: Int) = p.bb { l -> l.copy(jumpers = l.jumpers.map { if (it.id == id) it.copy(color = colour) else it }) }
+    fun unwire(p: Project, id: String) = p.bb { l -> l.copy(jumpers = l.jumpers.filter { it.id != id }) }
+}
+
+/** What a hole or terminal is joined to, for the coloured glow around a strip: every hole and pin of its net. */
+fun Project.touching(h: Hole, lib: PartSource): Set<Hole> { val uf = UnionFind<Any>(); val b = Bench(breadboard); fun s(x: Hole): Any = b.strip(x) ?: x
+    breadboard.jumpers.forEach { uf.join(s(it.a), s(it.b)) }; val here = uf.find(s(h)); val strips = breadboard.boards.flatMap { d -> d.type.rows.flatMap { r -> (1..d.type.columns).map { Hole(d.id, r, it) } }.filter { d.strip(it) != null } }
+    // Two pads of one part with the same terminal, such as the legs of a push button, are one piece of metal.
+    breadboard.parts.forEach { p -> val part = circuit.parts[p.part] ?: return@forEach; val map = lib.of(circuit, part)?.physical(part)?.pads ?: return@forEach; p.leads.entries.groupBy { map[it.key] }.forEach { (t, l) -> if (t != null) l.zipWithNext().forEach { (x, y) -> uf.join(s(x.value), s(y.value)) } } }
+    val root = uf.find(here); return strips.filterTo(LinkedHashSet()) { uf.find(s(it)) == root } + breadboard.parts.flatMap { it.leads.values }.filter { uf.find(s(it)) == root } }

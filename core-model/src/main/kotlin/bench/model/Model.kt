@@ -84,13 +84,14 @@ import kotlinx.serialization.Serializable
 // ---- Breadboard: positions are hole addresses ----
 
 @Serializable enum class BoardType(val columns: Int, val hasRails: Boolean) { MINI(17, false), HALF(30, true), FULL(63, true) }
+/** [x], [y]: where column 1 of row j is, in steps of one hole. */
 @Serializable data class Board(val id: String, val type: BoardType, val x: Int, val y: Int, val splitRails: Boolean = false)
 
 /** [row] is a..j for the terminal strips, or T+ T- B+ B- for the rails. [col] counts from 1. */
 @Serializable data class Hole(val board: String, val row: String, val col: Int)
 
-/** [leads] maps package pad numbers to holes. */
-@Serializable data class BbPart(val part: PartId, val leads: Map<String, Hole>)
+/** [leads] maps package pad numbers to holes. A part that is too big to plug in lies on the table at [x], [y] with [rot] quarter turns, and its leads are its own [post]s. */
+@Serializable data class BbPart(val part: PartId, val leads: Map<String, Hole>, val x: Int = 0, val y: Int = 0, val rot: Int = 0)
 @Serializable data class Jumper(val id: String, val a: Hole, val b: Hole, val color: Int)
 @Serializable data class BreadboardLayout(
     val boards: List<Board> = emptyList(), val parts: List<BbPart> = emptyList(), val jumpers: List<Jumper> = emptyList(),

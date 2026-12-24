@@ -117,16 +117,26 @@ fun compareNetlists(intent: Netlist, actual: Netlist, placed: Set<PartId>): List
     }.sortedWith(compareBy({ it.pin.part.v }, { it.pin.terminal.v }))
 }
 
-/** The metal strip a hole belongs to. Holes on the same strip are the same piece of metal. */
+/** Rail holes come in fives with a gap between. The full board starts at column 3, so it has 830 holes; the half board has 400. */
+private fun BoardType.railHole(col: Int) = hasRails && (col - if (this == BoardType.FULL) 3 else 1).let { it >= 0 && it % 6 < 5 && col <= columns - if (this == BoardType.FULL) 2 else 1 }
+
+/** The metal strip a hole belongs to, or null when the board has no such hole. Holes on the same strip are the same piece of metal. */
 fun Board.strip(h: Hole): String? {
     if (h.col !in 1..type.columns) return null
     return when (h.row) {
-        in "abcde".map { it.toString() } -> "$id:${h.col}:lower"
-        in "fghij".map { it.toString() } -> "$id:${h.col}:upper"
-        "T+", "T-", "B+", "B-" -> if (!type.hasRails) null else "$id:${h.row}:" + if (splitRails && h.col > type.columns / 2) "right" else "left"
+        "a", "b", "c", "d", "e" -> "$id:${h.col}:lower"
+        "f", "g", "h", "i", "j" -> "$id:${h.col}:upper"
+        "T+", "T-", "B+", "B-" -> if (!type.railHole(h.col)) null else "$id:${h.row}:" + if (splitRails && type == BoardType.FULL && h.col > type.columns / 2) "right" else "left"
         else -> null
     }
 }
+
+/** Marks the terminals of a part that lies on the table: they act as holes of their own, so wires can go to them. */
+const val ON_TABLE = "@"
+fun PartId.post(pad: String) = Hole(ON_TABLE + v, pad, 0)
+
+/** The package a part has on the bench. A part without one, such as an ideal source, gets its terminals in order. */
+fun PartDefinition.physical(part: Part): PackageMap = packages.firstOrNull { it.id == part.pkg } ?: packages.firstOrNull() ?: PackageMap("BLOCK", terminals.mapIndexed { i, t -> "${i + 1}" to t }.toMap())
 
 fun BreadboardLayout.physicalNets(circuit: Circuit, lib: PartSource): Netlist {
     val uf = UnionFind<Any>()
@@ -136,7 +146,7 @@ fun BreadboardLayout.physicalNets(circuit: Circuit, lib: PartSource): Netlist {
     parts.forEach { p ->
         val part = circuit.parts[p.part] ?: return@forEach
         val def = lib.of(circuit, part) ?: return@forEach
-        val map = def.packages.firstOrNull { it.id == part.pkg } ?: def.packages.firstOrNull() ?: return@forEach
+        val map = def.physical(part)
         p.leads.forEach { (pad, hole) -> map.pads[pad]?.let { uf.join(PinRef(p.part, it), strip(hole)) } }
     }
     return Netlist(uf.groups().mapNotNull { g -> g.filterIsInstance<PinRef>().toSet().ifEmpty { null } }
