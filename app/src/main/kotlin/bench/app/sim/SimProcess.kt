@@ -25,10 +25,10 @@ object Wire {
 
     fun writeResult(f: OutputStream, r: RawRun) = DataOutputStream(BufferedOutputStream(f, 1 shl 16)).use { o ->
         o.writeBoolean(r.ok); str(o, r.log); o.writeInt(r.plots.size)
-        for (p in r.plots) { str(o, p.kind); o.writeInt(p.vectors.size); for ((n, v) in p.vectors) { str(o, n); o.writeInt(v.size); o.writeBoolean(v.im != null); doubles(o, v.re); v.im?.let { doubles(o, it) } } } }
+        for (p in r.plots) { str(o, p.kind); o.writeInt(p.vectors.size); for ((n, v) in p.vectors) { str(o, n); o.writeInt(v.size); o.writeBoolean(v.im != null); doubles(o, v.re); v.im?.let { doubles(o, it) } } }; o.writeInt(r.chips.size); for (c in r.chips) { str(o, c.ref); str(o, c.said); str(o, c.remarks.joinToString("\n")) } }
     fun readResult(f: InputStream): RawRun = DataInputStream(BufferedInputStream(f, 1 shl 16)).use { i ->
         val ok = i.readBoolean(); val log = str(i)
-        RawRun(List(i.readInt()) { val kind = str(i); Plot(kind, LinkedHashMap<String, Vec>().apply { repeat(i.readInt()) { val n = str(i); val size = i.readInt(); val cx = i.readBoolean(); put(n, Vec(doubles(i, size), if (cx) doubles(i, size) else null)) } }) }, log, ok) }
+        RawRun(List(i.readInt()) { val kind = str(i); Plot(kind, LinkedHashMap<String, Vec>().apply { repeat(i.readInt()) { val n = str(i); val size = i.readInt(); val cx = i.readBoolean(); put(n, Vec(doubles(i, size), if (cx) doubles(i, size) else null)) } }) }, log, ok, List(i.readInt()) { ChipOutput(str(i), str(i), str(i).lines().filter { it.isNotEmpty() }) }) }
     private fun doubles(o: DataOutputStream, d: DoubleArray) { val b = java.nio.ByteBuffer.allocate(8 * 4096); var i = 0; while (i < d.size) { b.clear(); val n = minOf(4096, d.size - i); b.asDoubleBuffer().put(d, i, n); o.write(b.array(), 0, n * 8); i += n } }
     private fun doubles(s: DataInputStream, n: Int): DoubleArray { val d = DoubleArray(n); val b = ByteArray(8 * 4096); var i = 0; while (i < n) { val c = minOf(4096, n - i); s.readFully(b, 0, c * 8); java.nio.ByteBuffer.wrap(b).asDoubleBuffer().get(d, i, c); i += c }; return d }
 }

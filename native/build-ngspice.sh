@@ -32,6 +32,9 @@ sed -i '/signal(SIGSEGV, /d' "$SRC/src/sharedspice.c"
 sed -i '/signal(SIGILL, /d' "$SRC/src/frontend/evaluate.c"
 
 cat "$HERE/bench_live.c" >> "$SRC/src/sharedspice.c"
+# A step that BENCH asks for again (see native/chips/world.h) must also take back the events of the logic models, as ngspice does for its own repeats.
+sed -i '/olddelta_for_shared_sync, ckt->CKTfinalTime/,/goto nextTime/ s@goto nextTime; .*@&\n        if (!redostep) { ckt->CKTorder = 1; if (ckt->evt->counts.num_insts > 0) EVTbackup(ckt, ckt->CKTtime + ckt->CKTdelta); }@' "$SRC/src/spicelib/analysis/dctran.c"
+grep -q 'if (!redostep) { ckt->CKTorder = 1;' "$SRC/src/spicelib/analysis/dctran.c"
 # ngspice never forgets ".save none", so after a live run every later analysis would keep only its last point.
 sed -i 's/^        numsaves = ft_getSaves(&saves);/        savenone = FALSE;\n\0/' "$SRC/src/frontend/outitf.c"
 grep -q '^        savenone = FALSE;' "$SRC/src/frontend/outitf.c"

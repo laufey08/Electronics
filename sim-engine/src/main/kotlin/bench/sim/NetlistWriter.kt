@@ -1,5 +1,6 @@
 package bench.sim
 
+import bench.firmware.IntelHex
 import bench.model.*
 
 /** The SPICE text for a circuit, and how to find a pin's current in the results. */
@@ -103,9 +104,19 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
             if (sub) {
                 val s = circuit.sheets.getValue(SheetId(part.definition.v.removePrefix(Sheet.PREFIX)))
                 out += "x_${Names.element(part.refDes)} ${s.ports.filter { it.isNotEmpty() }.joinToString(" ") { inner.getValue(TerminalId(it)) }} ${sheetName(s)}"
-            } else out += element(part, def, inner, scope, v)
+            } else element(part, def, inner, scope, v).forEach { l -> if (l.startsWith(Chips.CHIP)) { if (id == Sheet.ROOT) out += chip(l, part) else problems += "${part.refDes}: a microcontroller can only be simulated on the main sheet" } else out += l }
         }
         return out
+    }
+
+    /** A microcontroller lives outside ngspice (native/chips/world.h). Here it leaves two resistors for every pin, one for its supply current, and its program. */
+    private fun chip(line: String, part: Part): List<String> {
+        val c = Chips.Use.of(line); val ref = Names.element(part.refDes); val out = arrayListOf(line)
+        for ((pin, node) in c.pins) { val n = pin.lowercase(); out += "rh_${ref}_$n ${c.vcc} $node 1e8"; out += "rl_${ref}_$n $node ${c.gnd} 1e8" }
+        out += "rcc_$ref ${c.vcc} ${c.gnd} 1e8"; if (c.reset != null) out += "rr_$ref ${c.vcc} ${c.reset} 45k"
+        val f = project.firmware.firstOrNull { it.part == part.id }; if (f == null) notes += "${part.refDes} has no program yet, so it does nothing"
+        val code = try { f?.let { IntelHex.read(it.hex, c.chip.flash) } } catch (e: IllegalArgumentException) { problems += "${part.refDes}: ${e.message}"; null }
+        out += "${Chips.FLASH}$ref ${code?.joinToString("") { "%02x".format(it) }.orEmpty()}"; return out
     }
 
     private fun element(part: Part, def: PartDefinition, node: Map<TerminalId, String>, scope: ParamScope, v: RunVariation): List<String> {

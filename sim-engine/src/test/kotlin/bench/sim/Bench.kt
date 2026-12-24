@@ -11,7 +11,7 @@ object Tested {
 
 /** Builds circuits for tests by naming nets, without drawing them. */
 class Build(val name: String = "test") {
-    val parts = LinkedHashMap<PartId, Part>(); val pins = LinkedHashMap<String, MutableSet<PinRef>>(); val text = ArrayList<String>(); val models = ArrayList<ImportedModel>()
+    val parts = LinkedHashMap<PartId, Part>(); val pins = LinkedHashMap<String, MutableSet<PinRef>>(); val text = ArrayList<String>(); val models = ArrayList<ImportedModel>(); val programs = ArrayList<Firmware>()
     /** [at] is "terminal=net terminal=net"; the short form "a b" follows the part's own pin order. */
     fun add(ref: String, def: String, at: String, vararg values: Pair<String, String>, tol: Double? = null, model: ModelRef? = null) = apply {
         val d = lib[def]; val id = PartId(ref); parts[id] = Part(id, ref, d.id, values = values.toMap(), tolerance = tol, model = model)
@@ -28,7 +28,7 @@ class Build(val name: String = "test") {
             val at = Placement(Pt(0, y)); sym += SchSymbol(p.id, u, Sheet.ROOT, at); y += 100
             unit.pins.forEach { pin -> pins.entries.firstOrNull { PinRef(p.id, pin.t) in it.value }?.let { labels += Label("l${labels.size}", Sheet.ROOT, at.apply(Pt(pin.x, pin.y)), it.key, LabelKind.NET) } }
         }
-        return Project("t", name, Circuit(parts = parts.toMap()), SchematicLayout(sym, labels = labels, directives = text.mapIndexed { i, t -> Directive("d$i", Sheet.ROOT, Pt(0, 0), t) }), models = models).withNets(lib)
+        return Project("t", name, Circuit(parts = parts.toMap()), SchematicLayout(sym, labels = labels, directives = text.mapIndexed { i, t -> Directive("d$i", Sheet.ROOT, Pt(0, 0), t) }), models = models, firmware = programs).withNets(lib)
     }
     fun run(command: String, spread: Spread? = null): Out { val p = project(); val r = sim.simulate(p, command, spread); java.io.File("build/decks").apply { mkdirs() }.resolve("$name.cir").writeText(r.deck.joinToString("\n")); check(r.ok) { r.problems.joinToString("\n") + "\n" + r.notes + "\n" + r.log.takeLast(1500) + "\n" + r.deck.joinToString("\n") }; parts.values.firstOrNull { it.refDes == "U1" }?.let { Tested.add(it.definition.v) }; return Out(p, r) }
 

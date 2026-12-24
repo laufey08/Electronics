@@ -17,6 +17,10 @@ object NativeSpice {
     external fun livePaused(): Boolean
     external fun liveRefresh(step: Double): Int
     external fun liveClose()
+    external fun chipsClear(keep: Boolean)
+    external fun chip(ref: String, info: String, hz: Double, spec: String, flash: ByteArray)
+    external fun chipOrder(ref: String, what: String, data: ByteArray)
+    external fun chipSaid(index: Int): ByteArray?
 }
 
 /** Numbers for one signal. [im] is present for AC results. */
@@ -34,7 +38,7 @@ class Plot(val kind: String, val vectors: Map<String, Vec>) {
     operator fun get(name: String): Vec? = vectors[name.lowercase()]
 }
 
-class RawRun(val plots: List<Plot>, val log: String, val ok: Boolean)
+class RawRun(val plots: List<Plot>, val log: String, val ok: Boolean, val chips: List<ChipOutput> = emptyList())
 
 class EngineDiedException(val log: String) : Exception("The simulator stopped unexpectedly")
 
@@ -62,7 +66,7 @@ class SpiceEngine(private val codeModels: List<String>) {
         }
         try {
             cmd(if (ltspice) "set ngbehavior=ltpsa" else "unset ngbehavior")
-            val failed = NativeSpice.circuit(lines.toTypedArray()) != 0
+            Chips.load(lines); val failed = NativeSpice.circuit(lines.filterNot(Chips::mine).toTypedArray()) != 0
             log.append(NativeSpice.takeLog())
             if (NativeSpice.dead()) throw EngineDiedException(log.toString())
             if (failed || FATAL.containsMatchIn(log)) return RawRun(plots, log.toString(), false)
@@ -74,7 +78,7 @@ class SpiceEngine(private val codeModels: List<String>) {
                 if (FATAL.containsMatchIn(out) || new.isEmpty()) { ok = false; continue }
                 new.forEach { p -> plots += harvest(p) }
             }
-            return RawRun(plots, log.toString(), ok)
+            return RawRun(plots, log.toString(), ok, Chips.output())
         } finally {
             if (!NativeSpice.dead()) { NativeSpice.command("destroy all"); NativeSpice.command("remcirc"); NativeSpice.takeLog() }
         }
@@ -90,10 +94,10 @@ class SpiceEngine(private val codeModels: List<String>) {
         try {
             for (start in job.starts) {
                 log.clear(); cmd(if (job.ltspice) "set ngbehavior=ltpsa" else "unset ngbehavior"); NativeSpice.liveOpen(memory, job.wanted.toTypedArray())
-                val bad = NativeSpice.circuit((job.lines.dropLast(1) + start.extra + ".save none" + job.lines.last()).toTypedArray()) != 0; log.append(NativeSpice.takeLog()); if (NativeSpice.dead()) throw EngineDiedException(log.toString())
+                Chips.load(job.lines); val bad = NativeSpice.circuit((job.lines.dropLast(1).filterNot(Chips::mine) + start.extra + ".save none" + job.lines.last()).toTypedArray()) != 0; log.append(NativeSpice.takeLog()); if (NativeSpice.dead()) throw EngineDiedException(log.toString())
                 if (!bad) { cmd(start.command)
                     while (NativeSpice.livePaused()) { val todo = generateSequence { orders.poll() }.toList(); if (END in todo) { head.state = LiveMemory.ENDED; return }
-                        todo.flatMap { it.lines() }.filter { it.isNotBlank() }.let { l -> if (l.isNotEmpty()) { l.forEach(::cmd); NativeSpice.liveRefresh(1e-9) } }; cmd("resume") } }
+                        todo.flatMap { it.lines() }.filter { it.isNotBlank() }.let { l -> if (l.isNotEmpty()) { l.forEach { if (Chips.mine(it)) Chips.order(it) else cmd(it) }; NativeSpice.liveRefresh(1e-9) } }; cmd("resume") } }
                 val got = head.time; NativeSpice.liveClose(); NativeSpice.command("destroy all"); NativeSpice.command("remcirc")
                 // A circuit that ran for a while and then got stuck has a problem that another way of starting would only repeat.
                 if (got > start.enough || END in orders) break

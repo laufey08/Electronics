@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 #include "ngspice/sharedspice.h"
+#include "../chips/world.h"
 
 extern "C" { void bench_pause(void); int bench_refresh(double step); }   // from native/bench_live.c
 
@@ -37,7 +38,8 @@ int onExit(int, bool, bool, int, void*) { dead = true; return 0; }
 // Live simulation. Every accepted step becomes one record in memory that the app reads: the time as a double, then one float per wanted signal.
 // The layout of the first bytes is repeated in Live.kt.
 struct Head { int64_t written; double time; double rate; int32_t state, slots, record, capacity; };
-constexpr size_t kHead = 4096;
+constexpr size_t kHead = 4096, kChips = 8 * sizeof(bench::ChipView);   // the chips have their place at the end of the memory
+bench::World world; char* views = nullptr; double shown = 0;
 Head* live = nullptr;
 std::vector<std::string> wanted;
 std::vector<int> slotOf;                 // for each vector of ngspice, where it goes, or -1
@@ -47,6 +49,9 @@ double paceSim = 0, paceWall = 0, paceRate = -1;
 
 double wall() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 void nap(double s) { std::this_thread::sleep_for(std::chrono::duration<double>(s)); }
+
+int onSync(double t, double* delta, double, int redo, int, int loc, void*) { if (world.empty()) return 0; if (loc == 0) { world.before(t, delta); return 0; } return world.after(t, delta, redo != 0); }
+void show(bool now) { if (views && !world.empty()) { const double w = wall(); const bool all = now || w - shown > 0.03; if (all) shown = w; world.publish(views, 8, all); } }
 
 // Keeps simulated time next to real time. A circuit that is too slow is never made up for by racing afterwards.
 void pace(double t) {
@@ -74,7 +79,9 @@ int onData(pvecvaluesall d, int, int, void*) {
     for (int i = 0; i < d->veccount; i++) { const int s = slotOf[i]; if (s >= 0) v[s] = static_cast<float>(d->vecsa[i]->creal); else if (s == -2) t = d->vecsa[i]->creal; }
     memcpy(rec, &t, 8); live->time = t; live->state = 1;
     __atomic_store_n(&live->written, live->written + 1, __ATOMIC_RELEASE);
-    pace(t);
+    show(false); pace(t);
+    // A breakpoint of a chip stops the time of the whole circuit.
+    if (world.held() && !nudge) { show(true); while (!nudge) nap(0.003); }
     if (nudge.exchange(false)) { paused = true; bench_pause(); }
     return 0;
 }
@@ -99,7 +106,7 @@ jobjectArray strings(JNIEnv* e, char** list) {
 
 #define FN(ret, name) extern "C" JNIEXPORT ret JNICALL Java_bench_sim_NativeSpice_##name
 
-FN(jint, init)(JNIEnv*, jobject) { return ngSpice_Init(onChar, onStat, onExit, onData, onInit, onBg, nullptr); }
+FN(jint, init)(JNIEnv*, jobject) { const int r = ngSpice_Init(onChar, onStat, onExit, onData, onInit, onBg, nullptr); return r ? r : ngSpice_Init_Sync(nullptr, nullptr, onSync, nullptr, nullptr); }
 FN(jint, command)(JNIEnv* e, jobject, jstring s) { return command(str(e, s)); }
 FN(jint, circuit)(JNIEnv* e, jobject, jobjectArray lines) {
     std::vector<std::string> text; std::vector<char*> ptr;
@@ -141,9 +148,18 @@ FN(void, liveOpen)(JNIEnv* e, jobject, jobject memory, jobjectArray names) {
     for (jsize i = 0, n = e->GetArrayLength(names); i < n; i++) { auto s = static_cast<jstring>(e->GetObjectArrayElement(names, i)); wanted.push_back(str(e, s)); e->DeleteLocalRef(s); }
     live = static_cast<Head*>(e->GetDirectBufferAddress(memory));
     live->written = 0; live->time = 0; live->slots = static_cast<int32_t>(wanted.size()); live->record = 8 + 4 * ((live->slots + 1) / 2 * 2);
-    live->capacity = static_cast<int32_t>((e->GetDirectBufferCapacity(memory) - kHead) / live->record);
+    live->capacity = static_cast<int32_t>((e->GetDirectBufferCapacity(memory) - kHead - kChips) / live->record);
+    views = reinterpret_cast<char*>(live) + e->GetDirectBufferCapacity(memory) - kChips; memset(views, 0, kChips); shown = 0;
 }
 FN(void, liveNudge)(JNIEnv*, jobject) { nudge = true; }
 FN(jboolean, livePaused)(JNIEnv*, jobject) { const bool p = paused; paused = false; return p; }
 FN(jint, liveRefresh)(JNIEnv*, jobject, jdouble step) { return bench_refresh(step); }
-FN(void, liveClose)(JNIEnv*, jobject) { live = nullptr; }
+FN(void, liveClose)(JNIEnv*, jobject) { live = nullptr; views = nullptr; }
+
+// Microcontrollers. All from the thread that runs ngspice, while it is not running.
+static std::vector<uint8_t> bytes(JNIEnv* e, jbyteArray a) { std::vector<uint8_t> b(static_cast<size_t>(e->GetArrayLength(a))); e->GetByteArrayRegion(a, 0, static_cast<jsize>(b.size()), reinterpret_cast<jbyte*>(b.data())); return b; }
+FN(void, chipsClear)(JNIEnv*, jobject, jboolean keep) { world.clear(keep); }
+FN(void, chip)(JNIEnv* e, jobject, jstring ref, jstring info, jdouble hz, jstring spec, jbyteArray flash) { world.add(str(e, ref), str(e, info), hz, str(e, spec), bytes(e, flash)); }
+FN(void, chipOrder)(JNIEnv* e, jobject, jstring ref, jstring what, jbyteArray data) { world.order(str(e, ref), str(e, what), bytes(e, data)); show(true); }
+/** After a run: what a chip has sent, or null when there is no such chip. */
+FN(jbyteArray, chipSaid)(JNIEnv* e, jobject, jint i) { const std::string r = world.refOf(static_cast<size_t>(i)); if (r.empty()) return nullptr; const std::string s = r + "\n" + world.remarks(static_cast<size_t>(i)) + std::string(1, '\0') + world.said(static_cast<size_t>(i)); jbyteArray a = e->NewByteArray(static_cast<jsize>(s.size())); e->SetByteArrayRegion(a, 0, static_cast<jsize>(s.size()), reinterpret_cast<const jbyte*>(s.data())); return a; }

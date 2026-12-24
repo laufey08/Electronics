@@ -40,6 +40,8 @@ public:
     void analog();                                        // voltages have moved: look at the comparator
     void receive(int usart, uint8_t b) { if (usart < static_cast<int>(usarts.size())) { usarts[usart].typed.push_back(b); usartKick(usart); } }
     Drive driveOf(int pin) const { return drives[pin]; }
+    bool levelOf(int pin) const { return level[pin]; }
+    bool deepSleep() const { return deep; }
     double time(uint64_t c) const { return baseTime + static_cast<double>(static_cast<int64_t>(c - baseCycle)) / (hz / clockDiv); }
     uint64_t cycleAt(double t) const { const double c = (t - baseTime) * hz / clockDiv; return c <= 0 ? baseCycle : baseCycle + static_cast<uint64_t>(c + 1e-6); }
     void restartClock(double t) { baseTime = t; baseCycle = cycles; }
@@ -47,6 +49,7 @@ public:
 
     const ChipInfo chip; AvrHost& host; const double hz;
     uint64_t cycles = 0, now = 0;                         // now: when the pin change that is being reported happened
+    bool goOn = false;                                    // leave the place where a breakpoint stopped it
     bool stop = false;                                    // the host wants run() to come back at once
     bool halted = false; std::string trouble;             // an illegal instruction, or BREAK
     bool sleeping = false; uint32_t pc = 0; uint16_t sp = 0; uint8_t sreg = 0;

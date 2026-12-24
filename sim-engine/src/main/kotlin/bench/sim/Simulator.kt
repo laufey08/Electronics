@@ -7,7 +7,7 @@ import kotlin.random.Random
 /** One finished run. [label] says which sweep values it used, and is empty for a single run. */
 class Run(val label: String, val variation: Map<String, String>, val plots: List<Plot>, val measured: Map<String, Double?>)
 
-class SimResult(val runs: List<Run>, val problems: List<Problem>, val notes: List<String>, val log: String, val deck: List<String>) {
+class SimResult(val runs: List<Run>, val problems: List<Problem>, val notes: List<String>, val log: String, val deck: List<String>, val chips: List<ChipOutput> = emptyList()) {
     val ok get() = runs.isNotEmpty() && runs.all { it.plots.isNotEmpty() }
 }
 
@@ -41,7 +41,7 @@ class Simulator(private val lib: PartSource, private val runner: DeckRunner) {
         val meas = d.meas.filter { it.analysis == null || it.analysis == kind }
         missingSource(p, cmd)?.let { return fail("The analysis uses $it, which is not in the circuit", "Check the source name in the analysis command.") }
         if (loop && p.circuit.parts.values.count { it.definition.v == LoopGain.PROBE } != 1) return fail("Loop gain needs exactly one loop probe", "Break the feedback path and place one Loop probe there.")
-        val runs = ArrayList<Run>(); val notes = LinkedHashSet<String>(); var log = ""; var deckLines = emptyList<String>()
+        val runs = ArrayList<Run>(); val notes = LinkedHashSet<String>(); var log = ""; var deckLines = emptyList<String>(); var chips = emptyList<ChipOutput>()
         if (spread is Spread.MonteCarlo) notes += "Monte Carlo seed ${spread.seed}"
         for ((i, v) in variations.withIndex()) {
             if (!onRun(i + 1, variations.size)) { notes += "Stopped after $i of ${variations.size} runs"; break }
@@ -63,7 +63,7 @@ class Simulator(private val lib: PartSource, private val runner: DeckRunner) {
             halves += raw.plots
             }
             if (raw == null) break
-            log = raw.log
+            log = raw.log; chips = raw.chips
             if (!raw.ok) { problems += ErrorTranslator.translate(raw.log, p); break }
             val plots = if (loop) listOf(LoopGain.combine(p, halves[0], halves[1])) else raw.plots
             for ((more, part) in if (kind == "dc") sweeps(plots, cmd) else listOf("" to plots)) {
@@ -73,7 +73,7 @@ class Simulator(private val lib: PartSource, private val runner: DeckRunner) {
                 runs += Run(listOf(v.label, more).filter { it.isNotEmpty() }.joinToString(", "), v.models + v.params.mapValues { Units.format(it.value) }, part, done)
             }
         }
-        return SimResult(runs, problems, notes.toList(), log, deckLines)
+        return SimResult(runs, problems, notes.toList(), log, deckLines, chips)
     }
 
     /**

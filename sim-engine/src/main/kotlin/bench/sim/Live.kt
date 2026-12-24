@@ -90,7 +90,7 @@ class LivePlan(val project: Project, private val lib: PartSource, /** Shorter st
         val inner = project.circuit.parts.values.filter { it.sheet == Sheet.ROOT }.flatMap { p -> pins(p).dropLast(1).mapNotNull { t -> known[node(PinRef(p.id, t))]?.let { Names.inner(p.refDes, t) to it } } }
         val ic = (known.toList() + inner).chunked(20).map { c -> ".ic " + c.joinToString(" ") { (n, v) -> "v($n)=$v" } }
         val ways = listOf(LiveStart("$t uic", ic), LiveStart(t), LiveStart("$t uic", ic + ".options method=gear itl1=500 itl4=200"), LiveStart(t, listOf(".options method=gear reltol=0.01 abstol=1n vntol=10u itl1=1000 itl4=300")))
-        return LiveJob(if (from.isEmpty()) lines else write(charged(from)).lines, wanted, if (settled && from.isEmpty()) listOf(ways[1], ways[3], ways[0], ways[2]) else ways) }
+        return LiveJob(if (from.isEmpty()) lines else write(charged(from)).lines.let { listOf(it[0], Chips.KEEP) + it.drop(1) }, wanted, if (settled && from.isEmpty()) listOf(ways[1], ways[3], ways[0], ways[2]) else ways) }
 
     /** Capacitors keep their voltage and coils their current. */
     private fun charged(from: Map<String, Double>): Project = project.copy(circuit = project.circuit.copy(parts = project.circuit.parts.mapValues { (_, p) -> val t = pins(p); if (t.size != 2 || lib.of(project.circuit, p)?.fields?.none { it.key == "ic" } != false) return@mapValues p
@@ -104,7 +104,7 @@ class LivePlan(val project: Project, private val lib: PartSource, /** Shorter st
         /** The orders that turn a running [old] into [new], or null when the circuit itself changed and a new run is needed. */
         fun change(old: LivePlan, new: LivePlan): List<String>? { if (old.lines.size != new.lines.size || old.wanted != new.wanted) return null; if (new.step < old.step * 0.99) return null
             return old.lines.zip(new.lines).drop(1).filter { (a, b) -> a != b }.map { (a, b) -> alter(a, b) ?: return null } }
-        private fun alter(a: String, b: String): String? { val x = a.trim().split(Regex("\\s+"), 4); val y = b.trim().split(Regex("\\s+"), 4); if (x.size < 4 || y.size < 4 || x.take(3) != y.take(3)) return null; val name = y[0].lowercase(); val v = y[3].trim()
+        private fun alter(a: String, b: String): String? { if (b.startsWith(Chips.FLASH)) return b.takeIf { it.length < 200_000 }; val x = a.trim().split(Regex("\\s+"), 4); val y = b.trim().split(Regex("\\s+"), 4); if (x.size < 4 || y.size < 4 || x.take(3) != y.take(3)) return null; val name = y[0].lowercase(); val v = y[3].trim()
             return when (name[0]) { 'r', 'c', 'l' -> { val p = x[3].split(' ', limit = 2); val q = v.split(' ', limit = 2); if (p.drop(1) != q.drop(1)) null else q[0].toDoubleOrNull()?.let { "alter $name = $it" } }
                 'v', 'i' -> v.toDoubleOrNull()?.takeIf { x[3].trim().toDoubleOrNull() != null }?.let { "alter $name dc = $it" } ?: source.matchEntire(v)?.let { m -> val k = m.groupValues[1].lowercase(); if (source.matchEntire(x[3].trim())?.let { it.groupValues[1].lowercase() == k && it.groupValues[3] == m.groupValues[3] } != true) null else "alter $name $k = [ ${m.groupValues[2].trim().replace(',', ' ')} ]" }
                 else -> null } }

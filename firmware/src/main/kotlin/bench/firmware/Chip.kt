@@ -30,7 +30,8 @@ class Chip private constructor(val id: String, text: String) {
     companion object {
         val ids = listOf("atmega328p", "atmega2560", "atmega32a", "attiny85")
         private val made = HashMap<String, Chip>()
-        fun of(id: String): Chip = synchronized(made) { made.getOrPut(id) { Chip(id, resource("chips/$id.txt") ?: error("No chip called $id")) } }
+        fun of(id: String): Chip = synchronized(made) { made.getOrPut(id) { Chip(id, text(id)) } }
+        fun text(id: String) = resource("chips/$id.txt") ?: error("No chip called $id")
         internal fun resource(path: String): String? = Chip::class.java.classLoader!!.getResourceAsStream(path)?.use { it.readBytes().decodeToString() }
     }
 }

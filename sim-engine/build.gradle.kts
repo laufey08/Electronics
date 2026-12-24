@@ -8,6 +8,7 @@ java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaV
 dependencies {
     signature(libs.android.api29) { artifact { type = "signature" } }
     api(project(":core-model"))
+    api(project(":firmware"))
     api(libs.coroutines.core)
     testImplementation(project(":library"))
     testImplementation(libs.kotlin.test)
@@ -16,7 +17,7 @@ dependencies {
 val native = rootProject.layout.projectDirectory.dir("native")
 val hostBridge by tasks.registering(Exec::class) {
     description = "Builds the JNI bridge for this computer, so tests run against the real ngspice."
-    inputs.dir(native.dir("benchsim")); inputs.file(native.file("out/linux/lib/libngspice.so.0"))
+    inputs.dir(native.dir("benchsim")); inputs.files(native.dir("chips").asFileTree.matching { include("*.cpp", "*.h") }); inputs.file(native.file("out/linux/lib/libngspice.so.0"))
     outputs.file(layout.buildDirectory.file("host/libbenchsim.so"))
     val out = layout.buildDirectory.dir("host").get().asFile
     commandLine("sh", "-c", "cmake -S '${native.dir("benchsim").asFile}' -B '$out' -DCMAKE_BUILD_TYPE=Release && cmake --build '$out'")

@@ -40,8 +40,8 @@ void Avr::run(uint64_t until) {
         if (cycles >= nextEvent) { service(); if (stop) return; }
         if (irqCheck) { if (irqWait) irqWait = false; else if (interrupt()) continue; }
         if (sleeping) { const uint64_t c = nextEvent < until ? nextEvent : until; if (c > cycles) cycles = c; continue; }
-        if (anyBreak && breaks[pc] && !atBreak) { atBreak = true; stop = true; return; }
-        atBreak = false; step(); now = cycles;
+        if (atBreak && !goOn) { stop = true; return; } if (anyBreak && breaks[pc] && !goOn) { atBreak = true; stop = true; return; }
+        atBreak = goOn = false; step(); now = cycles;
     }
 }
 
