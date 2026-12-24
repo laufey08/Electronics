@@ -115,6 +115,7 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
             values[f.key] = when {
                 f.choices.isNotEmpty() -> text
                 f.unit == TEXT -> waveText(text, scope)
+                f.unit in PLAIN -> text
                 else -> try {
                     val x = scope.value(text)
                     (if (f.key == "value") x * v.spread(part) else x).toString()
@@ -124,7 +125,24 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
         val known by lazy { nets.values.mapTo(HashSet()) { Names.node(it.name) } + "0" }
         for (f in def.fields) if (f.unit == TEXT) Regex("(?i)\\bv\\(([^()]+)\\)").findAll(values.getValue(f.key)).flatMap { it.groupValues[1].split(',') }
             .map { it.trim() }.filter { Names.node(it) !in known }.forEach { problems += "${part.refDes}: its formula uses V($it), but no net is called $it" }
-        return s.lines.map { fill(it, ref, node, values, ::number) }
+        return s.lines.map { l -> fill(powers(tables(l, part, values), part, values), ref, node, values, ::number) }
+    }
+
+    /** `{bits field bit size}`: bit number `bit` of every hex digit in a field, as a lookup table of `size` entries. Missing digits count as 0. */
+    private fun tables(line: String, part: Part, values: Map<String, String>) = table.replace(line) { m ->
+        val (f, bit, size) = m.destructured; val digits = values.getValue(f).filterNot { it.isWhitespace() || it == ',' }
+        if (digits.any { it.digitToIntOrNull(16) == null } || digits.length > size.toInt()) problems += "${part.refDes}: the table must be at most $size digits, each 0 to 9 or A to F"
+        (0 until size.toInt()).joinToString("") { i -> ((digits.getOrNull(i)?.digitToIntOrNull(16) ?: 0) shr bit.toInt() and 1).toString() }
+    }
+
+    /** `{power field}`: the power lost in the part that the field names, from the voltage and current of each of its pins. */
+    private fun powers(line: String, part: Part, values: Map<String, String>) = power.replace(line) { m ->
+        val other = circuit.parts.values.firstOrNull { it.refDes.equals(values.getValue(m.groupValues[1]).trim(), true) && it.sheet == part.sheet && it.id != part.id }
+        val pins = other?.let { lib.of(circuit, it) }?.terminals?.toList().orEmpty(); val nets = nets.values.filter { it.sheet == part.sheet }
+        fun node(t: TerminalId) = nets.firstOrNull { n -> PinRef(other!!.id, t) in n.pins }?.let { Names.node(it.name) }
+        val last = pins.lastOrNull()?.let(::node)
+        if (last == null) { problems += "${part.refDes}: there is no connected part called \"${values[m.groupValues[1]]}\" on this sheet"; return@replace "0" }
+        pins.dropLast(1).filter { node(it) != null }.joinToString("+", "(", ")") { "v(${node(it)},$last)*i(${Names.sense(other!!.refDes, it)})" }
     }
 
     private fun qualityNote(q: ModelQuality) = when (q) {
@@ -137,6 +155,10 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
     companion object {
         /** Marks a field whose value is SPICE text (a waveform, for example) and not a number. */
         const val TEXT = "text"
+        /** Fields that are neither numbers nor waveforms: a table of hex digits, or the name of another part. */
+        val PLAIN = setOf("hex", "part")
+        private val table = Regex("""\{bits (\w+) (\d+) (\d+)\}""")
+        private val power = Regex("""\{power (\w+)\}""")
         private val token = Regex("""<([^>]+)>|\{(\w+)\}|\{=([^}]*)\}|\b([a-z])@|@""")
 
         /**

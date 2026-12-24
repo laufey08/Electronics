@@ -110,4 +110,21 @@ class ChipsTest {
     @Test fun `level bridges use the right thresholds`() { for ((id, lo, hi, out) in listOf(listOf("br_ttl", 0.8, 2.0, 5.0), listOf("br_cmos5", 1.5, 3.5, 5.0), listOf("br_cmos3", 0.99, 2.31, 3.3))) {
         fun o(v: Double) = Build().v("V1", "a 0", "$v").add("U1", id as String, "IN=a OUT=y").r("R1", "y 0", "100k").run(".op").v("y")
         near(out as Double, o(hi as Double + 0.05), 0.01, "$id high"); assertEquals(0.0, o(lo as Double - 0.05), 0.01); near(out / 2, o((lo + hi) / 2), 0.02, "$id in between") } }
+
+    @Test fun `ROM reads back its table`() { for (a in listOf(0, 5, 10, 15)) {
+        val b = Build("rom").add("U1", "rom", (0..3).joinToString(" ") { "A$it=a$it" } + " " + (0..7).joinToString(" ") { "Q$it=q$it" }, "hi" to "0123456789ABCDEF", "lo" to "FEDCBA9876543210"); (0..3).forEach { b.v("V$it", "a$it 0", if (a shr it and 1 == 1) "5" else "0") }; (0..7).forEach { b.r("R$it", "q$it 0", "10k") }
+        val o = b.run(".op"); assertEquals(a * 16 + 15 - a, (0..7).sumOf { if (o.v("q$it") > 2.5) 1 shl it else 0 }) } }
+    @Test fun `state machine follows its tables`() {
+        val b = Build("fsm").add("U1", "fsm", "CLK=c IN0=i IN1=0 RST=r Q0=q0 Q1=q1 Q2=q2 Q3=q3", "nx" to "1200 2000 3000 0000", "out" to "8421").v("V1", "c 0", "PULSE(0 5 10u 10n 10n 5u 10u)").v("V2", "r 0", "PULSE(5 0 5u 10n 10n 1 2)").v("V3", "i 0", "PULSE(0 5 45u 10n 10n 1 2)"); (0..3).forEach { b.r("R$it", "q$it 0", "10k") }
+        val o = b.run(".tran 75u"); fun out(t: Double) = (0..3).sumOf { if (o.wave("q$it").at(t) > 2.5) 1 shl it else 0 }
+        assertEquals(listOf(8, 4, 2, 1, 8, 2, 8), listOf(8, 18, 28, 38, 48, 58, 68).map { out(it * 1e-6) }) } // with IN0 high, state 0 skips to 2, and 2 returns to 0
+    @Test fun `setup and hold violations are caught`() {
+        fun err(d: String) = Build("setup_hold").add("U1", "setup_hold", "D=d CLK=c RST=r ERR=e").v("V1", "d 0", "PULSE(0 5 $d 1n 1n 1 2)").v("V2", "c 0", "PULSE(0 5 1u 1n 1n 1u 2u)").v("V3", "r 0", "PULSE(5 0 100n 1n 1n 1 2)").r("R1", "e 0", "10k").run(".tran 1.5u").wave("e").y.last() > 2.5
+        assertFalse(err("970n"), "30 ns before is early enough"); assertTrue(err("990n"), "10 ns before breaks the setup time"); assertTrue(err("1.002u"), "2 ns after breaks the hold time"); assertFalse(err("1.02u"), "20 ns after is late enough") }
+    @Test fun `junction temperature follows the power lost`() {
+        val b = Build("thermal").v("V1", "a 0", "10").r("R1", "a 0", "20").add("U1", "thermal", "CASE=c TJ=j", "part" to "R1", "rjc" to "2", "rca" to "10", "cc" to "0.1", "ta" to "25")
+        near(25 + 5 * 12.0, b.run(".op").v("j"), 0.001, "TJ"); near(25 + 5 * 10.0, b.run(".op").v("c"), 0.001, "case")
+        val q = Build("thermal bjt").v("V1", "c 0", "10").add("I1", "isource", "0 b", "value" to "1m").add("Q1", "2N3904", "C=c B=b E=0").add("U1", "thermal", "CASE=nc TJ=j", "part" to "q1", "rjc" to "80", "rca" to "120").run(".op")
+        near(25 + 200 * (10 * q.i("Q1", "C") + q.v("b") * q.i("Q1", "B")), q.v("j"), 0.001, "transistor")
+        val bad = Build().v("V1", "a 0", "10").r("R1", "a 0", "20").add("U1", "thermal", "CASE=c TJ=j", "part" to "Q9"); assertTrue(Build.sim.simulate(bad.project(), ".op").problems.any { "Q9" in it.toString() }) }
 }

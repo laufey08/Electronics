@@ -25,7 +25,7 @@ import kotlinx.serialization.json.Json
 )
 @Serializable data class RawFile(val symbols: Map<String, RawSymbol> = emptyMap(), val parts: List<RawPart> = emptyList(), val subcircuits: Map<String, List<String>> = emptyMap())
 
-class PartLibrary(files: List<RawFile>) : PartSource {
+class PartLibrary(files: List<RawFile>, private val checked: Set<String> = emptySet()) : PartSource {
     private val symbols = files.flatMap { it.symbols.entries }.associate { it.key to it.value }
     private val subs = files.flatMap { it.subcircuits.entries }.associate { it.key to it.value.joinToString("\n") }
     private val raw = files.flatMap { it.parts }.also { l ->
@@ -75,7 +75,7 @@ class PartLibrary(files: List<RawFile>) : PartSource {
                 names.split(",").map { PackageMap(it, pads, smd = !it.startsWith("DIP") && SMD.containsMatchIn(it)) }
             }
             return PartDefinition(PartDefId(p.id), p.name ?: p.id, p.category ?: error("no category"), p.prefix ?: error("no prefix"), p.description.orEmpty(), p.fields.orEmpty(), units,
-                lines?.let { SpiceBinding(it, texts + listOfNotNull(logic?.text), p.quality ?: error("a model needs a quality label")) }, packs, p.ratings, p.pinout, p.datasheet, keywords = p.keywords)
+                lines?.let { SpiceBinding(it, texts + listOfNotNull(logic?.text), p.quality ?: error("a model needs a quality label")) }, packs, p.ratings, p.pinout ?: SECOND_SOURCE.takeIf { p.id in checked }, p.datasheet, keywords = p.keywords)
         } catch (e: IllegalStateException) { throw IllegalStateException("${p.id}: ${e.message}", e) }
     }
 
@@ -103,9 +103,11 @@ class PartLibrary(files: List<RawFile>) : PartSource {
         /** Order does not matter; parts may refer to anything in any file. */
         val FILES = listOf("symbols", "basic", "discrete", "analog", "mixed", "logic")
 
-        fun bundled() = PartLibrary(FILES.mapNotNull { n ->
-            PartLibrary::class.java.getResourceAsStream("/library/$n.json")?.use { parse(it.readBytes().decodeToString()) }
-        })
+        /** Pin numbers that tools/check_pinouts.py found to agree with an independent list. */
+        private val SECOND_SOURCE = PinoutSource("memory, and it agrees with KiCad's symbol library. Check the datasheet of the exact part you buy", checked = "2026-12-24")
+        private fun text(name: String) = PartLibrary::class.java.getResourceAsStream("/library/$name")?.use { it.readBytes().decodeToString() }
+
+        fun bundled() = PartLibrary(FILES.mapNotNull { n -> text("$n.json")?.let(::parse) }, text("pinouts-checked.txt").orEmpty().lines().toSet())
         fun parse(text: String) = json.decodeFromString(RawFile.serializer(), text)
 
         /** A plain rectangle with pins on both sides, two grid units apart. "-" leaves a gap. */

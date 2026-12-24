@@ -106,7 +106,7 @@ fun evaluate(p: Project, text: String): Pair<Double?, String?> = try { val v = U
 }
 
 @Composable private fun ValueRow(m: EditorModel, part: Part, f: bench.model.Field) {
-    val v = part.values[f.key] ?: f.default; val text = f.unit == NetlistWriter.TEXT
+    val v = part.values[f.key] ?: f.default; val text = f.unit == NetlistWriter.TEXT || f.unit in NetlistWriter.PLAIN
     Column(Modifier.padding(horizontal = Space.m, vertical = 6.dp), Arrangement.spacedBy(4.dp)) {
         if (f.choices.isNotEmpty()) { Txt(f.label, Bench.t.small, Bench.c.ink2); Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { f.choices.forEach { o -> Chip(o, v == o) { m.value(part.id, f.key, o) } } } }
         else { val (x, note) = if (text) null to null else evaluate(m.project, v)
