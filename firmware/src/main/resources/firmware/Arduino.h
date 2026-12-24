@@ -4,6 +4,7 @@
 #include <avr/interrupt.h>
 #include <avr/pgmspace.h>
 #include <util/delay.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -291,6 +292,7 @@ void tone(uint8_t pin, unsigned int frequency, unsigned long duration = 0) {
 #endif
     SREG = s;
 }
+#define word(...) makeWord(__VA_ARGS__)
 #include <WString.h>
 #include <Print.h>
 #include <Stream.h>

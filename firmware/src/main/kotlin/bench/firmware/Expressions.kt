@@ -214,7 +214,7 @@ internal abstract class Expressions(chip: Chip, files: Files, problems: MutableL
                 "[" -> { p--; return lambda() }
                 "::" -> { val n = name("::"); return known(root.names[n.s] ?: throw unknown(n), n) }
                 "{" -> { p--; return list() }
-                else -> throw Stop(o.pos, "A value is missing before “${o.s}”")
+                else -> throw Stop(o.pos, "A value is missing before “${o.said}”")
             }
             K.ID -> {}
         }
@@ -233,7 +233,7 @@ internal abstract class Expressions(chip: Chip, files: Files, problems: MutableL
             if (isOp("::")) return inType(ty, o)
             if (isOp("(")) { val a = args(); if (ty.isCls) return Temp(ty.plain, { at -> (if (a.isEmpty() && ty.cls!!.ctors.none { !it.made }) listOf(Zero(at)) else emptyList()) + construct(at, ty.plain, null, o.pos, a) }, o.pos).also { if (a.size == 1 && a[0].type.isCls && a[0].type.cls === ty.cls) return a[0] }; if (a.isEmpty()) return cast(num(0, Type.INT, o.pos), ty); if (a.size > 1) throw Stop(o.pos, "$ty( ) takes one value"); return castTo(ty, a[0], o.pos) }
             if (isOp("{")) { val l = list(); if (!ty.isCls && !ty.arr) return if (l.items.isEmpty()) cast(num(0, Type.INT, o.pos), ty) else castTo(ty, l.items[0].second, o.pos); return temp(fixed(ty, l), l) }
-            p = save; if (tok.s in reserved || find(tok.s) !is List<*>) throw Stop(o.pos, "${o.s} is a type; a value is needed here")
+            p = save; if (tok.s in reserved || find(tok.s) !is List<*>) throw Stop(o.pos, if (ahead(1).k == K.NUM) "A name cannot begin with a digit: ${ahead(1).s}" else "${o.s} is a type; a value is needed here")
         }
         next(); if (o.s in reserved) throw Stop(o.pos, "“${o.s}” cannot stand here. Is something missing just before it?")
         if (o.s == "asm" || o.s == "__asm__") throw Stop(o.pos, "asm can only stand on its own line")
@@ -255,6 +255,7 @@ internal abstract class Expressions(chip: Chip, files: Files, problems: MutableL
     }
     private fun explicitArgs(): Boolean { val s = p; return try { templateArgs(); isOp("(") } catch (e: Stop) { false } finally { p = s } }
     fun unknown(n: Tok): Stop {
+        if (n.s in lost) return Stop(n.pos, "")
         val hint = Suggest.near(n.s, visible()) ?: Suggest.near(n.s, chip.regs.keys + chip.bits.keys); Library.owner[n.s]?.let { return Stop(n.pos, "${n.s} needs its library: write #include <$it> at the top") }
         if (n.s.endsWith("_vect")) return Stop(n.pos, "The ${chip.title} has no interrupt called ${n.s}"); val reg = Regex("(PORT|PIN|DDR|TCCR|TCNT|OCR|TIMSK|TIFR|UBRR|UCSR|ADCSR)[A-Z0-9]*").matches(n.s)
         return Stop(n.pos, if (reg) "The ${chip.title} has no register called ${n.s}" + (hint?.let { ". Did you mean $it?" } ?: "") else "${n.s} is not known here." + (hint?.let { " Did you mean $it?" } ?: if (isOp("(")) " A function with this name has to be written, or its library included" else " It has to be made first, for example: int ${n.s};"))

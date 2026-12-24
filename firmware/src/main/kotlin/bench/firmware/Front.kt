@@ -294,7 +294,7 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
     private fun declaration(c: Cls?, access: Access) {
         val o = tok; val s = specs(); if (isOp(";") && !s.none) { next(); return }; if (s.none && (o.k != K.ID || !(isOp("(", 1) || isOp("::", 1) || isOp("<", 1)))) throw Stop(o.pos, if (o.k == K.ID && o.s !in reserved && ahead(1).k == K.ID) "${o.s} is not a known type." + ((Library.owner[o.s]?.let { " Write #include <$it> at the top" }) ?: Suggest.near(o.s, visible() + typeWords)?.let { " Did you mean $it?" } ?: "") else if (o.s in setOf("if", "for", "while", "return", "switch")) "“${o.s}” stands outside a function. Is there a } too many further up?" else if (o.k == K.ID && isOp("=", 1)) "${o.s} is set outside a function. Write its type in front (int ${o.s} = …), or move this into setup()" else "A declaration is needed here, but there is “${o.s}”")
         do {
-            val d = declarator(s.type); val n = d.name ?: throw Stop(tok.pos, "A name is missing here"); attributes(s)
+            val d = declarator(s.type); val n = d.name ?: throw noName(); attributes(s)
             if (s.typedef) { put(scope, n.s, TypeName(d.type)); scope.tags.getOrPut(n.s) { TypeName(d.type) }; continue }
             if (d.type.fn) { if (s.none && isOp(";")) throw Stop(n.pos, "“${n.s}(…)” is called outside a function. Move it into setup() or loop()"); if (s.none && d.owner == null) throw Stop(n.pos, "${n.s} needs a type in front: what does it give back? (void for nothing)"); function(s, d, null, access); return }
             if (s.none) throw Stop(n.pos, "“${n.s}” stands outside a function. Move it into setup() or loop(), or write a type in front to make something new")
@@ -309,6 +309,7 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
         val args = if (isOp("(")) args() else null; val from = if (args != null) null else if (op("=")) { own?.let { scope = Scope(scope, cls = it) }; try { initial() } finally { if (own != null) scope = scope.up!! } } else if (isOp("{")) list() else null
         if (s.extern && args == null && from == null) { if (old == null) v.extern = true; return }; v.extern = false; define(v, from, n.pos, args)
     }
+    private fun noName() = Stop(tok.pos, if (tok.k == K.NUM) "A name cannot begin with a digit: ${tok.s}" else "A name is missing here, but there is “${tok.said}”")
     private fun auto(v: Var, from: E?) { if (v.type.k != TK.AUTO && !(v.type.of?.k == TK.AUTO)) return; if (from == null || from is ListE) throw Stop(v.pos, "auto needs a value to take its type from: write = …"); val x = value(from).type.plain; v.type = when { v.type.ref -> Type.ref(from.type.q(v.type.of!!.const, false)); v.type.ptr -> x; else -> x.q(v.type.const, v.type.vol) } }
     private fun define(v: Var, from: E?, pos: Int, args: List<E>? = null) {
         auto(v, from); v.type = fixed(v.type, from); if (v.type.const && from == null && args == null && !v.type.isCls && !quietly(pos)) problem(pos, "${v.name} is a constant, so it needs a value: = …"); if (from != null && from !is ListE && v.type.isConst && v.type.num) v.value = value(convert(from, v.type.plain)) as? Num
@@ -328,7 +329,7 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
 
     // ---- Statements ----
     private var loops = 0; private var switches = ArrayDeque<ArrayList<Case>>()
-    private fun statements(l: MutableList<S>) { while (tok.k != K.END) { val s = p; val sc = scope; try { statement(l) } catch (e: Stop) { scope = sc; p = maxOf(p, s); problem(e.pos, e.message!!); if (problems.count { !it.warning } > 20) throw e; var d = 0; if (p == s) p++ else if (isOp(";", -1) || isOp("}", -1)) continue; while (tok.k != K.END) { val x = tok; if (x.k == K.OP) { if (x.s == "{" || x.s == "(") d++ else if (x.s == "}" || x.s == ")") { d--; if (x.s == "}" && d <= 0) { p++; break } } else if (x.s == ";" && d <= 0) { p++; break } }; p++ } } } }
+    private fun statements(l: MutableList<S>) { while (tok.k != K.END) { val s = p; val sc = scope; try { statement(l) } catch (e: Stop) { scope = sc; p = maxOf(p, s); problem(e.pos, e.message!!); for (i in s until minOf(s + 6, t.size - 1)) if (t[i].k == K.ID && t[i].s !in reserved && t[i + 1].let { it.k == K.OP && it.s in ";=[,(" } && t.getOrNull(i - 1)?.k == K.ID && i > s) lost += t[i].s; if (problems.count { !it.warning } > 20) throw e; var d = 0; if (p == s) p++ else if (isOp(";", -1) || isOp("}", -1)) continue; while (tok.k != K.END) { val x = tok; if (x.k == K.OP) { if (x.s == "{" || x.s == "(") d++ else if (x.s == "}" || x.s == ")") { d--; if (x.s == "}" && d <= 0) { p++; break } } else if (x.s == ";" && d <= 0) { p++; break } }; p++ } } } }
     private fun nested(sc: Scope = Scope(scope)): S = if (isOp("{")) { val pos = tok.pos; val b = bracketed(); val e = ahead(-1).pos; val l = ArrayList<S>(); reading(b, sc, fn) { statements(l) }; Block(l, pos, e) } else { val l = ArrayList<S>(); val pos = tok.pos; if (tok.k == K.END) throw Stop(ahead(-1).pos, "Something has to follow here: a statement or { }"); inside(sc) { statement(l) }; l.singleOrNull() ?: Block(l, pos) }
 
     private fun statement(out: MutableList<S>) {
@@ -364,15 +365,21 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
     private fun forLoop(out: MutableList<S>) {
         val pos = next().pos; need("("); val sc = Scope(scope); val init = ArrayList<S>()
         inside(sc) {
-            if (isDeclaration()) { val from = p; val s = specs(); val d = declarator(s.type); if (op(":")) { val a = expression(); need(")"); each(s, d, a, sc, pos, out); return }; p = from; local(init) } else if (!op(";")) { val e = expression(); need(";"); init += ExprS(e) }
+            if (isDeclaration()) { val from = p; val s = specs(); val d = declarator(s.type); if (op(":")) { val a = initial(); need(")"); each(s, d, a, sc, pos, out); return }; p = from; local(init) } else if (!op(";")) { val e = expression(); need(";"); init += ExprS(e) }
             val c = if (isOp(";")) null else truth(expression()); need(";", " in for ( ; ; )"); val st = if (isOp(")")) null else expression(); need(")", " in for ( ; ; )"); if (isOp(";") && ahead(1).k == K.OP && ahead(1).s == "{") problem(tok.pos, "This ; ends the for: what follows happens only once. Remove it", true); loops++; val b = nested(Scope(sc)); loops--; out += For(if (init.isEmpty()) null else if (init.size == 1) init[0] else Decls(init, pos), c, st, b, pos)
         }
     }
     private fun Decls(l: List<S>, pos: Int): S = Block(l, pos, -1)
     /** for (int x : list) */
-    private fun each(s: Spec, d: Decl, a: E, sc: Scope, pos: Int, out: MutableList<S>) {
-        if (!a.type.arr) throw Stop(pos, "for (… : …) needs an array, but this is ${say(a.type)}"); val el = a.type.of!!; val i = Var("(place)", Type.ptr(el), pos); val e = Var("(end)", Type.ptr(el), pos); val q = Type.ptr(el); val first = AddrOf(a, q); val iE = VarE(i, q, pos)
-        val head = listOf(DeclS(i, construct(iE, q, first, pos), pos), DeclS(e, construct(VarE(e, q, pos), q, Bin("+", iE, num((a.type.n * el.size).toLong(), Type.UINT, pos), q, pos), pos), pos)); val l = ArrayList<S>(); make(s, d, l, Deref(iE, el), null); loops++; val b = nested(Scope(sc)); loops--; out += For(Decls(head, pos), Bin("!=", Cast(iE, Type.UINT), Cast(VarE(e, q, pos), Type.UINT), Type.BOOL, pos), Step(iE, el.size, false), Block(l + b, pos), pos)
+    private fun each(s: Spec, d: Decl, a0: E, sc: Scope, pos: Int, out: MutableList<S>) {
+        var a = a0; val before = ArrayList<S>()
+        if (a is ListE && a.items.isNotEmpty()) { val ty = Type.arr(value(a.items[0].second).type.plain, a.items.size); val v = Var("(list)", ty, pos); val at = VarE(v, ty, pos); before += DeclS(v, construct(at, ty, a, pos), pos); a = at }
+        val c = a.type.cls; val el: Type; val first: E; val last: (E) -> E
+        if (c != null && c.method("begin") != null && c.method("end") != null) { val x = a; fun ask(n: String) = method(choose(c.method(n)!!, emptyList(), pos, n, x.type.isConst), x, emptyList(), pos)
+            first = ask("begin"); if (!first.type.ptr) throw Stop(pos, "begin() of ${c.name} must give a pointer"); el = first.type.of!!; last = { ask("end") } }
+        else { if (!a.type.arr) throw Stop(pos, "for (… : …) needs an array, but this is ${say(a.type)}"); el = a.type.of!!; first = AddrOf(a, Type.ptr(el)); val n = a.type.n * el.size; last = { Bin("+", it, num(n.toLong(), Type.UINT, pos), Type.ptr(el), pos) } }
+        val q = Type.ptr(el); val i = Var("(place)", q, pos); val e = Var("(end)", q, pos); val iE = VarE(i, q, pos)
+        val head = before + listOf(DeclS(i, construct(iE, q, first, pos), pos), DeclS(e, construct(VarE(e, q, pos), q, last(iE), pos), pos)); val l = ArrayList<S>(); make(s, d, l, Deref(iE, el), null); loops++; val b = nested(Scope(sc)); loops--; out += For(Decls(head, pos), Bin("!=", Cast(iE, Type.UINT), Cast(VarE(e, q, pos), Type.UINT), Type.BOOL, pos), Step(iE, el.size, false), Block(l + b, pos), pos)
     }
     private fun returning(out: MutableList<S>, pos: Int) {
         val f = fn!!; val r = f.ret; if (op(";")) { if (!r.void && f.synth == null) throw Stop(pos, "return needs a value here: ${f.name} gives back ${say(r)}"); out += Return(emptyList(), pos); return }
@@ -383,7 +390,7 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
     }
     private fun local(out: MutableList<S>) {
         val s = specs(); if (isOp(";")) { next(); return }
-        do { val d = declarator(s.type); val n = d.name ?: throw Stop(tok.pos, "A name is missing here, but there is “${tok.s}”"); attributes(s)
+        do { val d = declarator(s.type); val n = d.name ?: throw noName(); attributes(s)
             if (s.typedef) { scope.names[n.s] = TypeName(d.type); continue }; if (d.type.fn) { if (isOp("{")) throw Stop(n.pos, "The function ${n.s} starts inside ${fn!!.name}. A } is missing before it"); val l = root.names[n.s]; if (l == null) { val keep = scope; scope = root; try { function(s, d, null, Access.PUBLIC) } finally { scope = keep } } else need(";"); return }
             val a = if (isOp("(")) args() else null; val from = if (a != null) null else if (op("=")) initial() else if (isOp("{")) list() else null; make(s, d, out, from, a)
         } while (op(",")); need(";")

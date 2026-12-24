@@ -16,16 +16,18 @@ internal abstract class Meaning(val chip: Chip, val files: Files, val problems: 
     fun word(s: String): Boolean = isId(s).also { if (it) p++ }
     fun need(s: String, after: String = "") {
         if (op(s)) return; if (s == ">" && isOp(">>")) { t = t.toMutableList().also { it[p] = Tok(K.OP, ">", tok.pos) }; return }   // a<b<c>>
-        val prev = t.getOrNull(p - 1) ?: tok; throw Stop(prev.pos, "$s is missing after “${prev.s}”$after" + if (tok.k != K.END && s == ";") ", before “${tok.s}”" else "")
+        val prev = t.getOrNull(p - 1) ?: tok; throw Stop(prev.pos, "$s is missing after “${prev.said}”$after" + if (tok.k != K.END && s == ";") ", before “${tok.said}”" else "")
     }
-    fun name(what: String): Tok = tok.let { if (it.k != K.ID || it.s in reserved) throw Stop(it.pos, "$what needs a name here, but there is “${it.s}”"); next() }
+    fun name(what: String): Tok = tok.let { if (it.k != K.ID || it.s in reserved) throw Stop(it.pos, "$what needs a name here, but there is “${it.said}”"); next() }
     /** The words from here to the bracket that closes; p is left after it. */
     fun bracketed(): List<Tok> { val o = next(); val close = when (o.s) { "(" -> ")"; "{" -> "}"; else -> "]" }; val s = p; var d = 1; while (true) { val x = next(); if (x.k == K.END) throw Stop(o.pos, "The ${o.s} here is never closed: $close is missing"); if (x.k == K.OP) { if (x.s == o.s) d++ else if (x.s == close && --d == 0) break } }; return t.subList(s, p - 1) }
     inline fun <T> reading(words: List<Tok>, sc: Scope, f: Fn?, from: Int = 0, block: () -> T): T {
         val a = t; val b = p; val c = scope; val d = fn; val e = end; t = words; p = from; scope = sc; fn = f; end = Tok(K.END, "the end", words.lastOrNull()?.pos ?: e.pos); try { return block() } finally { t = a; p = b; scope = c; fn = d; end = e }
     }
     inline fun <T> inside(s: Scope, block: () -> T): T { val a = scope; scope = s; try { return block() } finally { scope = a } }
-    fun problem(pos: Int, text: String, warning: Boolean = false) { val x = Problem(files.names.getOrElse(fileOf(pos)) { "?" }, lineOf(pos), text, warning); if (x !in problems) problems += x }
+    /** Names whose own line was wrong: that they are missing afterwards is no news. */
+    val lost = HashSet<String>()
+    fun problem(pos: Int, text: String, warning: Boolean = false) { if (text.isEmpty()) return; val x = Problem(files.names.getOrElse(fileOf(pos)) { "?" }, lineOf(pos), text, warning); if (x !in problems) problems += x }
     fun quietly(pos: Int): Boolean = files.names.getOrElse(fileOf(pos)) { "" }.startsWith("<")
 
     // ---- Names ----
@@ -33,7 +35,7 @@ internal abstract class Meaning(val chip: Chip, val files: Files, val problems: 
     /** A field or a method, as a name that needs an object. */
     class OfObject(val cls: Cls, val name: String)
     fun member(c: Cls, n: String): Any? = if (c.field(n) != null || c.method(n) != null) OfObject(c, n) else null
-    fun visible(): List<String> { val out = ArrayList<String>(); var s: Scope? = scope; while (s != null) { out += s.names.keys; s.cls?.let { var c: Cls? = it; while (c != null) { out += c.methods.keys; out += c.fields.map { f -> f.name }; c = c.base } }; s = s.up }; return out }
+    fun visible(): List<String> { val out = arrayListOf("true", "false", "while", "return", "for", "if", "else", "switch", "break"); var s: Scope? = scope; while (s != null) { out += s.names.keys; s.cls?.let { var c: Cls? = it; while (c != null) { out += c.methods.keys; out += c.fields.map { f -> f.name }; c = c.base } }; s = s.up }; return out }
     val self: Cls? get() { var s: Scope? = scope; while (s != null) { if (s.cls != null) return s.cls; s = s.up }; return fn?.cls }
     fun allowed(c: Cls, a: Access): Boolean { if (a == Access.PUBLIC) return true; var s: Scope? = scope; while (s != null) { s.cls?.let { if (it === c || (a == Access.PROTECTED && it.isA(c)) || it.name in c.friends) return true }; s = s.up }; fn?.let { f -> f.cls?.let { if (it === c || (a == Access.PROTECTED && it.isA(c)) || it.name in c.friends) return true }; if (f.name in c.friends) return true }; return false }
 
@@ -96,6 +98,7 @@ internal abstract class Meaning(val chip: Chip, val files: Files, val problems: 
     }
     private fun mismatch(e: E, to: Type, what: String): String {
         val f = value(e).type; if (f.ptr && to.ptr && f.of!!.isConst && !to.of!!.isConst && f.of.plain.same(to.of.plain)) return "$what $to, but this is $f: it may not be changed through that pointer. Add const to the other side"
+        if (e is FnE) return "$what ${say(to)}. ${e.fns[0].name} is a function: write ${e.fns[0].name}( ) to call it"
         if (e.type.void) return "$what ${say(to)}, but this gives nothing back (void)"
         if (to.k == TK.CHAR && f.ptr && f.of!!.k == TK.CHAR) return "$what one character, but this is a text. A single character is written '${(e as? Str)?.text?.take(1) ?: "a"}', a text needs char name[] or String"
         return "$what ${say(to)}, but this is ${say(e.type)}"

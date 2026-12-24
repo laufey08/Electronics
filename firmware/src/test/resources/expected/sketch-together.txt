@@ -1,0 +1,14 @@
+[0] 0
+2
+6
+answer
+3
+ans
+ok 13
+ok 6
+
+[1] 7 bytes, last 42
+1 bytes, last 120
+[over two pins]
+[12.50!]
+

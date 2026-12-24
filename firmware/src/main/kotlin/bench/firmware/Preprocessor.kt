@@ -52,6 +52,7 @@ internal class Preprocessor(private val chip: Chip, private val files: Files, pr
                 val n = name(); if (n == "defined") throw Stop(pos, "“defined” cannot be a macro"); var i = 1; var params: ArrayList<String>? = null; var va = false
                 if (i < rest.size && rest[i].s == "(" && !rest[i].gap) { params = ArrayList(); i++; while (true) { val p = rest.getOrNull(i++) ?: throw Stop(pos, "The list of this macro is not closed: ) is missing"); if (p.s == ")") break; if (p.s == ",") continue; if (p.s == "...") { va = true; if (rest.getOrNull(i - 2)?.k != K.ID) params += "__VA_ARGS__" } else params += p.s } }
                 macros[n] = Macro(params, rest.drop(i), va); gone -= n
+                if (params == null && rest.size > 2 && rest.last().let { it.k == K.OP && it.s == ";" } && !from.startsWith("<")) problems += Problem(files.names[fileOf(pos)], lineOf(pos), "The ; at the end belongs to $n too and is put wherever $n is written. Remove it", true)
             }
             "undef" -> { macros -= name(); gone += name() }
             "error" -> throw Stop(pos, rest.joinToString(" ") { it.s }.ifEmpty { "#error" })
@@ -69,7 +70,7 @@ internal class Preprocessor(private val chip: Chip, private val files: Files, pr
             val t = q.removeFirst(); if (t.k != K.ID || t.s in t.hide) { out += t; continue }
             if (t.s == "__LINE__") { out += Tok(K.NUM, lineOf(t.pos).toString(), t.pos); continue }; if (t.s == "__FILE__") { out += Tok(K.STR, files.names[fileOf(t.pos)], t.pos); continue }
             val m = macro(t.s); if (m == null) { out += t; continue }
-            if (m.params == null) { val h = t.hide + t.s; for (b in substitute(m, emptyList(), t).asReversed()) q.addFirst(b.at(t.pos, false).hiding(h)); continue }
+            if (m.params == null) { val h = t.hide + t.s; val l = substitute(m, emptyList(), t); val whole = l.size == 1; for (b in l.asReversed()) q.addFirst(b.at(t.pos, false, if (whole) t.said else b.from).hiding(h)); continue }
             if (q.firstOrNull()?.s != "(" || q.first().k != K.OP) { out += t; continue }
             q.removeFirst(); val args = ArrayList<List<Tok>>(); var cur = ArrayList<Tok>(); var d = 0
             while (true) { val a = q.removeFirstOrNull() ?: throw Stop(t.pos, "The brackets after ${t.s} are not closed"); if (a.k == K.OP) { if (a.s == "(") d++ else if (a.s == ")") { if (d-- == 0) break } else if (a.s == "," && d == 0 && !(m.varargs && args.size == m.params.size - 1)) { args += cur; cur = ArrayList(); continue } }; cur += a }
@@ -125,6 +126,6 @@ internal object Numbers {
 
 internal object Suggest {
     fun include(n: String): String { val have = Library.headers; val close = have.firstOrNull { it.equals(n, true) } ?: have.firstOrNull { it.substringBefore('.').equals(n.substringBefore('.'), true) }; return if (close != null) "Did you mean $close?" else "BENCH has ${have.filter { !it.contains('/') && it[0].isUpperCase() }.sorted().joinToString(", ")}. Another library's files can be added as tabs of the program." }
-    fun near(n: String, among: Collection<String>): String? = among.filter { it != n && kotlin.math.abs(it.length - n.length) < 3 }.map { it to distance(n.lowercase(), it.lowercase()) }.filter { it.second <= if (n.length < 4) 1 else 2 }.minByOrNull { it.second }?.first
+    fun near(n: String, among: Collection<String>): String? = among.firstOrNull { it != n && it.equals(n, true) } ?: among.filter { it != n && kotlin.math.abs(it.length - n.length) < 3 }.map { it to distance(n.lowercase(), it.lowercase()) }.filter { it.second <= if (n.length < 4) 1 else 2 }.minByOrNull { it.second }?.first
     private fun distance(a: String, b: String): Int { var p = IntArray(b.length + 1) { it }; for (i in 1..a.length) { val c = IntArray(b.length + 1); c[0] = i; for (j in 1..b.length) c[j] = minOf(p[j] + 1, c[j - 1] + 1, p[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1); p = c }; return p[b.length] }
 }

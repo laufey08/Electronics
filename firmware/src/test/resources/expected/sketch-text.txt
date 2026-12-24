@@ -1,0 +1,70 @@
+[0] <Hello, World!>
+<13>
+<World!>
+<Hello>
+<n=-7>
+7
+8
+8
+e
+<Jello, World!>
+<Jello, there you!>
+<JELLO, THERE YOU!>
+<JELLO>
+<LLO>
+1
+1
+1
+1
+1
+1
+<trim me>
+43
+5.00
+<ff>
+<101>
+<3.1416>
+<1234567>
+<flash>
+<>
+<x52.50f>
+<x52.50f!>
+<HelloHello>
+1001110
+116
+4E
+1
+1.2346
+-1.00
+inf
+nan
+ovf
+N
+-78
+4000000000
+200
+1
+5
+3/4
+SHOUT
+12
+9
+2.50
+127
+255
+10
+5
+1
+9
+258
+18
+25
+3
+1024.00
+1
+05:07
+LL
+6
+a	b
+end
+

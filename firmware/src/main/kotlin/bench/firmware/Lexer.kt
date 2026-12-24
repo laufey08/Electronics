@@ -3,9 +3,11 @@ package bench.firmware
 enum class K { ID, NUM, CHAR, STR, OP, END }
 
 /** One word of the program. [pos] is the file and line it came from. */
-class Tok(val k: K, val s: String, val pos: Int, val first: Boolean = false, val gap: Boolean = false, val hide: Set<String> = emptySet()) {
-    fun at(p: Int, first: Boolean = this.first) = Tok(k, s, p, first, gap, hide)
-    fun hiding(h: Set<String>) = if (h.isEmpty()) this else Tok(k, s, pos, first, gap, hide + h)
+class Tok(val k: K, val s: String, val pos: Int, val first: Boolean = false, val gap: Boolean = false, val hide: Set<String> = emptySet(), val from: String? = null) {
+    /** As it stands in the program: HIGH, not the 1 that a macro makes of it. */
+    val said get() = from ?: s
+    fun at(p: Int, first: Boolean = this.first, from: String? = this.from) = Tok(k, s, p, first, gap, hide, from)
+    fun hiding(h: Set<String>) = if (h.isEmpty()) this else Tok(k, s, pos, first, gap, hide + h, from)
     override fun toString() = s
 }
 
@@ -54,7 +56,7 @@ internal object Lexer {
                 add(if (c == '"') K.STR else K.CHAR, sb.toString(), at); continue
             }
             val o = ops3.firstOrNull { text.startsWith(it, i) } ?: ops2.firstOrNull { text.startsWith(it, i) } ?: c.toString()
-            if (o.length == 1 && o[0] !in "+-*/%=<>!&|^~?:;,.(){}[]#@\\") throw Stop(posOf(file, line), "The character “$c” cannot be used here")
+            if (o.length == 1 && o[0] !in "+-*/%=<>!&|^~?:;,.(){}[]#@\\") throw Stop(posOf(file, line), if (c in "“”„‘’") "These are typographic quotes ($c). Type the straight ones: \" for a text, ' for one character" else "The character “$c” cannot be used here")
             add(K.OP, o, line); i += o.length
         }
         return out
