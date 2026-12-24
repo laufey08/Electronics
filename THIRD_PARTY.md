@@ -11,6 +11,7 @@ Everything here is allowed in a closed or open app. Nothing under the GPL is inc
 | Lucide | 1.96.0 | ISC | Most interface icons |
 | Kotlin, kotlinx.serialization, kotlinx.coroutines | 2.5.0, 1.13.0, 1.11.0 | Apache-2.0 | Language and libraries |
 | AndroidX: Compose, Activity, Lifecycle, Room, DataStore, Core | see `gradle/libs.versions.toml` | Apache-2.0 | Interface, project list, settings |
+| Filament | 1.82.0 | Apache-2.0 | The 3D picture of the breadboard |
 
 Test tools (JUnit, Robolectric, Roborazzi) and build tools (Gradle, Android SDK and NDK) are not in the app.
 

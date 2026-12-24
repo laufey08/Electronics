@@ -20,12 +20,12 @@ class BoardEditor(private val lib: PartSource) {
     private fun clear(p: Project, b: Board): Boolean { val pl = Placer(p, lib); return p.breadboard.parts.none { x -> val s = p.circuit.parts[x.part]?.let(pl::shape); s?.legs is Free && b.covers(x.x.toFloat(), x.y.toFloat(), maxOf(s.size.x, s.size.z) / 2 / PITCH) } }
     /** Moves a board with everything plugged into it. Null when it would lie on something. */
     fun moveBoard(p: Project, id: String, x: Int, y: Int): Project? { val b = p.breadboard.boards.firstOrNull { it.id == id } ?: return null; val n = snapBoard(b.copy(x = x, y = y), p.breadboard.boards - b) ?: return null
-        val q = p.bb { l -> l.copy(boards = l.boards.map { if (it.id == id) n else it }) }; if (!clear(q, n)) return null
+        val q = p.bb { l -> l.copy(boards = l.boards.map { if (it.id == id) n else it }, jumpers = l.jumpers.map { j -> if (j.a.board == id && j.b.board == id) j.copy(bends = j.bends.map { Pt(it.x + n.x - b.x, it.y + n.y - b.y) }) else j }) }; if (!clear(q, n)) return null
         // Stiff parts and short leads that bridge two boards would be torn off.
         val torn = p.breadboard.parts.any { x2 -> val on = x2.leads.values.map { it.board }.toSet(); id in on && on.size > 1 }; return q.takeIf { !torn || n == b } }
     fun split(p: Project, id: String) = p.bb { l -> l.copy(boards = l.boards.map { if (it.id == id) it.copy(splitRails = !it.splitRails) else it }) }
     /** Takes a board away; what was plugged into it comes off too. */
-    fun removeBoard(p: Project, id: String): Project { val q = p.breadboard.parts.filter { b -> b.leads.values.any { it.board == id } }.fold(p) { a, b -> lift(a, b.part) }; return q.bb { l -> l.copy(boards = l.boards.filter { it.id != id }, jumpers = l.jumpers.filter { it.a.board != id && it.b.board != id }) } }
+    fun removeBoard(p: Project, id: String): Project { val q = p.breadboard.parts.filter { b -> b.leads.values.any { it.board == id } }.fold(p) { a, b -> lift(a, b.part) }; return q.bb { l -> l.copy(boards = l.boards.filter { it.id != id }, jumpers = l.jumpers.filter { it.a.board != id && it.b.board != id }, probes = l.probes.filter { it.at.board != id }) } }
 
     /** A new part that so far exists only on the breadboard. */
     fun newPart(p: Project, def: PartDefId, values: Map<String, String> = emptyMap()): Pair<Project, PartId> { val d = requireNotNull(lib.find(def)) { "This part is not in the library" }; val refs = p.circuit.parts.values.mapTo(HashSet()) { it.refDes.uppercase() }
@@ -43,6 +43,8 @@ class BoardEditor(private val lib: PartSource) {
     fun wire(p: Project, a: Hole, b: Hole, colour: Int): Project? { val used = p.breadboard.jumpers.flatMapTo(HashSet()) { listOf(it.a, it.b) } + p.breadboard.parts.flatMap { it.leads.values }; if (a == b || listOf(a, b).any { !it.board.startsWith(ON_TABLE) && it in used }) return null
         val id = fresh("w", p.breadboard.jumpers.mapTo(HashSet()) { it.id }); return p.bb { it.copy(jumpers = it.jumpers + Jumper(id, a, b, colour)) } }
     fun moveEnd(p: Project, id: String, first: Boolean, to: Hole): Project { val j = p.breadboard.jumpers.firstOrNull { it.id == id } ?: return p; val n = if (first) j.copy(a = to) else j.copy(b = to); return if (n.a == n.b) p else p.bb { l -> l.copy(jumpers = l.jumpers.map { if (it.id == id) n else it }) } }
+    fun bend(p: Project, id: String, bends: List<Pt>) = p.bb { l -> l.copy(jumpers = l.jumpers.map { if (it.id == id) it.copy(bends = bends) else it }) }
+    fun raise(p: Project, id: String, height: Int) = p.bb { l -> l.copy(jumpers = l.jumpers.map { if (it.id == id) it.copy(height = height.coerceIn(1, 40)) else it }) }
     fun paint(p: Project, id: String, colour: Int) = p.bb { l -> l.copy(jumpers = l.jumpers.map { if (it.id == id) it.copy(color = colour) else it }) }
     fun unwire(p: Project, id: String) = p.bb { l -> l.copy(jumpers = l.jumpers.filter { it.id != id }) }
 }

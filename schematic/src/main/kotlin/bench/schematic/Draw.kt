@@ -36,6 +36,7 @@ class SchematicDrawing(private val lib: PartSource) {
     private fun read(u: SymbolUnit) = u.art.map { a -> arts.getOrPut(a) { val only = if (a[0].isDigit()) a[0].digitToInt() else -1; val t = if (only >= 0) a.drop(1) else a
         Art(t[0], if (t[0] == 'T') t.split(' ', limit = 4).let { w -> Triple(w[1].toDouble(), w[2].toDouble(), w[3]) } else t.substring(2).trim().split(' ').map { it.toDouble() }.toDoubleArray(), only) } }
 
+    /** Where a point of a symbol lands on the sheet. */ fun spot(p: Placement, x: Double, y: Double) = p.at(x, y)
     private fun Placement.at(x: Double, y: Double): Pair<Double, Double> { val u = if (mirror) -x else x; return when (rot.mod(4)) { 0 -> at.x + u to at.y + y; 1 -> at.x - y to at.y + u; 2 -> at.x - u to at.y - y; else -> at.x + y to at.y - u } }
 
     fun unit(p: Project, s: SchSymbol) = p.circuit.parts[s.part]?.let { lib.of(p.circuit, it) }?.units?.getOrNull(s.unit)

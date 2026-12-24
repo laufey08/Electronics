@@ -79,7 +79,9 @@ import kotlinx.serialization.Serializable
     val labels: List<Label> = emptyList(),
     val directives: List<Directive> = emptyList(),
     val buses: List<BusLine> = emptyList(),
+    /** Where the instruments touch the main sheet. */ val probes: List<SheetProbe> = emptyList(),
 )
+@Serializable data class SheetProbe(val id: String, val at: Pt)
 
 // ---- Breadboard: positions are hole addresses ----
 
@@ -92,9 +94,12 @@ import kotlinx.serialization.Serializable
 
 /** [leads] maps package pad numbers to holes. A part that is too big to plug in lies on the table at [x], [y] with [rot] quarter turns, and its leads are its own [post]s. */
 @Serializable data class BbPart(val part: PartId, val leads: Map<String, Hole>, val x: Int = 0, val y: Int = 0, val rot: Int = 0)
-@Serializable data class Jumper(val id: String, val a: Hole, val b: Hole, val color: Int)
+/** A wire on the breadboard. With [bends] it is laid by hand: up to [height] millimetres above the board, along those points, and down again. Without, it hangs in an arc. */
+@Serializable data class Jumper(val id: String, val a: Hole, val b: Hole, val color: Int, /** In holes, from the first end to the second. */ val bends: List<Pt> = emptyList(), val height: Int = 6)
+/** A probe of an instrument, touching a hole. [id] is CH1 to CH4 for the oscilloscope, RED and BLACK for the multimeter, D0 to D7 for the logic analyser, IN and OUT for the Bode plotter. */
+@Serializable data class Probe(val id: String, val at: Hole)
 @Serializable data class BreadboardLayout(
-    val boards: List<Board> = emptyList(), val parts: List<BbPart> = emptyList(), val jumpers: List<Jumper> = emptyList(),
+    val boards: List<Board> = emptyList(), val parts: List<BbPart> = emptyList(), val jumpers: List<Jumper> = emptyList(), val probes: List<Probe> = emptyList(),
 )
 
 // ---- PCB: whole nanometres ----

@@ -30,7 +30,7 @@ class Stage(private val view: SurfaceView) : Choreographer.FrameCallback {
         val k = asset("studio.ktx"); val size = k.getInt(36); val levels = k.getInt(56); roomTexture = Texture.Builder().width(size).height(size).levels(levels).sampler(Texture.Sampler.SAMPLER_CUBEMAP).format(Texture.InternalFormat.R11F_G11F_B10F).build(engine); var at = 64 + k.getInt(60)
         for (l in 0 until levels) { val n = size shr l; val bytes = k.getInt(at) * 6; at += 4; val b = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder()); val from = k.duplicate(); from.position(at); from.limit(at + bytes); b.put(from).flip(); at += bytes; roomTexture.setImage(engine, l, 0, 0, 0, n, n, 6, Texture.PixelBufferDescriptor(b, Texture.Format.RGB, Texture.Type.UINT_10F_11F_11F_REV)) }
         room = IndirectLight.Builder().reflections(roomTexture).irradiance(3, SH).intensity(14_000f).build(engine); scene.indirectLight = room
-        LightManager.Builder(LightManager.Type.DIRECTIONAL).color(1f, 0.97f, 0.92f).intensity(95_000f).direction(0.55f, -1f, -0.32f).castShadows(true).build(engine, sun); scene.addEntity(sun)
+        LightManager.Builder(LightManager.Type.DIRECTIONAL).color(1f, 0.985f, 0.965f).intensity(95_000f).direction(0.55f, -1f, -0.32f).castShadows(true).build(engine, sun); scene.addEntity(sun)
         for ((v, c) in listOf(main to eye, loupe to glass)) { v.scene = scene; v.camera = c; c.setExposure(16f, 1 / 125f, 100f); v.bloomOptions = Pane.BloomOptions().apply { enabled = true; strength = 0.12f } }
         main.ambientOcclusionOptions = Pane.AmbientOcclusionOptions().apply { enabled = true; radius = 3f; power = 1.2f }
         renderer.clearOptions = Renderer.ClearOptions().apply { clear = true; clearColor = doubleArrayOf(0.6, 0.62, 0.62, 1.0) }

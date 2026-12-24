@@ -1,4 +1,4 @@
-# Using BENCH, part 1: draw, simulate, measure
+# Using BENCH
 
 ## The idea
 A project holds one circuit. You draw it, BENCH works out which pins are joined, and the simulator solves the voltages and currents. Nothing leaves the tablet.
@@ -21,8 +21,21 @@ Two wires that cross are **not** joined. A wire that ends on another wire is. A 
 
 **Sheets.** A sheet with ports can be placed as a part on another sheet, so a filter you drew once can be reused.
 
-## Simulate
-Press the play button to run the selected analysis. The sliders icon opens the setup:
+## Run
+Press play. The circuit runs until you press stop: LEDs light up, arrows show the current, and knobs and switches work while it runs. This is the same in the schematic and on the breadboard.
+
+A small bar appears while it runs: pause, one step, start again, the speed, and what is shown. Tap the speed for the run settings:
+
+- **Speed of time**, from ten million times slower to a hundred times faster. A 1 kHz signal is a blur in real time; at 1,000 times slower you can follow it. If the speed turns orange, the circuit is too much work and runs slower than you asked.
+- **Start**: with empty capacitors, or already settled.
+- **Pause by itself after** a time you choose, and **Detail** for finer or quicker steps.
+
+The eye opens what is shown: current on or off, from + to − or the way the electrons go, arrows or dots, their speed, wires coloured by voltage, and a name on every node. The marks are a picture, not a measurement: they use a stretched scale.
+
+**Turn a knob** and a small plate shows which way its contact moves, which side shrinks (▼) and which grows (▲). Light and temperature sensors show the same.
+
+## Analyse
+The chart button does one analysis and plots it. The sliders icon opens the setup:
 
 | Analysis | It answers |
 |---|---|
@@ -36,10 +49,28 @@ The form writes the SPICE command for you, and you can edit the command directly
 
 If a run fails, BENCH says what happened, which part or node it probably is, and what to try. The *Log* tab keeps the simulator's own words.
 
+## Multimeter and oscilloscope
+The gauge button opens them in the schematic; on the breadboard they are behind the wave button. Choose a probe, then tap a wire, pin or hole. Drag a probe by its grip to move it. Hold a part and choose *Measure across* to put red and black on its two ends.
+
+- **Volts** needs both probes. **Ω** works with the power off, as in reality.
+- **Amperes** in the schematic is a clamp: put red on the wire. On the breadboard the meter goes in line, so take the wire away and put the probes at its two ends.
+- The oscilloscope has four channels. *Fit signal* finds sensible settings.
+
+Hold the pen above a wire, or tap it, to read its name, such as `V(n001)`. A running circuit adds its voltage and current. Parts show `I(R1)`.
+
+## Breadboard
+- **Boards:** the grid button adds one, as many as you like. Hold a board to move it or add another like it.
+- **Parts:** take one from the library, or let the blocks button build your schematic, all at once or step by step.
+- **Wires:** choose the wire tool and drag from pin to pin, or tap both. Drag the middle of a wire to bend it, its ends to plug them elsewhere. A selected wire has buttons for square corners, straightening and height.
+- **Select:** tap a part once for the part, again for one of its pins. Tap a hole to see everything it is joined to. Drag a part to move it. Its wires stay where they are, as on a real board.
+- **Look around:** one finger beside the parts turns the view, two fingers move and zoom.
+- **Supply and generator:** one box for DC, sine, square, triangle, ramp and pulse, with a current limit.
+- **Too much current or heat:** you get a warning with the value and the limit first. After that the part burns out, until you tap *Replace*. You can turn this off in the run settings.
+
 ## Measure
 The results can stand at the bottom, left, right, or in a floating window: use the panel button in their top bar. Drag the edge between the circuit and the results to share the space. Drag the window by its bar and resize it by its corner. BENCH remembers the place.
 
-After a run the probe is chosen. Tap a wire for its voltage, a part for its current, hold a part for its power. In the plot:
+After an analysis the probe is chosen. Tap a wire for its voltage, a part for its current, hold a part for its power. In the plot:
 
 - Pinch and drag to look closer. Tap to place cursors A and B; the table below shows the difference, slope, frequency, average and RMS between them.
 - **+** adds a trace from a formula: `V(out)/V(in)`, `d(V(out))` for the slope, `integ(I(R1))` for the running total, `dB(V(out))`.

@@ -25,8 +25,8 @@ class Simulator(private val lib: PartSource, private val runner: DeckRunner) {
      * @param command an analysis such as ".tran 5m"; the other directives come from the schematic text.
      * @param onRun called before each run with its number and the total; return false to stop early.
      */
-    fun simulate(project: Project, command: String, spread: Spread? = null, onRun: (Int, Int) -> Boolean = { _, _ -> true }): SimResult {
-        val p = project.withNets(lib)
+    fun simulate(project: Project, command: String, spread: Spread? = null, /** The nets are given and must not be read from the drawing again, as for a circuit on the breadboard. */ wired: Boolean = false, onRun: (Int, Int) -> Boolean = { _, _ -> true }): SimResult {
+        val p = if (wired) project else project.withNets(lib)
         val d = DirectiveParser.parse(p.schematic.directives.map { it.text } + command)
         val analysis = d.analyses.lastOrNull() ?: return fail("No analysis was chosen", "Pick one in Analysis setup, for example .tran 5m")
         val problems = ArrayList<Problem>()
@@ -96,7 +96,7 @@ class Simulator(private val lib: PartSource, private val runner: DeckRunner) {
     private fun engineSource(p: Project, cmd: String): String {
         val t = cmd.split(' ').toMutableList(); val at = when (t[0]) { "dc" -> listOf(1, 5); "noise", "tf" -> listOf(2); else -> emptyList() }
         for (i in at) { val part = p.circuit.parts.values.firstOrNull { Names.element(it.refDes) == t.getOrNull(i) } ?: continue
-            val letter = lib.of(p.circuit, part)?.spice?.lines?.firstNotNullOfOrNull { Regex("^([a-z])@").find(it)?.groupValues?.get(1) } ?: continue; if (!t[i].startsWith(letter)) t[i] = letter + t[i] }
+            val letter = lib.of(p.circuit, part)?.spice?.lines?.firstNotNullOfOrNull { Regex("^(?:[?!]\\w+ )?([a-z])@").find(it)?.groupValues?.get(1) } ?: continue; if (!t[i].startsWith(letter)) t[i] = letter + t[i] }
         return t.joinToString(" ")
     }
 

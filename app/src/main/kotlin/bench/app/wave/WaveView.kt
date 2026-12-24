@@ -27,6 +27,10 @@ import kotlin.math.*
 private val docks = mapOf(Dock.BOTTOM to ("At the bottom" to Glyph.PANEL_BOTTOM), Dock.LEFT to ("On the left" to Glyph.PANEL_LEFT), Dock.RIGHT to ("On the right" to Glyph.PANEL_RIGHT), Dock.FLOAT to ("In a floating window" to Glyph.PICTURE_IN_PICTURE_2))
 
 /** Everything a run produced: plots, tables, problems and the engine's own log. */
+/** Where a panel of results or instruments stands. */
+@Composable fun DockButton(dock: Dock, sides: Boolean, onDock: (Dock) -> Unit) = Box { var at by remember { mutableStateOf<IntOffset?>(null) }; IconBtn(docks.getValue(dock).second, "Move this panel") { at = IntOffset(0, 40) }
+    ContextMenu(at, Dock.entries.filter { sides || it == Dock.BOTTOM || it == Dock.FLOAT }.map { k -> val (n, g) = docks.getValue(k); MenuItem(if (k == dock) "$n, now" else n, g, enabled = k != dock) { onDock(k) } }, "Show this panel") { at = null } }
+
 @Composable fun Results(m: EditorModel, modifier: Modifier = Modifier, bar: Modifier = Modifier, dock: Dock? = null, sides: Boolean = true, onDock: (Dock) -> Unit = {}, onClose: (() -> Unit)?) {
     val w = m.wave; val d = m.latest; val plot = d?.result?.runs?.firstOrNull()?.plots?.firstOrNull { it.sweep != null }; val time = plot?.sweepName == "time"
     var adding by remember { mutableStateOf(false) }; var more by remember { mutableStateOf<IntOffset?>(null) }; val context = LocalContext.current; val dens = LocalDensity.current.density
@@ -44,8 +48,7 @@ private val docks = mapOf(Dock.BOTTOM to ("At the bottom" to Glyph.PANEL_BOTTOM)
                 ContextMenu(at, buildList { if (plot != null) { add(MenuItem("Export values (CSV)", Glyph.TABLE_2) { Export.share(context, "$name.csv", "text/csv", Curves.csv(curves, plot.sweepName!!).toByteArray()) }); add(MenuItem("Export picture (PNG)", Glyph.IMAGE) { Export.share(context, "$name.png", "image/png", img(LightPalette)) }); add(MenuItem("Export drawing (SVG)", Glyph.IMAGE) { val s = SvgInk(1600, 1000, androidx.compose.ui.graphics.Color.White); drawAll(s, 1600f, 1000f, 1.5f, w, curves, LightPalette, plot.sweepName!!); Export.share(context, "$name.svg", "image/svg+xml", s.document().toByteArray()) })
                     if (w.panes.size > 1) add(MenuItem("Put all traces in one pane", Glyph.LAYERS) { w.merge() }); add(MenuItem(if (w.logX) "Linear horizontal axis" else "Logarithmic horizontal axis", Glyph.RULER) { w.logX = !w.logX; w.reset() })
                     for (o in m.done.filter { it !== d }.takeLast(5)) { val on = o.id in w.compare; val same = o.result.runs[0].plots.firstOrNull { it.sweep != null }?.sweepName == plot.sweepName; if (same) add(MenuItem((if (on) "Hide run " else "Compare with run ") + o.id, Glyph.REPEAT) { if (on) w.compare.remove(o.id) else w.compare.add(o.id) }) } } }) { at = null } }
-            if (dock != null) Box { var at by remember { mutableStateOf<IntOffset?>(null) }; IconBtn(docks.getValue(dock).second, "Move the results") { at = IntOffset(0, 40) }
-                ContextMenu(at, Dock.entries.filter { sides || it == Dock.BOTTOM || it == Dock.FLOAT }.map { k -> val (n, g) = docks.getValue(k); MenuItem(if (k == dock) "$n, now" else n, g, enabled = k != dock) { onDock(k) } }, "Show results") { at = null } }
+            if (dock != null) DockButton(dock, sides, onDock)
             if (onClose != null) IconBtn(Glyph.X, "Close results", onClick = onClose)
         }
         Notices(m)

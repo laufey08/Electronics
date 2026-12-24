@@ -4,11 +4,13 @@ import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import bench.app.design.*
 import bench.app.editor.*
+import bench.board.sheetProbe
 import bench.app.home.*
 import bench.app.wave.View
 import bench.library.PartLibrary
@@ -49,6 +51,27 @@ class ScreensTest {
     @Test fun boardTablet() { val m = bench("blink"); show { EditorScreen(m) {} }; shot("board"); rule.onNodeWithContentDescription("Jumper wire").performClick(); shot("board-wire") }
     @Test @Config(qualifiers = UPRIGHT) fun boardUpright() { val m = bench("blink"); show { EditorScreen(m) {} }; shot("board-upright") }
     @Test @Config(qualifiers = PHONE) fun boardPhone() { val m = bench("blink"); show { EditorScreen(m) {} }; shot("board-phone"); rule.onNodeWithContentDescription("Add a part").performClick(); shot("board-phone-library") }
+    private fun run(ms: Long) { val end = System.nanoTime() + ms * 1_000_000; rule.mainClock.autoAdvance = false; while (System.nanoTime() < end) { rule.mainClock.advanceTimeByFrame(); org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(8) } }
+    private fun running(name: String, look: Look = Look(ThemeChoice.LIGHT, haptics = false)) { runBlocking { s.settings.setResultsPlace(Place()); s.settings.setRun(RunSetup()) }; val m = example("blink"); fun pin(ref: String, t: String) = pinPositions(m.project.circuit, m.project.schematic, s.library, Sheet.ROOT).first { (p, _) -> p.terminal.v == t && m.project.circuit.parts[p.part]?.refDes == ref }.second
+        fun chip(t: String) = m.project.circuit.parts.values.first { it.refDes == "U1" }.let { u -> s.library.of(m.project.circuit, u)!!.physical(u).pads.getValue(t)!!.v }
+        m.edit("Probes") { it.sheetProbe("RED", pin("U1", chip("3"))).sheetProbe("BLACK", pin("U1", chip("1"))) }; show(look) { EditorScreen(m) {} }; rule.onNodeWithContentDescription("Run the circuit").performClick(); if (name != "phone") rule.runOnUiThread { m.leads.open(true) }; run(3000); if (name != "phone") rule.runOnUiThread { m.fitRequest++; m.live.look = m.live.look.copy(volts = true, names = true) }; run(700); assertTrue(m.live.running, "${m.message}"); shot("live-$name")
+        rule.onNodeWithContentDescription(if (name == "phone") "Pause" else "Start again").performClick(); run(200); if (name == "tablet") { rule.onNode(hasClickLabel("Speed and run settings")).performClick(); run(600); shot("live-settings") }; rule.mainClock.autoAdvance = true }
+    private fun hasClickLabel(l: String) = SemanticsMatcher("click label $l") { SemanticsActions.OnClick in it.config && it.config[SemanticsActions.OnClick].label == l }
+    @Test fun sheetRunning() = running("tablet")
+    @Test fun sheetRunningDark() = running("dark", Look(ThemeChoice.DARK, haptics = false))
+    @Test @Config(qualifiers = PHONE) fun sheetRunningPhone() = running("phone")
+    @Test fun sweeping() { var p = Project("k", "Dimmer"); val e = Editor(s.library); fun put(d: String, x: Int, y: Int, rot: Int = 0, v: String? = null) { p = e.place(p, PartDefId(d), Placement(Pt(x, y), rot), values = v?.let { mapOf("value" to it) }.orEmpty()).first }
+        put("vsource", -10, 0, v = "5"); put("potentiometer", 6, 0, v = "10k"); put("ldr", 20, 0); p = e.wire(p, listOf(Pt(-10, -3), Pt(-10, -8), Pt(6, -8), Pt(6, -3))); p = e.wire(p, listOf(Pt(9, 0), Pt(14, 0), Pt(14, -6), Pt(20, -6), Pt(20, -3))); for (x in listOf(-10, 6, 20)) p = e.label(p, Pt(x, 3), GROUND, LabelKind.GROUND)
+        val m = EditorModel(s, p.withNets(s.library)); val rv = m.project.circuit.parts.values.first { it.refDes == "RV1" }; val dial = dialOf(s.library.of(m.project.circuit, rv), rv)!!; show { EditorScreen(m) {} }; rule.runOnUiThread { m.live.power() }; run(1500); rule.runOnUiThread { m.selection = setOf(Item.Sym(rv.id, 0)); m.turn(rv.id, dial, 0.7) }; run(400); shot("sweep")
+        val r = m.project.circuit.parts.values.first { it.definition.v == "ldr" }; rule.runOnUiThread { m.selection = setOf(Item.Sym(r.id, 0)); m.turn(r.id, dialOf(s.library.of(m.project.circuit, r), r)!!, 0.6) }; run(300); shot("sweep-light"); rule.mainClock.autoAdvance = true }
+    /** The bench with its power on and the instruments open. */
+    private fun powered(name: String) { runBlocking { s.settings.setResultsPlace(Place()) }; val m = example("blink"); m.edit("Build") { bench.board.Builder(s.library).all(it) }; m.face = Face.BOARD; fun pin(ref: String, pad: String) = m.project.breadboard.parts.first { it.part == m.project.circuit.parts.values.first { p -> p.refDes == ref }.id }.leads.getValue(pad)
+        m.edit("Probes") { it.probes("CH1" to pin("U1", "3"), "CH2" to pin("U1", "6"), "RED" to pin("U1", "8"), "BLACK" to pin("U1", "1")) }; show { EditorScreen(m) {} }; rule.onNodeWithContentDescription(if (name == "phone") "Run the circuit" else "Show the instruments").performClick(); if (name == "phone") rule.onNodeWithText("Instruments").performClick() else rule.onNodeWithContentDescription("Run the circuit").performClick()
+        run(2500); rule.onNodeWithText("Fit signal").performClick(); run(1500); shot("bench-$name"); if (name == "tablet") { rule.onNodeWithText("Multimeter").performClick(); run(1000); shot("bench-meter"); rule.runOnUiThread { m.showPart("V1"); m.face = Face.BOARD; m.showResults = false }; run(800); shot("bench-supply") }; rule.onNodeWithContentDescription("Stop and switch off").performClick(); run(300); rule.mainClock.autoAdvance = true }
+    private fun Project.probes(vararg at: Pair<String, Hole>) = copy(breadboard = breadboard.copy(probes = at.map { Probe(it.first, it.second) }))
+    @Test fun boardPowered() = powered("tablet")
+    @Test @Config(qualifiers = UPRIGHT) fun boardPoweredUpright() = powered("upright")
+    @Test @Config(qualifiers = PHONE) fun boardPoweredPhone() = powered("phone")
     @Test fun boardEmpty() { val m = example("blink").also { it.face = Face.BOARD }; show { EditorScreen(m) {} }; shot("board-empty"); rule.onNodeWithText("Half size, 400 holes").performClick(); rule.waitForIdle(); rule.onNodeWithText("Start with a breadboard").assertDoesNotExist() }
     @Test fun myParts() { val m = example("bridge"); val d = m.project.circuit.parts.values.first { it.refDes == "D1" }; runBlocking { s.keep(SavedPart.of(m.project, d, "t2", "Bench supply diode")) }; show { LibraryPanel(m) {} }; shot("my-parts"); runBlocking { s.forget(s.myParts.value.single()) } }
     @Test fun libraryIcons() { val m = example("bridge"); show { EditorScreen(m) {} }; rule.onNodeWithContentDescription("Show library").performClick(); shot("library"); rule.onAllNodesWithText("Passive")[0].performClick(); shot("library-inside") }
@@ -59,16 +82,16 @@ class ScreensTest {
         w(-20, -12, 20, -12); put("resistor", -10, -11); put("led_blue", 0, -12); put("capacitor", 10, -13, 1)
         put("inductor", -10, 0, 3); put("resistor", 6, 0); w(-20, 0, 20, 0); w(-20, 12, 20, 12); put("74HC00", 0, 13)
         show(Look(ThemeChoice.DARK, haptics = false)) { EditorScreen(EditorModel(s, p.withNets(s.library))) {} }; shot("overlaps") }
-    @Test fun resultsPlaces() { runBlocking { s.settings.setResultsPlace(Place()) }; val m = example("filter"); m.go(); show { EditorScreen(m) {} }; fun to(name: String) { rule.onNodeWithContentDescription("Move the results").performClick(); rule.onNodeWithText(name).performClick(); rule.waitForIdle() }
+    @Test fun resultsPlaces() { runBlocking { s.settings.setResultsPlace(Place()) }; val m = example("filter"); m.go(); show { EditorScreen(m) {} }; fun to(name: String) { rule.onNodeWithContentDescription("Move this panel").performClick(); rule.onNodeWithText(name).performClick(); rule.waitForIdle() }
         to("On the right"); shot("results-right"); to("On the left"); shot("results-left"); to("In a floating window"); shot("results-float")
         val bar = rule.onNodeWithContentDescription("Move the results window"); val was = bar.getBoundsInRoot().left; bar.performTouchInput { down(center); repeat(6) { moveBy(Offset(-40f, 10f)) }; up() }; rule.waitForIdle(); assertTrue(bar.getBoundsInRoot().left < was)
         val corner = rule.onNodeWithContentDescription("Resize the results window"); val x = bar.getBoundsInRoot(); corner.performTouchInput { down(center); repeat(6) { moveBy(Offset(20f, 10f)) }; up() }; rule.waitForIdle(); val y = bar.getBoundsInRoot(); assertTrue(y.right - y.left > x.right - x.left && kotlin.math.abs((y.left - x.left).value) < 2f, "$x $y")
         rule.waitUntil(5000) { runBlocking { s.settings.resultsPlace.first().let { it.dock == Dock.FLOAT && it.w > 0.45f } } }; to("At the bottom") }
     /** Held upright, the results must still leave the circuit in view, and go to a side or into a window. */
-    @Test @Config(qualifiers = UPRIGHT) fun resultsUpright() { runBlocking { s.settings.setResultsPlace(Place()) }; val m = example("filter"); m.go(); show { EditorScreen(m) {} }; fun to(name: String) { rule.onNodeWithContentDescription("Move the results").performClick(); rule.onNodeWithText(name).performClick(); rule.waitForIdle() }
+    @Test @Config(qualifiers = UPRIGHT) fun resultsUpright() { runBlocking { s.settings.setResultsPlace(Place()) }; val m = example("filter"); m.go(); show { EditorScreen(m) {} }; fun to(name: String) { rule.onNodeWithContentDescription("Move this panel").performClick(); rule.onNodeWithText(name).performClick(); rule.waitForIdle() }
         val grip = rule.onNodeWithContentDescription("Resize results"); val was = grip.getBoundsInRoot().top; assertTrue(was.value > 400f, "the circuit is hidden"); grip.performTouchInput { down(center); repeat(6) { moveBy(Offset(0f, 40f)) }; up() }; rule.waitForIdle(); assertTrue(grip.getBoundsInRoot().top > was + 150.dp); shot("upright-bottom")
         to("On the right"); shot("upright-right"); to("In a floating window"); shot("upright-float"); to("At the bottom") }
-    @Test @Config(qualifiers = PHONE) fun resultsPhone() { runBlocking { s.settings.setResultsPlace(Place()) }; val m = example("filter"); m.go(); show { EditorScreen(m) {} }; assertTrue(rule.onNodeWithContentDescription("Resize results").getBoundsInRoot().top.value > 300f); rule.onNodeWithContentDescription("Move the results").performClick(); rule.onNodeWithText("On the right").assertDoesNotExist(); rule.onNodeWithText("In a floating window").performClick(); rule.waitForIdle(); shot("phone-float")
+    @Test @Config(qualifiers = PHONE) fun resultsPhone() { runBlocking { s.settings.setResultsPlace(Place()) }; val m = example("filter"); m.go(); show { EditorScreen(m) {} }; assertTrue(rule.onNodeWithContentDescription("Resize results").getBoundsInRoot().top.value > 300f); rule.onNodeWithContentDescription("Move this panel").performClick(); rule.onNodeWithText("On the right").assertDoesNotExist(); rule.onNodeWithText("In a floating window").performClick(); rule.waitForIdle(); shot("phone-float")
         rule.onNodeWithContentDescription("Close results").performClick(); rule.waitForIdle(); rule.onNodeWithText("Show results").performClick(); rule.waitForIdle(); rule.onNodeWithContentDescription("Close results").assertExists() }
     @Test fun gallery() { show { GalleryScreen {} }; shot("gallery") }
     @Test fun settings() { show(Look(ThemeChoice.DARK, haptics = false)) { SettingsScreen(s, {}) {} }; shot("settings-dark") }

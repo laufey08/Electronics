@@ -2,7 +2,22 @@
 
 To resume: read this file, then `PLAN.md` section 10 (ticked items are done), `docs/SPEC-10-LIBRARY.md` (the library list; it overrides PLAN.md) and `DECISIONS.md`.
 
-**Now:** Run 1, final checks. Target device: Xiaomi Pad 7.
+**Now:** Run 2 (3D breadboard) on branch `run-2`. Target device: Xiaomi Pad 7. Last version sent: 0.1.3, without the breadboard.
+
+## Goals now, in this order
+Requests made while Run 2 was being built. Ticked means: passes its tests on the laptop build. The 3D picture has only been seen on a slow emulator, never on a real graphics chip.
+
+- [x] A. Run the circuit continuously in both views: pause, step, restart, speed, run settings. Analyses keep their own button.
+- [x] B. Multimeter and oscilloscope on the schematic too: probes on wires and pins.
+- [x] C. Node and branch names on hover or tap, V(n001) and I(R1), with live values.
+- [x] D. Show which way a knob sweeps and which resistance falls. Also rheostat, LDR, thermistors, trimmer capacitor, photo parts, switches.
+- [x] Lights and moving current in both views, with settings (direction, speed, arrows, voltage colours).
+- [x] Wires pin to pin and bendable, highlighting, dragging, any number of boards. Built and tested by gestures; not yet sent.
+- [x] E. All test suites green, commit, push.
+- [ ] F. Send a signed APK with pictures. **First one with the breadboard, so it comes before G.**
+- [ ] G. 7-segment and other displays, motor, buzzer, relay, lamp, animated in both views.
+
+After that, the rest of Run 2 from PLAN.md: logic analyser and Bode plotter (2.18, 2.19), Differences screen and schematic from breadboard (2.20, 2.22), the rest of library 10.7 and 10.8, Arduino (2E), 100-part benchmark, guide part 2 and release (2F). Then Run 3: PCB.
 
 ## Added after the first preview
 Knobs and switches on the schematic, the library as an icon grid, a results panel that docks or floats, circuits with loose pins or no ground, parts that go into the wire they are dropped on, and the security fixes from the first review.

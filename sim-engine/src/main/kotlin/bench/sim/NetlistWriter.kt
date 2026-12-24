@@ -139,7 +139,9 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
         val known by lazy { nets.values.mapTo(HashSet()) { Names.node(it.name) } + "0" }
         for (f in def.fields) if (f.unit == TEXT) Regex("(?i)\\bv\\(([^()]+)\\)").findAll(values.getValue(f.key)).flatMap { it.groupValues[1].split(',') }
             .map { it.trim() }.filter { Names.node(it) !in known }.forEach { problems += "${part.refDes}: its formula uses V($it), but no net is called $it" }
-        return s.lines.map { l -> fill(powers(tables(l, part, values), part, values), ref, node, values, ::number) }
+        // "?limit " in front of a line keeps it only when that field is not zero, "!limit " only when it is.
+        val lines = s.lines.mapNotNull { l -> val m = only.find(l) ?: return@mapNotNull l; l.substring(m.value.length).takeIf { (number(m.groupValues[2]) != 0.0) == (m.groupValues[1] == "?") } }
+        return lines.map { l -> fill(powers(tables(l, part, values), part, values), ref, node, values, ::number) }
     }
 
     /** `{bits field bit size}`: bit number `bit` of every hex digit in a field, as a lookup table of `size` entries. Missing digits count as 0. */
@@ -173,6 +175,7 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
         val PLAIN = setOf("hex", "part")
         private val table = Regex("""\{bits (\w+) (\d+) (\d+)\}""")
         private val power = Regex("""\{power (\w+)\}""")
+        private val only = Regex("""^([?!])(\w+) """)
         private val token = Regex("""<([^>]+)>|\{(\w+)\}|\{=([^}]*)\}|\b([a-z])@|@""")
 
         /**

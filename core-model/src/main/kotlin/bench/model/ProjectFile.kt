@@ -98,9 +98,11 @@ object ProjectFile {
         val posts = p.breadboard.parts.mapTo(HashSet()) { ON_TABLE + it.part.v }
         fun there(h: Hole) = h.board in boards || h.board in posts
         need(p.breadboard.boards.size <= 40 && boards.size == p.breadboard.boards.size && boards.none { it.startsWith(ON_TABLE) } && posts.size == p.breadboard.parts.size, "breadboards")
-        need(p.breadboard.boards.all { abs(it.x) < 10_000 && abs(it.y) < 10_000 } && p.breadboard.parts.all { abs(it.x) < 10_000 && abs(it.y) < 10_000 }, "breadboard position")
+        need(p.breadboard.boards.all { it.x in -9_999..9_999 && it.y in -9_999..9_999 } && p.breadboard.parts.all { it.x in -9_999..9_999 && it.y in -9_999..9_999 }, "breadboard position")
         p.breadboard.parts.forEach { b -> need(b.part in c.parts && b.leads.values.all(::there), "breadboard part") }
-        p.breadboard.jumpers.forEach { need(there(it.a) && there(it.b), "jumper ${it.id}") }
+        p.breadboard.jumpers.forEach { j -> need(there(j.a) && there(j.b) && j.bends.size <= 40 && j.height in 0..100 && j.bends.all { it.x in -9_999..9_999 && it.y in -9_999..9_999 }, "jumper ${j.id}") }
+        need(p.breadboard.probes.size <= 40 && p.breadboard.probes.all { there(it.at) }, "probes")
+        need(p.schematic.probes.size <= 40 && p.schematic.probes.all { it.at.x in -9_999_999..9_999_999 && it.at.y in -9_999_999..9_999_999 }, "schematic probes")
         p.pcb.parts.forEach { need(it.part in c.parts, "PCB part") }
     }
 }

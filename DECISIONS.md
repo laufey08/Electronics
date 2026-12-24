@@ -47,3 +47,15 @@ Choices made while building, in the order they came up. Each says why, and what 
 30. **The code is checked against Android 10's Java functions, and text patterns against Android's stricter rules.** Both checks exist because the app once worked on the laptop and failed on Android.
 31. **The Filament 3D speed test (item 1.06) moved to the start of Run 2.** It needs a real graphics chip, which the build machine does not have, and nothing in Run 1 uses it. Cost: if Filament is too slow on the tablet we learn it in Run 2, before any 3D part is made.
 32. **The signing key lives in `~/.bench-signing`, outside the project.** `scripts/sign-release.sh` makes it on first use.
+
+## Breadboard and running circuits (Run 2)
+33. **The breadboard is simulated from its holes, the schematic from its drawing.** Strips and jumper wires decide what is joined on the board. A wrong hole therefore gives a wrong result there, as in reality, even if the schematic is right.
+34. **One long run instead of many short ones.** PLAN 2.4 wanted 10 ms pieces. ngspice now runs one endless analysis, and a turned knob changes the value inside it. Voltages never jump, and nothing is lost between pieces. Adding or removing a part starts a new run from the voltages of the old one.
+35. **Supplies on the bench stop at 10 A unless you set a limit.** An ideal source would push a million amperes through a slip of the wire and tell you nothing. One-time analyses still use ideal sources.
+36. **A part over its limit warns first and burns later:** at twice the limit after about 1.5 s, at ten times after a sixth of a second. Limits marked "typical" belong to the kind of case, not to one datasheet. On the schematic nothing burns, it only warns.
+37. **Moving a part leaves its wires where they are**, because real wires do not follow either. Dragging a wire's end moves it.
+38. **A finger on a hole that is taken means the pin in it.** The wire goes to a free hole of the same strip, never to the next row.
+39. **Run and analyse are two buttons.** Run keeps the circuit going until you stop it. Analyse does one analysis and plots it.
+40. **Moving marks show current on a stretched scale**, or a microampere would stand still beside an ampere. Current below a ten-thousandth of the largest one is not drawn: a leak through an LED that is off looked like a real current.
+41. **The schematic's ammeter is a clamp around the wire**, so nothing has to be cut open. On the breadboard it goes in line, as a real one does, because learning that matters there.
+42. **What a knob does is read from the same formulas the simulator gets**, so the picture cannot disagree with the result.

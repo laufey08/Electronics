@@ -66,9 +66,11 @@ class LiveReader(memory: ByteBuffer, names: List<String>, /** Pairs of signals t
 }
 
 /** What to simulate for a circuit that is plugged together, and how to change it while it runs. [project] is `Project.built`. */
-class LivePlan(val project: Project, private val lib: PartSource) {
+class LivePlan(val project: Project, private val lib: PartSource, /** Shorter steps than needed (below 1) show more, longer ones run faster. */ private val fineness: Double = 1.0) {
     private val deck = write(project)
-    private fun write(p: Project) = NetlistWriter(p, lib).write(DirectiveParser.parse(p.schematic.directives.map { it.text }.filter { !it.trim().startsWith(".ic", true) }))
+    /** No supply on a bench gives endless current. Without a limit of its own it stops at [BENCH_AMPS], so a short circuit is a warning and not a circuit without a solution. */
+    private fun limited(p: Project) = p.copy(circuit = p.circuit.copy(parts = p.circuit.parts.mapValues { (_, x) -> if (x.definition.v !in SOURCES || lib.of(p.circuit, x)?.fields?.none { it.key == "limit" } != false || Units.parse(x.values["limit"] ?: "0")?.value != 0.0) x else x.copy(values = x.values + ("limit" to "$BENCH_AMPS")) }))
+    private fun write(q: Project) = limited(q).let { p -> NetlistWriter(p, lib).write(DirectiveParser.parse(p.schematic.directives.map { it.text }.filter { !it.trim().startsWith(".ic", true) })) }
     val problems get() = deck.problems; val notes get() = deck.notes; val lines get() = deck.lines
     private val nets = project.circuit.nets.values.filter { it.sheet == Sheet.ROOT }; private val netOf = nets.flatMap { n -> n.pins.map { it to Names.node(n.name) } }.toMap()
     val wanted: List<String> = (nets.map { Names.node(it.name) }.filter { it != "0" } + project.circuit.parts.values.filter { it.sheet == Sheet.ROOT }.flatMap { p -> pins(p).dropLast(1).map { Names.current(p.refDes, it) } }).distinct()
@@ -80,14 +82,15 @@ class LivePlan(val project: Project, private val lib: PartSource) {
     /** Steps short enough to draw the fastest source properly. Everything else ngspice finds out by itself. */
     val step: Double get() { val f = lines.mapNotNull { l -> val w = l.lowercase(); val a = wave.find(w)?.let { m -> m.groupValues[2].trim().split(Regex("[\\s,]+")).map { it.toDoubleOrNull() ?: 0.0 } } ?: return@mapNotNull if (w[0] == 'b' && "time" in w) 2000.0 else null
         when (wave.find(w)!!.groupValues[1]) { "sin" -> a.getOrNull(2); "sffm" -> a.getOrNull(2)?.let { it + abs((a.getOrNull(3) ?: 0.0) * (a.getOrNull(4) ?: 0.0)) }; "am" -> a.getOrNull(3); "pulse" -> a.getOrNull(6)?.takeIf { it > 0 }?.let { 0.4 / it }; "trnoise" -> a.getOrNull(1)?.takeIf { it > 0 }?.let { 0.02 / it }; else -> null } }.maxOrNull() ?: 0.0
-        return min(1e-3, if (f > 0) 1 / (50 * f) else 1.0) }
+        return min(1e-3, if (f > 0) 1 / (50 * f) else 1.0) * fineness }
 
     /** Power is switched on at time 0, or the run goes on from the voltages in [from], for instance after a part was added. */
-    fun job(from: Map<String, Double> = emptyMap()): LiveJob { val s = step; val t = "tran $s 1e7 0 $s"; val known = from.filter { (k, v) -> k in wanted && v.isFinite() && '#' !in k }
+    fun job(from: Map<String, Double> = emptyMap(), /** Begin as if the power had been on for a long time. */ settled: Boolean = false): LiveJob { val s = step; val t = "tran $s 1e7 0 $s"; val known = from.filter { (k, v) -> k in wanted && v.isFinite() && '#' !in k }
         // Every pin but the last has a meter in front of it, so the part itself hangs on a point of its own.
         val inner = project.circuit.parts.values.filter { it.sheet == Sheet.ROOT }.flatMap { p -> pins(p).dropLast(1).mapNotNull { t -> known[node(PinRef(p.id, t))]?.let { Names.inner(p.refDes, t) to it } } }
         val ic = (known.toList() + inner).chunked(20).map { c -> ".ic " + c.joinToString(" ") { (n, v) -> "v($n)=$v" } }
-        return LiveJob(if (from.isEmpty()) lines else write(charged(from)).lines, wanted, listOf(LiveStart("$t uic", ic), LiveStart(t), LiveStart("$t uic", ic + ".options method=gear itl1=500 itl4=200"), LiveStart(t, listOf(".options method=gear reltol=0.01 abstol=1n vntol=10u itl1=1000 itl4=300")))) }
+        val ways = listOf(LiveStart("$t uic", ic), LiveStart(t), LiveStart("$t uic", ic + ".options method=gear itl1=500 itl4=200"), LiveStart(t, listOf(".options method=gear reltol=0.01 abstol=1n vntol=10u itl1=1000 itl4=300")))
+        return LiveJob(if (from.isEmpty()) lines else write(charged(from)).lines, wanted, if (settled && from.isEmpty()) listOf(ways[1], ways[3], ways[0], ways[2]) else ways) }
 
     /** Capacitors keep their voltage and coils their current. */
     private fun charged(from: Map<String, Double>): Project = project.copy(circuit = project.circuit.copy(parts = project.circuit.parts.mapValues { (_, p) -> val t = pins(p); if (t.size != 2 || lib.of(project.circuit, p)?.fields?.none { it.key == "ic" } != false) return@mapValues p
@@ -96,6 +99,7 @@ class LivePlan(val project: Project, private val lib: PartSource) {
         if (x == null || !x.isFinite()) p else p.copy(values = p.values + ("ic" to java.math.BigDecimal(x).toPlainString())) }))
 
     companion object {
+        const val BENCH_AMPS = 10
         private val wave = Regex("\\b(sin|pulse|sffm|am|trnoise)\\s*\\(([^)]*)\\)")
         /** The orders that turn a running [old] into [new], or null when the circuit itself changed and a new run is needed. */
         fun change(old: LivePlan, new: LivePlan): List<String>? { if (old.lines.size != new.lines.size || old.wanted != new.wanted) return null; if (new.step < old.step * 0.99) return null

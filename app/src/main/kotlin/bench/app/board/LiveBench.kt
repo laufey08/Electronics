@@ -6,14 +6,25 @@ import bench.board.*
 import bench.model.*
 import bench.sim.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.withLock
+import kotlin.math.abs
+
+enum class MeterMode(val label: String) { VDC("V DC"), VAC("V AC"), AMPS("A"), OHMS("Ω") }
+
+/** Where the instruments' probes go: into holes on the breadboard, onto wires and pins in the schematic. */
+interface Leads { val live: LiveBench; val project: Project; /** The probe that is being put somewhere. */ val placing: String?
+    /** Says where a probe is, null when it is nowhere. */ fun where(id: String): String?; fun pick(id: String?); fun remove(id: String); val ask: String; val drawn get() = live.drawn }
 
 /** The bench with its power on: keeps the simulator running, tells it about every change, and turns what it says into light, numbers and smoke. */
-@Stable class LiveBench(private val m: EditorModel) {
+@Stable class LiveBench(private val m: EditorModel, /** Runs the circuit as it is drawn, not as it is plugged together. */ val drawn: Boolean = false) {
     var on by mutableStateOf(false); private set
     /** False from switching on until the first voltages arrive. */
     var running by mutableStateOf(false); private set
-    /** How fast time should pass on the bench. 1 is real time. */
-    var speed by mutableDoubleStateOf(1.0)
+    var setup by mutableStateOf(bench.app.RunSetup())
+    var paused by mutableStateOf(false); private set
+    /** Simulated seconds since the power came on. */
+    var time by mutableDoubleStateOf(0.0); private set
+    /** Where a pause waits, in simulated time. */ private var stopAt = Double.POSITIVE_INFINITY; private var renew = false
     /** How fast it really passes, measured. */
     var measured by mutableDoubleStateOf(0.0); private set
     var looks by mutableStateOf<Map<PartId, Map<String, Float>>>(emptyMap()); private set
@@ -22,45 +33,82 @@ import kotlinx.coroutines.*
     var broken by mutableStateOf<Map<PartId, Trouble>>(emptyMap()); private set
     /** Where results rest on simplified models. */
     var notes by mutableStateOf<List<String>>(emptyList()); private set
-    var showFlow by mutableStateOf(false)
-    /** Amperes through every jumper, from its first end to its second. */
-    var flow by mutableStateOf(FloatArray(0)); private set
+    /** How it is shown. The same for both views. */ var look by mutableStateOf(bench.app.LiveLook())
+    /** The marks that move with the current, once the ways it can take are known. */
+    var march by mutableStateOf<March?>(null); private set
+    /** Changes with every picture in which the marks moved. */ var beat by mutableIntStateOf(0); private set
+    private var steady = FloatArray(0)
+    /** Average current through a wire, from its first end to its second. */
+    fun wire(id: String): Float? { fresh; return if (running) march?.flow?.wire(id, steady) else null }
+    /** Voltage of a net right now, named as in the netlist. */ fun glance(net: String): Double? = if (running) alive?.glance(net) else null
+    // ---- Instruments ----
+    val scope = Scope(); var set by mutableStateOf(ScopeSet(channels = List(4) { Channel() })); var capture by mutableStateOf<Capture?>(null); private set
+    var meterMode by mutableStateOf(MeterMode.VDC); var meter by mutableStateOf<String?>(null); private set
+    private val tally = Tally(); private var slots = IntArray(PROBES.size) { AIR }; private var ampSlot = AIR
+    /** On a drawing current is measured with a clamp around the wire, so nothing has to be cut open. */ private var clamp: List<Pair<Int, Double>>? = null
+    fun arm() { scope.arm(); capture = null }
+    /** Fits the screen to the signals that are there. */
+    fun auto() { val wide = scope.sweep(set.copy(time = set.time.coerceAtLeast(1e-6), sweep = Repeat.AUTO)) ?: return; var s = Scope.auto(set.copy(sweep = Repeat.AUTO), List(4) { Scope.measure(wide, it) })
+        // The first look may have been too short or too long to count periods; looking again with a better guess settles it.
+        if (Scope.measure(wide, s.source)?.hertz?.isNaN() != false) for (t in ScopeSet.TIMES.reversed()) { val c = scope.sweep(s.copy(time = t)) ?: continue; if (c.t.isEmpty() || c.t.last() - c.t.first() < t * ScopeSet.DIVS * 0.9) continue; val all = List(4) { Scope.measure(c, it) }; if (all.any { it != null && !it.hertz.isNaN() }) { s = Scope.auto(s, all); break } }; set = s; arm() }
+    /** Resistance is measured on a bench without power, by a little simulation of its own. */
+    suspend fun measureOhms(p: Project) { meter = null; if (on) return; fun at(id: String) = if (drawn) p.sheetProbe(id)?.let { p.pinsAt(it, m.lib) } else p.probe(id)?.let { p.pinsAt(it.at, m.lib) }
+        val red = at("RED"); val black = at("BLACK"); if (red == null || black == null) return
+        if (red.isNotEmpty() && red.toSet() == black.toSet()) { meter = "0 Ω"; return }; if (red.isEmpty() || black.isEmpty()) { meter = OPEN; return }
+        val r = m.s.queue.withLock { withContext(Dispatchers.IO) { m.s.simulator.simulate(Meter.resistance(if (drawn) p.drawn().withNets(m.lib) else p.built(m.lib), red[0], black[0]), ".op", wired = true) } }; val a = r.runs.firstOrNull()?.plots?.firstOrNull()?.get(Meter.CURRENT)?.re?.lastOrNull()
+        meter = if (a == null) "No reading" else Meter.ohms(a).let { if (it.isInfinite()) OPEN else Units.format(it, "Ω") } }
+
     /** Goes up whenever the numbers are fresh. */
     private var fresh by mutableIntStateOf(0)
     private var alive: Alive? = null; private var netOf: Map<PinRef, String> = emptyMap()
     /** Voltages to go on from, when the run has to be started again. */
     private var held: Map<String, Double> = emptyMap()
 
-    fun power() { on = !on; if (!on) { held = emptyMap(); rest() } }
+    fun power() { on = !on; paused = false; time = 0.0; plan(); if (!on) { held = emptyMap(); rest() } }
+    private fun plan() { stopAt = if (setup.until > 0) time + setup.until else Double.POSITIVE_INFINITY }
+    fun pause() { if (!on) return power(); paused = !paused; if (!paused) plan() }
+    /** While paused: lets a tenth of a second of watching go by. */
+    fun step() { if (!on) power(); stopAt = time + setup.speed * 0.1; paused = false }
+    /** From the beginning, with empty capacitors. */
+    fun restart() { if (!on) return power(); renew = true; paused = false; time = 0.0; plan() }
     fun replace(id: PartId) { broken = broken - id; alive?.strain?.remove(id) }
     fun reading(id: PartId): Reading? { fresh; return if (running && id !in broken) alive?.reading(id) else null }
     fun volts(pins: Collection<PinRef>): Double? { fresh; return if (running) pins.firstNotNullOfOrNull { netOf[it] }?.let { alive?.volts(it) } else null }
-    private fun rest() { running = false; measured = 0.0; looks = emptyMap(); troubles = emptyList(); flow = FloatArray(0) }
+    private fun rest() { running = false; measured = 0.0; meter = null; tally.reset(); looks = emptyMap(); troubles = emptyList(); march = null; steady = FloatArray(0) }
 
     /** Works for as long as it is not cancelled. [frame] waits for the next picture. */
     suspend fun run(frame: suspend () -> Unit) {
         val runner = m.s.live ?: return stop("This build has no simulator"); var link: LiveLink? = null; var plan: LivePlan? = null; var reader: LiveReader? = null; var seen: Any? = null
-        var wall = System.nanoTime(); var sim = 0.0; var slow = wall; var tries = 0
+        var touching: List<List<PinRef>> = emptyList(); var wall = System.nanoTime(); var sim = 0.0; var slow = wall; var tries = 0; var beatAt = wall; var base = 0.0
         try { while (true) { frame()
-            val key = m.project to broken.keys
-            if (key != seen || link == null) { val p = m.project; val gone = broken.keys; if (p.breadboard.parts.isEmpty()) return stop("Put some parts on the breadboard first")
-                val (built, next) = withContext(Dispatchers.Default) { val b = p.built(m.lib).without(gone); b to LivePlan(b, m.lib) }
+            if (renew) { renew = false; link?.end(); link = null; plan = null; reader = null; alive = null; held = emptyMap(); base = 0.0; broken = emptyMap() }
+            val key = listOf(m.project, broken.keys, meterMode == MeterMode.AMPS, setup.steps)
+            if (key != seen || link == null) { val p = m.project; val gone = broken.keys; if (if (drawn) p.schematic.symbols.none { it.sheet == Sheet.ROOT } else p.breadboard.parts.isEmpty()) return stop(if (drawn) "Draw a circuit first" else "Put some parts on the breadboard first")
+                val (built, next, ways) = withContext(Dispatchers.Default) { if (drawn) { val d = p.drawn().withNets(m.lib); return@withContext Triple(d, LivePlan(d, m.lib, setup.steps), Flow(d.sheetTracks(m.lib))) }; var b = p.built(m.lib).without(gone); val at = PROBES.keys.map { id -> p.probe(id)?.let { p.pinsAt(it.at, m.lib).filter { it.part !in gone } }.orEmpty() }
+                    val red = at[RED].firstOrNull(); val black = at[RED + 1].firstOrNull(); val inLine = meterMode == MeterMode.AMPS && red != null && black != null && at[RED].toSet() != at[RED + 1].toSet()
+                    if (inLine) b = Meter.inLine(b, red!!, black!!); touching = at; Triple(b, LivePlan(b, m.lib, setup.steps), Flow(b.benchTracks(m.lib))) }
                 if (next.problems.isNotEmpty()) return stop(next.problems.first())
-                val orders = plan?.takeIf { link?.alive == true }?.let { old -> LivePlan.change(old, next) }; val a = Alive(built, m.lib, next); val was = alive
+                val orders = plan?.takeIf { link?.alive == true }?.takeIf { (seen as? List<*>)?.last() == setup.steps }?.let { old -> LivePlan.change(old, next) }; val a = Alive(built, m.lib, next); val was = alive
                 if (orders != null && was != null) { a.keep(was); if (orders.isNotEmpty()) link!!.order(orders.joinToString("\n")) }
-                else { link?.end(); reader?.let { hold(next, it) }; val l = withContext(Dispatchers.IO) { try { runner.live(next.job(held)) } catch (e: EngineDiedException) { null } } ?: return stop("The simulator could not be started"); link = l; LiveMemory(l.memory).rate = speed; reader = a.reader(l.memory); was?.let(a::cool); sim = 0.0; wall = System.nanoTime() }
-                alive = a; plan = next; seen = key; notes = next.notes; netOf = built.circuit.nets.values.filter { it.sheet == Sheet.ROOT }.flatMap { n -> n.pins.map { it to Names.node(n.name) } }.toMap() }
-            val l = link!!; val r = reader!!; val a = alive!!; val head = LiveMemory(l.memory); if (head.rate != speed) head.rate = speed
-            if (r.poll()) { running = true; val broke = a.update(); looks = a.looks; troubles = a.troubles; if (r.time > 0.05) tries = 0
-                if (broke.isNotEmpty()) { broken = broken + broke.associateBy { it.part }; m.message = broke.first().say + ". It burned out." } }
-            val t = System.nanoTime(); if (t - slow > 250_000_000L) { slow = t; if (a.settle()) { if (showFlow) flow = a.wires(); fresh++ } }
+                else { link?.end(); reader?.let { hold(next, it); base += it.time.coerceAtLeast(0.0) }; val l = withContext(Dispatchers.IO) { try { runner.live(next.job(held, setup.settled)) } catch (e: EngineDiedException) { null } } ?: return stop("The simulator could not be started"); link = l; LiveMemory(l.memory).rate = if (paused) 0.0 else setup.speed; reader = a.reader(l.memory); was?.let(a::cool); sim = 0.0; wall = System.nanoTime() }
+                march = March(ways, if (drawn) 2.4f else 7f); if (drawn) { touching = withContext(Dispatchers.Default) { PROBES.keys.map { id -> p.sheetProbe(id)?.let { p.pinsAt(it, m.lib) }.orEmpty() } }; clamp = if (meterMode != MeterMode.AMPS) null else p.sheetProbe("RED")?.let { ways.clamp(V3(it.x.toFloat(), it.y.toFloat(), 0f)) }?.flatMap { (pin, k) -> a.signals(pin).filter { it.first >= 0 }.map { (s, w) -> s to w * k } } }; alive = a; plan = next; seen = key; notes = next.notes; netOf = built.circuit.nets.values.filter { it.sheet == Sheet.ROOT }.flatMap { n -> n.pins.map { it to Names.node(n.name) } }.toMap(); slots = IntArray(0) }
+            if (slots.isEmpty()) { slots = IntArray(PROBES.size) { i -> touching[i].firstNotNullOfOrNull { netOf[it] }?.let { if (it == "0") GROUNDED else reader!!.slot[it] } ?: AIR }; ampSlot = reader!!.slot[Meter.CURRENT] ?: AIR; tally.reset() }
+            val l = link!!; val r = reader!!; val a = alive!!; val head = LiveMemory(l.memory); val rate = if (paused) 0.0 else setup.speed; if (head.rate != rate) head.rate = rate
+            if (r.poll { t, v -> fun at(i: Int) = slots[i].let { if (it >= 0) v(it) else if (it == GROUNDED) 0f else Float.NaN }
+                    scope.add(t, ::at); val c = clamp; if (c != null) tally.add(t, c.sumOf { (s, k) -> v(s) * k }) else if (ampSlot >= 0) tally.add(t, v(ampSlot).toDouble()) else tally.add(t, (at(RED) - at(RED + 1)).toDouble()) }) { running = true; time = base + r.time; if (time >= stopAt) { paused = true; stopAt = Double.POSITIVE_INFINITY }; val broke = a.update(); looks = a.looks; troubles = a.troubles; if (r.time > 0.05) tries = 0
+                if (broke.isNotEmpty() && !drawn && setup.burn) { broken = broken + broke.associateBy { it.part }; m.message = broke.first().say + ". It burned out." } }
+            capture = scope.sweep(set)
+            val t = System.nanoTime(); if (t - slow > 250_000_000L) { slow = t; if (a.settle()) { march?.let { steady = it.flow.amps(a::steady) }; fresh++ }; read() }
+            march?.let { w -> if (look.flow && running && !paused) { w.step(w.flow.amps(a::amps), ((t - beatAt) / 1e9f).coerceIn(0f, 0.1f), look.pace * (if (look.electrons) -1 else 1) * if (drawn) 1f else 2.5f); beat++ } }; beatAt = t
             if (t - wall > 500_000_000L) { measured = ((head.time - sim) / ((t - wall) / 1e9)).coerceAtLeast(0.0); sim = head.time; wall = t }
             if (!l.alive) { if (head.state == LiveMemory.FAILED) return stop(why(head.message)); if (++tries > 3) return stop("The simulator keeps stopping with this circuit"); hold(plan!!, r); link = null; delay(200) } // another analysis needed the simulator
         } } finally { link?.end(); if (on) { plan?.let { p -> reader?.let { hold(p, it) } } }; rest() }
     }
+    private fun read() { if (tally.time == 0.0) return; val x = tally.mean; val y = tally.ripple; tally.reset(); meter = when (meterMode) { MeterMode.OHMS -> "Switch the power off to measure resistance"; MeterMode.AMPS -> if (ampSlot < 0 && clamp == null) null else Units.format(x, "A") + if (y > abs(x) * 0.01 + 1e-6) ", ${Units.format(y, "A")} AC" else ""
+        MeterMode.VDC -> if (x.isNaN()) null else Units.format(if (abs(x) < 1e-6) 0.0 else x, "V"); MeterMode.VAC -> if (y.isNaN()) null else Units.format(if (y < 1e-6) 0.0 else y, "V") } }
     private fun hold(plan: LivePlan, r: LiveReader) { if (r.time > 0) held = r.slot.mapValues { r.now[it.value].toDouble() }.filterValues { it.isFinite() } }
     private fun stop(why: String) { on = false; held = emptyMap(); m.message = why }
     private fun why(log: String): String { val l = log.lowercase(); return when { "singular" in l -> "This circuit has no single answer. Look for a supply that is short-circuited or two supplies joined together"; "timestep" in l || "converge" in l -> "The simulator could not find a way past this moment. Look for a short circuit"; else -> "The simulator stopped: " + (log.lines().lastOrNull { "rror" in it } ?: log.lines().lastOrNull { it.isNotBlank() } ?: "no reason given").trim().take(160) } }
 
-    companion object { val SPEEDS = listOf(1.0 to "Real time", 0.1 to "10 times slower", 0.01 to "100 times slower", 1e-3 to "1,000 times slower", 1e-5 to "100,000 times slower") }
+    companion object { private const val AIR = -2; private const val GROUNDED = -1; private const val RED = 4; const val OPEN = "Open, no connection" }
 }

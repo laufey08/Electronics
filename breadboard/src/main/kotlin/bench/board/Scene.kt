@@ -4,7 +4,7 @@ import bench.model.*
 import kotlin.math.*
 
 /** What can be touched on the bench. */
-sealed interface Thing { data class OfPart(val id: PartId) : Thing; data class OfWire(val id: String) : Thing; data class OfBoard(val id: String) : Thing }
+sealed interface Thing { data class OfProbe(val id: String) : Thing; data class OfPart(val id: PartId) : Thing; data class OfWire(val id: String) : Thing; data class OfBoard(val id: String) : Thing }
 
 /** Everything to be drawn for one thing. */
 class Drawn(val thing: Thing, val pieces: List<Piece>)
@@ -20,16 +20,19 @@ class Scene(private val project: Project, private val lib: PartSource) {
     fun boards() = layout.boards.map { Drawn(Thing.OfBoard(it.id), listOf(boardPiece(it))) }
     fun part(b: BbPart, live: Map<String, Float> = emptyMap(), at: Placer = placer): Drawn? { val part = project.circuit.parts[b.part] ?: return null; val def = lib.of(project.circuit, part) ?: return null; val pose = at.pose(b); return Drawn(Thing.OfPart(b.part), shapeOf(def, part).draw(Look(part, def, at.span(b), live)).map { it.moved(pose) }) }
     fun parts(live: (PartId) -> Map<String, Float> = { emptyMap() }) = layout.parts.mapNotNull { part(it, live(it.part)) }
-    fun path(j: Jumper): List<V3>? { return hang(placer.end(j.a) ?: return null, placer.end(j.b) ?: return null, j.id) }
+    fun path(j: Jumper): List<V3>? { return run(placer.end(j.a) ?: return null, placer.end(j.b) ?: return null, j) }
     fun wires() = layout.jumpers.mapNotNull { j -> path(j)?.let { Drawn(Thing.OfWire(j.id), listOf(wire(it, j.color))) } }
     /** The corners of everything, for a camera that shows it all. */
     fun extent(): Pair<V3, V3> { if (layout.boards.isEmpty() && layout.parts.isEmpty()) return V3(0f, 0f, 0f) to V3(160f, 10f, 55f); var y = 14f; val x = ArrayList<Float>(); val z = ArrayList<Float>()
         for (d in layout.boards) { x += (d.x + d.type.left) * PITCH; x += (d.x + d.type.right) * PITCH; z += (d.y + d.type.back) * PITCH; z += (d.y + d.type.front) * PITCH }
         for (p in layout.parts) { val s = project.circuit.parts[p.part]?.let(placer::shape)?.takeIf { it.legs is Free } ?: continue; val (w, d) = if (p.rot % 2 == 0) s.size.x to s.size.z else s.size.z to s.size.x; y = max(y, s.size.y); x += p.x * PITCH - w / 2; x += p.x * PITCH + w / 2; z += p.y * PITCH - d / 2; z += p.y * PITCH + d / 2 }
         return V3(x.min(), 0f, z.min()) to V3(x.max(), y, z.max()) }
-    fun all() = boards() + parts() + wires()
+    /** A pen that stands in its hole and leans away from the person, so that it hides little. */
+    fun probes() = layout.probes.mapNotNull { p -> placer.end(p.at)?.let { at -> Drawn(Thing.OfProbe(p.id), listOf(Piece("probe-${p.id}", M4.move(at) * M4.turnY(-0.5f - 0.35f * PROBES.keys.indexOf(p.id)) * M4.turnZ(-0.5f)) { val c = PROBES[p.id] ?: 0x888888
+        tin(); lathe(0f to -2f, 0.35f to 0f, 0.5f to 4f, 0f to 4f, steps = 10); plastic(c, 0.4f); lathe(0.9f to 3.6f, 1.9f to 5.5f, 1.9f to 8f, 1.5f to 9f, 1.5f to 24f, 0.9f to 26f, 0f to 26f, steps = 20); plastic(0x1B1C1F); lathe(2.4f to 7.6f, 2.4f to 8.6f, 0f to 8.6f, steps = 20) })) } }
+    fun all() = boards() + parts() + wires() + probes()
 }
-fun wire(path: List<V3>, colour: Int): Piece = Piece("wire-$colour-" + path.first().let { "${it.x},${it.y},${it.z}" } + path.last().let { "-${it.x},${it.y},${it.z}" } + "-${path[path.size / 2].hashCode()}") {
+fun wire(path: List<V3>, colour: Int): Piece = Piece("wire-$colour-" + path.first().let { "${it.x},${it.y},${it.z}" } + path.last().let { "-${it.x},${it.y},${it.z}" } + "-${path.hashCode()}") {
     val n = path.size; tin(); tube(listOf(path[0] - V3(0f, 3f, 0f), path[1] + V3(0f, 0.2f, 0f)), 0.32f); tube(listOf(path[n - 1] - V3(0f, 3f, 0f), path[n - 2] + V3(0f, 0.2f, 0f)), 0.32f); plastic(WIRES[colour.mod(WIRES.size)].second, 0.38f); tube(path.subList(1, n - 1).let { listOf(it.first() - V3(0f, 1f, 0f)) + it + (it.last() - V3(0f, 1f, 0f)) }, 0.62f, 10) }
 
 private fun Mesher.board(b: Board) {

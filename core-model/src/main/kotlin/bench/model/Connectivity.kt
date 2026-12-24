@@ -135,7 +135,7 @@ fun Board.strip(h: Hole): String? {
 const val ON_TABLE = "@"
 fun PartId.post(pad: String) = Hole(ON_TABLE + v, pad, 0)
 /** Without these parts, and without the wires that went to their terminals. */
-fun BreadboardLayout.without(gone: Set<PartId>): BreadboardLayout { val posts = gone.mapTo(HashSet()) { ON_TABLE + it.v }; return copy(parts = parts.filter { it.part !in gone }, jumpers = jumpers.filter { it.a.board !in posts && it.b.board !in posts }) }
+fun BreadboardLayout.without(gone: Set<PartId>): BreadboardLayout { val posts = gone.mapTo(HashSet()) { ON_TABLE + it.v }; return copy(parts = parts.filter { it.part !in gone }, jumpers = jumpers.filter { it.a.board !in posts && it.b.board !in posts }, probes = probes.filter { it.at.board !in posts }) }
 
 /** The package a part has on the bench. A part without one, such as an ideal source, gets its terminals in order. */
 fun PartDefinition.physical(part: Part): PackageMap = packages.firstOrNull { it.id == part.pkg } ?: packages.firstOrNull() ?: PackageMap("BLOCK", terminals.mapIndexed { i, t -> "${i + 1}" to t }.toMap())

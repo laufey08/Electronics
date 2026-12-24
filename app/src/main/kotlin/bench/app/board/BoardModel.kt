@@ -9,36 +9,36 @@ import bench.schematic.SavedPart
 import kotlinx.coroutines.*
 import kotlin.math.*
 
-sealed interface BoardTool { data object Hand : BoardTool; data object Wire : BoardTool; data class Place(val def: PartDefId, val part: PartId? = null, val saved: SavedPart? = null, val rot: Int = 0) : BoardTool; data class Shift(val board: String) : BoardTool }
+sealed interface BoardTool { data object Hand : BoardTool; data object Wire : BoardTool; data class Place(val def: PartDefId, val part: PartId? = null, val saved: SavedPart? = null, val rot: Int = 0) : BoardTool; data class Shift(val board: String) : BoardTool; data class Touch(val probe: String) : BoardTool }
 
 /** Something in the hand: it replaces what is on the bench until it is let go. [why] says what stops it from going there. */
-class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: String? = null, val warn: String? = null, val label: String, val then: (Project) -> Project)
+class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: String? = null, val warn: String? = null, val label: String, /** Shown beside it, such as the pin a wire is about to reach. */ val tag: String? = null, val then: (Project) -> Project)
 
 /** What the breadboard view knows beyond the project. The project, the selected parts and undo belong to [m]. */
-@Stable class BoardModel(val m: EditorModel) {
+@Stable class BoardModel(val m: EditorModel) : Leads {
     val ed = BoardEditor(m.lib)
     var orbit by mutableStateOf(Orbit()); var tool by mutableStateOf<BoardTool>(BoardTool.Hand); private set
     var colour by mutableIntStateOf(3)
     /** The selected wire. */ var wire by mutableStateOf<String?>(null)
-    /** The hole last tapped, to show what it is joined to. */ var hole by mutableStateOf<Hole?>(null)
+    /** The hole last tapped, to show what it is joined to. */ /** The probe that was tapped. */ var probe by mutableStateOf<String?>(null); var hole by mutableStateOf<Hole?>(null)
     /** Where a wire being laid tap by tap starts. */ var from by mutableStateOf<Hole?>(null)
     var held by mutableStateOf<Held?>(null)
     /** The next step of a guided build, shown as a ghost until it is done, by the button or by hand. */
     var guiding by mutableStateOf(false); var step by mutableStateOf<Step?>(null); var building by mutableStateOf(false); private set
     private val builder = Builder(m.lib)
     var fitRequest by mutableIntStateOf(0); var view by mutableStateOf<Triple<String, Float, Float>?>(null)
-    val project get() = m.project
+    override val project get() = m.project
     val placer by derivedStateOf { Placer(project, m.lib) }; val picker by derivedStateOf { Picker(project, m.lib) }
     private val scene by derivedStateOf { Scene(project, m.lib) }; private val still by derivedStateOf { scene.all() }
     /** The corners of everything on the bench. */ val extent get() = scene.extent()
-    /** The simulation of what is plugged in. */ val live = LiveBench(m)
-    /** Pins on the same metal as the tapped hole or wire. */ val joinedRefs by derivedStateOf { val on = joined; project.breadboard.parts.flatMap { b -> val p = project.circuit.parts[b.part] ?: return@flatMap emptyList(); val map = m.lib.of(project.circuit, p)?.physical(p)?.pads ?: return@flatMap emptyList(); b.leads.filter { it.value in on }.mapNotNull { map[it.key] }.distinct().map { PinRef(p.id, it) } } }
+    /** The simulation of what is plugged in. */ override val live = LiveBench(m)
+    /** Pins on the same metal as the tapped hole or wire. */ val joinedRefs by derivedStateOf { (hole ?: jumper?.a)?.let { project.pinsAt(it, m.lib) }.orEmpty() }
     fun path(j: Jumper) = scene.path(j)
     val jumper get() = project.breadboard.jumpers.firstOrNull { it.id == wire }
     /** Selected parts that are on the bench. */
     val parts by derivedStateOf { val s = m.selectedParts.mapTo(HashSet()) { it.id }; project.breadboard.parts.filter { it.part in s } }
     /** Nothing is selected or in use, so the bar above the tools is empty. */
-    val quiet get() = !guiding && tool == BoardTool.Hand && parts.isEmpty() && wire == null && hole == null
+    val quiet get() = probe == null && !guiding && tool == BoardTool.Hand && parts.isEmpty() && wire == null && hole == null
     /** Parts of the schematic that still have to be placed. */
     val waiting by derivedStateOf { project.waiting() }
     /** Every hole that is one piece of metal with the selected hole or wire. */
@@ -53,13 +53,19 @@ class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: S
         val wrong = compareNetlists(p.circuit.intent(), p.breadboard.physicalNets(p.circuit, m.lib), p.breadboard.parts.mapTo(HashSet()) { it.part }).mapNotNull { p.circuit.parts[it.pin.part]?.refDes }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
         return if (wrong == null) "Everything is built" else "Every part is in, but the wiring around $wrong differs from the schematic" }
 
+    override val placing get() = (tool as? BoardTool.Touch)?.probe; override val ask get() = "Tap a hole"
+    override fun where(id: String) = project.probe(id)?.let { project.said(it.at) }
+    override fun pick(id: String?) = choose(if (id == null) BoardTool.Hand else BoardTool.Touch(id)); override fun remove(id: String) = probe(id, null)
+    /** Puts a probe into a hole, or takes it away. */
+    fun probe(id: String, at: Hole?) = m.edit(if (at == null) "Take a probe away" else "Place a probe") { it.probe(id, at) }
+
     fun choose(t: BoardTool) { tool = t; from = null; held = null; if (t != BoardTool.Hand) clear() }
-    fun clear() { wire = null; hole = null; m.selection = emptySet() }
-    fun select(t: Thing?) { clear(); when (t) { is Thing.OfPart -> m.selection = items(t.id); is Thing.OfWire -> wire = t.id; else -> {} } }
+    fun clear() { wire = null; hole = null; probe = null; m.selection = emptySet() }
+    fun select(t: Thing?) { clear(); when (t) { is Thing.OfPart -> m.selection = items(t.id); is Thing.OfWire -> wire = t.id; is Thing.OfProbe -> probe = t.id; else -> {} } }
     private fun items(id: PartId): Set<Item> = project.schematic.symbols.filter { it.part == id }.mapTo(LinkedHashSet<Item>()) { Item.Sym(it.part, it.unit) }.ifEmpty { setOf(Item.Sym(id, 0)) }
 
     /** Everything on the bench right now. [accent] and [danger] are colours without strength. */
-    fun shown(table: Int, accent: Int, danger: Int): List<Shown> { val h = held; val sel = parts.mapTo(HashSet<Thing>()) { Thing.OfPart(it.part) }; wire?.let { sel += Thing.OfWire(it) }; (tool as? BoardTool.Shift)?.let { sel += Thing.OfBoard(it.board) }
+    fun shown(table: Int, accent: Int, danger: Int): List<Shown> { val h = held; val sel = parts.mapTo(HashSet<Thing>()) { Thing.OfPart(it.part) }; wire?.let { sel += Thing.OfWire(it) }; probe?.let { sel += Thing.OfProbe(it) }; (tool as? BoardTool.Shift)?.let { sel += Thing.OfBoard(it.board) }
         return listOf(Shown("table", bench.board.table(table))) + still.filter { h == null || it.thing !in h.hide }.flatMap { s -> val d = (s.thing as? Thing.OfPart)?.id?.let { id -> live.looks[id]?.let { l -> project.breadboard.parts.firstOrNull { it.part == id }?.let { scene.part(it, l) } } } ?: s; val t = if (d.thing !in sel) 0 else if (d.thing is Thing.OfBoard) SOFT or accent else STRONG or accent; d.pieces.mapIndexed { i, p -> Shown(d.thing to i, p, t) } } +
             step?.takeIf { h == null }?.let { s -> Scene(s.project, m.lib).all().filter { it.thing == s.thing }.flatMap { d -> d.pieces.mapIndexed { i, p -> Shown("step$i", p, STRONG or accent) } } }.orEmpty() +
             h?.ghosts.orEmpty().flatMap { d -> d.pieces.mapIndexed { i, p -> Shown(Triple("held", d.thing, i), p, if (h!!.why != null) STRONG or danger else SOFT or accent) } } }
@@ -72,11 +78,28 @@ class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: S
         return hold(q, Placer(q, m.lib).find(part, x, z, t.rot) ?: return null, "Place ${part.refDes}", x, z) }
     private fun hold(q: Project, s: Spot, label: String, x: Float, z: Float): Held { val pl = Placer(q, m.lib); val g = listOfNotNull(Scene(q, m.lib).part(s.part, at = pl)); val y = if (pl.shape(q.circuit.parts.getValue(s.part.part))?.legs is Free) 0f else TOP
         return Held(setOf(Thing.OfPart(s.part.part)), g, V3(x * PITCH, y, z * PITCH), s.why, s.warn, label) { p -> ed.place(p.copy(circuit = q.circuit, models = q.models), s) } }
-    fun bend(id: PartId, pad: String, to: Hole?, p: V3): Held? { val b = project.breadboard.parts.firstOrNull { it.part == id } ?: return null; if (to == null) return null; val s = placer.bend(b, pad, to); return hold(project, s, "Bend a lead", p.x / PITCH, p.z / PITCH).let { Held(it.hide, it.ghosts, p, it.why, it.warn, it.label, it.then) } }
+    fun bend(id: PartId, pad: String, to: Hole?, p: V3): Held? { val b = project.breadboard.parts.firstOrNull { it.part == id } ?: return null; if (to == null) return null; val s = placer.bend(b, pad, to); return hold(project, s, "Bend a lead", p.x / PITCH, p.z / PITCH).let { Held(it.hide, it.ghosts, p, it.why, it.warn, it.label, project.named(to, m.lib), it.then) } }
     /** A wire between a hole and a finger. */
     fun lay(a: Hole, to: Hole?, finger: V3, moving: Jumper? = null, first: Boolean = false): Held { val p = placer.end(a) ?: finger; val q = to?.let(placer::end) ?: finger; val c = moving?.color ?: colour; val id = moving?.id ?: "new"
-        val why = if (to == null) "A wire needs a free hole at both ends" else if (to == a) "Both ends are in the same hole" else null; val ghost = Drawn(Thing.OfWire(id), listOf(wire(if (first) hang(q, p, id) else hang(p, q, id), c)))
-        return Held(setOf(Thing.OfWire(id)), listOf(ghost), q, why, null, if (moving == null) "Lay a wire" else "Move a wire") { pr -> if (moving == null) ed.wire(pr, a, to!!, c) ?: pr else ed.moveEnd(pr, id, first, to!!) } }
+        val why = if (to == null) "There is no free hole here" else if (to == a) "Both ends are in the same hole" else null; val ghost = Drawn(Thing.OfWire(id), listOf(moving.let { m0 -> val j = m0 ?: Jumper(id, a, a, c); wire(if (first) run(q, p, j) else run(p, q, j), c) }))
+        return Held(setOf(Thing.OfWire(id)), listOf(ghost), q, why, null, if (moving == null) "Lay a wire" else "Move a wire", to?.let { project.named(it, m.lib) }) { pr -> if (moving == null) ed.wire(pr, a, to!!, c) ?: pr else ed.moveEnd(pr, id, first, to!!) } }
+    /** Bends a wire where it was taken, toward a finger. */
+    fun bend(j: Jumper, h: Hold, to: Pt): Held { val q = Bench(project.breadboard); val n = j.copy(bends = pull(q.cell(j.a), q.cell(j.b), j.bends, h, to)); val path = scene.path(n).orEmpty()
+        return Held(setOf(Thing.OfWire(j.id)), if (path.isEmpty()) emptyList() else listOf(Drawn(Thing.OfWire(j.id), listOf(wire(path, j.color)))), V3(to.x * PITCH, TOP, to.y * PITCH), null, null, "Bend a wire") { p -> ed.bend(p, j.id, n.bends) } }
+    fun grip(j: Jumper, p: V3): Hold? = bench.board.grip(placer.end(j.a) ?: return null, placer.end(j.b) ?: return null, j.bends, p)
+    /** Square corners, on one side and then on the other. */
+    fun corner() { val j = jumper ?: return; val q = Bench(project.breadboard); val a = (q.cell(j.a) ?: placer.end(j.a)?.let { Cell((it.x / PITCH).roundToInt(), (it.z / PITCH).roundToInt()) }) ?: return; val b = (q.cell(j.b) ?: placer.end(j.b)?.let { Cell((it.x / PITCH).roundToInt(), (it.z / PITCH).roundToInt()) }) ?: return
+        val flat = a.z == b.z; fun around(k: Int) = if (flat) listOf(Pt(a.x, a.z + k), Pt(b.x, b.z + k)) else listOf(Pt(a.x + k, a.z), Pt(b.x + k, b.z))
+        // Ends in one row or column have no corner between them, so the wire goes around, on either side.
+        val (one, two) = if (flat || a.x == b.x) around(3) to around(-3) else listOf(Pt(a.x, b.z)) to listOf(Pt(b.x, a.z)); m.edit("Bend a wire") { ed.bend(it, j.id, if (j.bends == one) two else one) } }
+    fun straighten() { val j = jumper ?: return; m.edit("Straighten a wire") { ed.bend(it, j.id, emptyList()) } }
+    fun raise(mm: Int, group: String) { val j = jumper ?: return; m.edit("Wire height", group) { ed.raise(it, j.id, mm) } }
+    /** A probe in the hand. */
+    fun carry(id: String, to: Hole?, p: V3): Held { val q = to?.let { project.probe(id, it) }; return Held(setOf(Thing.OfProbe(id)), q?.let { x -> Scene(x, m.lib).probes().filter { it.thing == Thing.OfProbe(id) } }.orEmpty(), to?.let(placer::end) ?: p, if (to == null) "Put the probe on a hole or a pin" else null, null, "Move a probe", to?.let { project.named(it, m.lib) }) { x -> x.probe(id, to) } }
+    /** Puts the multimeter across a part: red on its first pin, black on its last. */
+    fun across(id: PartId) { val l = project.breadboard.parts.firstOrNull { it.part == id }?.leads?.values?.toList() ?: return; if (l.size < 2) return; m.edit("Measure a part") { it.probe("RED", l.first()).probe("BLACK", l.last()) }; meterWanted = true; m.showResults = true }
+    /** The next look at the instruments opens the multimeter. */ var meterWanted by mutableStateOf(false)
+
     fun shift(id: String, dx: Int, dz: Int): Held? { val b = project.breadboard.boards.firstOrNull { it.id == id } ?: return null; val q = ed.moveBoard(project, id, b.x + dx, b.y + dz); val n = q?.breadboard?.boards?.first { it.id == id } ?: b.copy(x = b.x + dx, y = b.y + dz)
         return Held(setOf(Thing.OfBoard(id)), listOf(Drawn(Thing.OfBoard(id), listOf(boardPiece(n)))), V3(n.x * PITCH, TOP, n.y * PITCH), if (q == null) "Something is in the way" else null, null, "Move the board") { pr -> ed.moveBoard(pr, id, b.x + dx, b.y + dz) ?: pr } }
 

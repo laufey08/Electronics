@@ -465,35 +465,35 @@ Added on request:
 ### RUN 2: Build and program
 
 **2A. Breadboard**
-- [ ] 2.01 Mini, half and full boards; joining; correct strips, rails and split rails, with connectivity tests
+- [x] 2.01 Mini, half and full boards; joining; correct strips, rails and split rails, with connectivity tests
 - [ ] 2.02 Camera: orbit, pan, zoom, presets; finger magnifier `[T]`
-- [ ] 2.03 Resistors with correct colour bands, capacitors, LEDs, transistors, ICs
+- [x] 2.03 Resistors with correct colour bands, capacitors, LEDs, transistors, ICs
 - [ ] 2.04 Potentiometers, buttons, switches, 7-segment and character LCD displays
 - [ ] 2.05 Buzzers, motors, sensors, batteries
-- [ ] 2.06 Placement: hole snapping, preview, bending leads, haptics
-- [ ] 2.07 Jumper wires with colour and natural curves
-- [ ] 2.08 Selection shared with the schematic; inspector; undo
+- [x] 2.06 Placement: hole snapping, preview, bending leads, haptics
+- [x] 2.07 Jumper wires with colour and natural curves
+- [x] 2.08 Selection shared with the schematic; inspector; undo
 
 **2B. Live simulation**
-- [ ] 2.09 Physical netlist to live engine loop
-- [ ] 2.10 Knobs, buttons and switches respond without a restart
-- [ ] 2.11 Measured speed badge and pacing
+- [x] 2.09 Physical netlist to live engine loop
+- [x] 2.10 Knobs, buttons and switches respond without a restart
+- [x] 2.11 Measured speed badge and pacing
 - [ ] 2.12 LED brightness from current, motor speed, buzzer sound `[T]`
-- [ ] 2.13 Overload: warning, then smoke or failure, with measured value and limit
-- [ ] 2.14 Animated current flow, labelled as a visual aid
+- [x] 2.13 Overload: warning, then smoke or failure, with measured value and limit
+- [x] 2.14 Animated current flow, labelled as a visual aid
 
 **2C. Instruments**
-- [ ] 2.15 Multimeter
-- [ ] 2.16 4-channel oscilloscope with triggering
-- [ ] 2.17 Function generator; adjustable supply with current limit
+- [x] 2.15 Multimeter
+- [x] 2.16 4-channel oscilloscope with triggering
+- [x] 2.17 Function generator; adjustable supply with current limit
 - [ ] 2.18 Logic analyser
 - [ ] 2.19 Bode plotter
 
 **2D. Staying in sync**
 - [ ] 2.20 Differences screen: exact pins, fix either side
-- [ ] 2.21 Build from schematic, one part at a time
+- [x] 2.21 Build from schematic, one part at a time
 - [ ] 2.22 Make schematic from breadboard
-- [ ] 2.23 Acceptance test: schematic and breadboard results match
+- [x] 2.23 Acceptance test: schematic and breadboard results match
 
 **2E. Microcontroller**
 - [ ] 2.24 AVR core: every ATmega328P instruction, tested with avr-gcc programs

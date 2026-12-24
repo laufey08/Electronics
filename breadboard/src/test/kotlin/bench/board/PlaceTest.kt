@@ -29,7 +29,7 @@ class PlaceTest {
     @Test fun `nothing goes into a used hole or under a chip`() {
         val p = bench(Triple("U1", "NE555", "DIP-8"), Triple("R1", "resistor", null), Triple("R2", "resistor", null)).put("U1", 6.5f, 5.5f).put("R1", 15f, 9f)
         val a = p.breadboard.parts.last().leads.values.toSet(); val r2 = p.put("R2", 15f, 9f); assertTrue(r2.breadboard.parts.last().leads.values.none { it in a }, "it takes the nearest free place")
-        assertNull(Placer(r2, lib).open(r2.breadboard.boards[0].cell(a.first()).x.toFloat(), 9f, 0.4f)); assertEquals("Every pin needs a hole of the breadboard", p.spot("R2", 80f, 60f).why)
+        val near = Placer(r2, lib).open(r2.breadboard.boards[0].cell(a.first()).x.toFloat(), 9f, 0.4f)!!; val used = Bench(r2.breadboard); assertTrue(near !in used.used && used.strip(near) == used.strip(a.first()), "a free hole of the same strip"); assertEquals("Every pin needs a hole of the breadboard", p.spot("R2", 80f, 60f).why)
     }
 
     @Test fun `leads bend to another hole, but only so far`() {

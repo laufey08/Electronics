@@ -16,7 +16,7 @@ class Reading(val volts: Double, val amps: Double, val watts: Double)
 
 /** Turns the running simulation into what can be seen on the bench: light, heat, damage. One object lasts as long as the circuit stays the same. */
 class Alive(private val project: Project, private val lib: PartSource, private val plan: LivePlan) {
-    private class Limit(val what: String, val limit: Double, val unit: String, val typical: Boolean, val value: () -> Double)
+    private class Limit(val what: String, val limit: Double, val unit: String, val typical: Boolean, val breaks: Boolean = true, /** Where telling begins, as a part of the limit. */ val from: Double = 1.001, val value: () -> Double)
     private val slot = plan.wanted.withIndex().associate { it.value to it.index }; private val pairs = ArrayList<Pair<Int, Int>>()
     private inner class One(val part: Part, val def: PartDefinition) { val pins = def.terminals.toList(); val node = pins.map { plan.node(PinRef(part.id, it)) }
         /** Slot of a pin's voltage: -1 is ground, -2 is a pin that hangs in the air. */
@@ -37,6 +37,8 @@ class Alive(private val project: Project, private val lib: PartSource, private v
             number("power")?.takeIf { it > 0 }?.let { add(Limit("heat", it, "W", false) { watts() }) } ?: heat(pack, def)?.let { add(Limit("heat", it, "W", true) { watts() }) }
             if (two) number("vmax")?.takeIf { it > 0 }?.let { add(Limit("voltage", it, "V", false) { peak(0, 1) }) }
             number("imax")?.takeIf { it > 0 }?.let { add(Limit("current", it, "A", false) { rms(0) }) }
+            // A supply holds its own limit, so it only tells. Just below it, because the last bit is never quite reached.
+            if (def.fields.any { it.key == "limit" }) add(Limit("is there a short circuit? It gives", number("limit")?.takeIf { it > 0 } ?: LivePlan.BENCH_AMPS.toDouble(), "A", false, false, 0.97) { abs(amps(0)) })
             if (def.id.v in setOf("capacitor_electrolytic", "capacitor_tantalum", "supercapacitor")) add(Limit("voltage the wrong way round", 1.0, "V", true) { mean(1) - mean(0) })
             if (def.category == "LEDs") def.terminals.forEachIndexed { k, _ -> if (k < i.size || two) add(Limit("current", 0.03, "A", true) { if (two) amps(0) else abs(amps(k)) }) }
             if (def.category == "Diodes" && two) diode(pack)?.let { add(Limit("average current", it, "A", true) { abs(amps(0)) }) }
@@ -59,8 +61,8 @@ class Alive(private val project: Project, private val lib: PartSource, private v
     /** Call after every successful poll. Returns the parts that broke just now. */
     fun update(): List<Trouble> { val dt = reader.span; val bad = ArrayList<Trouble>(); val broke = ArrayList<Trouble>(); val out = HashMap<PartId, Map<String, Float>>()
         for (o in all) { val id = o.part.id
-            val worst = o.limits.map { it to it.value() }.filter { (l, x) -> x.isFinite() && x > l.limit * 1.001 }.maxByOrNull { (l, x) -> x / l.limit }?.let { (l, x) -> Trouble(id, o.part.refDes, l.what, x, l.limit, l.unit, l.typical) }
-            val s = strain[id] ?: 0.0; val t = (if (worst != null) s + dt * (worst.over - 1) / 1.5 else s - dt / 5).coerceIn(0.0, 1.0); if (t > 0) strain[id] = t else strain.remove(id)
+            val top = o.limits.map { it to it.value() }.filter { (l, x) -> x.isFinite() && x > l.limit * l.from }.maxByOrNull { (l, x) -> x / l.limit }; val worst = top?.let { (l, x) -> Trouble(id, o.part.refDes, l.what, x, l.limit, l.unit, l.typical) }
+            val s = strain[id] ?: 0.0; val t = (if (worst != null && top.first.breaks) s + dt * (worst.over - 1) / 1.5 else s - dt / 5).coerceIn(0.0, 1.0); if (t > 0) strain[id] = t else strain.remove(id)
             if (worst != null) { bad += worst; if (t >= 1 && s < 1) broke += worst }
             if (o.def.category == "LEDs") out[id] = if (o.pins.size == 2) mapOf("light" to light(id, "", o.amps(0), dt)) else o.pins.withIndex().filter { it.value.v in "RGB" }.associate { (k, p) -> p.v to light(id, p.v, abs(o.amps(k)), dt) } }
         troubles = bad.sortedByDescending { it.over }; if (out != looks) looks = out; return broke }
@@ -71,24 +73,16 @@ class Alive(private val project: Project, private val lib: PartSource, private v
     /** Average voltage of a net, named as in the netlist. */
     fun volts(net: String): Double? = if (net == "0") 0.0 else slot[net]?.let { slow.mean[it] }
 
-    /** Current through every jumper, in the order of the layout, counted from its first end to its second. */
-    fun wires(): FloatArray = FloatArray(flow.size) { j -> flow[j].sumOf { (o, k, x) -> o.amps(k, slow) * x }.toFloat() }
-    /**
-     * Kirchhoff on the bench: what the parts take out of each strip has to arrive through the wires. Where several wires lead to the same place they share, as equal wires do.
-     * Each wire's current is a fixed mix of pin currents, worked out once.
-     */
-    private val flow: List<List<Triple<One, Int, Double>>> by lazy { val l = project.breadboard; val bench = Bench(l); val index = LinkedHashMap<Any, Int>(); fun at(h: Hole) = index.getOrPut(bench.strip(h) ?: h) { index.size }
-        val wires = l.jumpers.map { at(it.a) to at(it.b) }; val joints = ArrayList<Pair<Int, Int>>(); val taken = ArrayList<Triple<One, Int, Int>>() // part, pin, node
-        for (b in l.parts) { val o = byId[b.part] ?: continue; val pads = o.def.physical(o.part).pads; for ((t, p) in b.leads.entries.filter { it.key in pads }.groupBy { pads.getValue(it.key) }) { val k = o.pins.indexOf(t); if (k < 0) continue; val n = p.map { at(it.value) }; taken += Triple(o, k, n[0]); n.drop(1).forEach { joints += n[0] to it } } }
-        val n = index.size; val uf = UnionFind<Int>(); val a = Array(n) { DoubleArray(n) }; for ((x, y) in wires + joints) if (x != y) { a[x][x] += 1.0; a[y][y] += 1.0; a[x][y] -= 1.0; a[y][x] -= 1.0; uf.join(x, y) }
-        // One node of every island is the reference; adding to its diagonal makes the matrix invertible without changing any difference.
-        (0 until n).groupBy { uf.find(it) }.values.forEach { a[it[0]][it[0]] += 1.0 }; val inv = invert(a)
-        wires.map { (x, y) -> if (x == y) emptyList() else taken.mapNotNull { (o, k, m) -> val c = inv[y][m] - inv[x][m]; if (abs(c) < 1e-9) null else Triple(o, k, c) } } }
+    /** Average current into a pin during the last picture. */
+    fun amps(p: PinRef): Double = byId[p.part]?.let { o -> val k = o.pins.indexOf(p.terminal); if (k < 0) 0.0 else o.amps(k) } ?: 0.0
+    /** The signals that add up to the current into a pin, each with its sign, to follow it step by step. */
+    fun signals(p: PinRef): List<Pair<Int, Double>> { val o = byId[p.part] ?: return emptyList(); val k = o.pins.indexOf(p.terminal); return if (k in o.i.indices) listOf(o.i[k] to 1.0) else if (k == o.i.size) o.i.map { it to -1.0 } else emptyList() }
+    /** The same over a longer time, for numbers. */
+    fun steady(p: PinRef): Double = if (slow.time == 0.0) 0.0 else byId[p.part]?.let { o -> val k = o.pins.indexOf(p.terminal); if (k < 0) 0.0 else o.amps(k, slow) } ?: 0.0
+    /** Average voltage of a net during the last picture. */
+    fun glance(net: String): Double? = if (net == "0") 0.0 else slot[net]?.let { reader.mean[it] }
 
     private companion object {
-        fun invert(m: Array<DoubleArray>): Array<DoubleArray> { val n = m.size; val a = Array(n) { m[it].copyOf(2 * n).also { r -> r[n + it] = 1.0 } }
-            for (c in 0 until n) { val p = (c until n).maxBy { abs(a[it][c]) }; val t = a[c]; a[c] = a[p]; a[p] = t; val d = a[c][c]; for (k in c until 2 * n) a[c][k] /= d; for (r in 0 until n) if (r != c) { val f = a[r][c]; if (f != 0.0) for (k in c until 2 * n) a[r][k] -= f * a[c][k] } }
-            return Array(n) { a[it].copyOfRange(n, 2 * n) } }
         /** Heat that common cases get rid of in still air, without a heatsink. */
         fun heat(pack: String, d: PartDefinition): Double? = if (d.category == "Sources") null else when { pack.startsWith("TO-92") -> 0.625; pack.startsWith("TO-220") -> 2.0; pack.startsWith("TO-247") || pack.startsWith("TO-3") -> 3.0; pack.startsWith("SOT-23") -> 0.35; pack.startsWith("DO-35") -> 0.5; pack.startsWith("TO-126") -> 1.25; d.category == "Diodes" && pack.startsWith("DO-41") -> 1.0; Regex("DIP-(\\d+).*").matches(pack) && d.category != "Switches" -> 1.0; pack.startsWith("POT") || pack.startsWith("TRIM") -> 0.25; else -> null }
         fun diode(pack: String): Double? = when { pack.startsWith("DO-35") -> 0.2; pack.startsWith("DO-41") -> 1.0; pack.startsWith("DO-201") -> 3.0; else -> null }

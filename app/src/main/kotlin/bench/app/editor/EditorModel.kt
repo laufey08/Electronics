@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.withLock
 
 sealed interface Tool {
     data object Select : Tool; data object Wire : Tool; data object Bus : Tool; data object Probe : Tool; data object Ground : Tool; data object Net : Tool; data object Power : Tool; data object Text : Tool; data object Port : Tool
+    /** Puts a probe of the instruments on a wire or pin. */ data class Touch(val probe: String) : Tool
     data class Place(val def: PartDefId, val rot: Int = 0, val mirror: Boolean = false, val saved: SavedPart? = null) : Tool
 }
 
@@ -47,6 +48,11 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
     /** Asks the canvas to bring something into view. */
     var lookAt by mutableStateOf<Box?>(null); var fitRequest by mutableIntStateOf(0)
     val findings by derivedStateOf { Erc(s.library).check(project.drawn()) }
+    /** The name of the net every wire of this sheet belongs to. */
+    val netNames: Map<String, String> by derivedStateOf { val n = project.circuit.nets; draw.wireNets(project, sheet).mapNotNull { (w, id) -> n[id]?.let { w to it.name } }.toMap() }
+    /** The schematic with its power on. */ val live by lazy { bench.app.board.LiveBench(this, drawn = true) }
+    /** The instruments stand where the results would. */ var instruments by mutableStateOf(false); /** They open on the multimeter. */ var meterWanted by mutableStateOf(false)
+    val leads by lazy { SheetLeads(this) }
     val junctions by derivedStateOf { draw.junctions(project, sheet) }
 
     // ---- Editing ----
@@ -90,9 +96,13 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
     fun value(id: PartId, key: String, v: String) = edit("Change value", "v:${id.v}:$key") { ed.setValue(it, id, key, v) }
     /** Turns a knob. True when that changed the value. One drag is one undo step. */
     fun turn(id: PartId, dial: Dial, to: Double, gesture: Any = "slide"): Boolean { val v = dial.text(to); if (project.circuit.parts[id]?.values?.get(dial.key) == v) return false
+        // Which way it goes, for the picture. Small steps back, as a finger makes them, count as well.
+        fun now(p: Project) = p.circuit.parts[id]?.let { q -> dial.turn(q.values[dial.key] ?: lib.of(p.circuit, q)?.fields?.firstOrNull { it.key == dial.key }?.default ?: "") } ?: 0.0
+        val way = (dial.turn(v) ?: 0.0).compareTo(now(project)); if (way != 0) turned = Turned(id, way, System.nanoTime() - (turned?.takeIf { it.part == id && it.way == way }?.let { (System.nanoTime() - it.at) % 1_363_636_363L } ?: 0L))
         edit("Turn", "turn:${id.v}:$gesture") { ed.setValue(it, id, dial.key, v) }; follow(); return true }
+    /** What was turned or flipped last. */ var turned by mutableStateOf<Turned?>(null)
     fun lever(id: PartId) = project.circuit.parts[id]?.let { leverOf(lib.of(project.circuit, it), it) }
-    fun flip(id: PartId, l: Lever) { edit("Switch") { ed.setValue(it, id, l.key, l.next(it.circuit.parts.getValue(id))) }; follow() }
+    fun flip(id: PartId, l: Lever) { turned = Turned(id, 0, System.nanoTime()); edit("Switch") { ed.setValue(it, id, l.key, l.next(it.circuit.parts.getValue(id))) }; follow() }
 
     fun part(id: PartId, label: String, group: Any? = null, f: (Part) -> Part) = edit(label, group) { ed.setPart(it, id, f) }
     fun rename(id: PartId, ref: String): String? { val r = ref.trim(); if (!Regex("[A-Za-z][A-Za-z0-9_]*").matches(r)) return "Use a letter followed by letters or digits"
@@ -133,7 +143,9 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
     var problems by mutableStateOf<List<Problem>>(emptyList())
     /** Steady voltages and currents from the last operating point, drawn on the schematic. */
     var readings by mutableStateOf<Done?>(null)
-    var showResults by mutableStateOf(false)
+    /** The panel of results or instruments; each view remembers whether its own is open. */
+    var showResults: Boolean get() = face in open; set(v) { open = if (v) open + face else open - face }
+    private var open by mutableStateOf(emptySet<Face>())
     val wave = WaveState()
     var command by mutableStateOf(start.analyses.firstOrNull()?.command ?: ".tran 10m")
     var spread by mutableStateOf<Spread?>(null)

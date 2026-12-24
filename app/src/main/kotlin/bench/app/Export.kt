@@ -13,10 +13,10 @@ import bench.schematic.*
 import java.io.*
 
 /** Draws on an Android canvas; the screen, PNG and PDF all use it. One grid step is [U] units, so small text keeps its proper spacing. */
-class CanvasPen(private val canvas: Canvas, private val colours: Palette, face: Typeface?, private val minWidth: Float = 0f) : Pen {
+class CanvasPen(private val canvas: Canvas, private val colours: Palette, face: Typeface?, private val minWidth: Float = 0f, /** Draws everything selected in this colour instead. */ private val tint: androidx.compose.ui.graphics.Color? = null) : Pen {
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG); private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; isSubpixelText = true; isLinearText = true }; private val path = Path(); private val arc = RectF()
-    private fun paint(i: Ink, w: Double, f: Boolean) = (if (f) fill else stroke).apply { color = colours.ink(i).toArgb(); if (!f) strokeWidth = maxOf((w * U).toFloat(), minWidth) }
+    private fun paint(i: Ink, w: Double, f: Boolean) = (if (f) fill else stroke).apply { color = (if (i == Ink.SELECTED && tint != null) tint else colours.ink(i)).toArgb(); if (!f) strokeWidth = maxOf((w * U).toFloat(), minWidth) }
     private fun f(v: Double) = (v * U).toFloat()
     override fun line(pts: DoubleArray, ink: Ink, width: Double, fill: Boolean) { val p = paint(ink, width, fill); if (pts.size == 4 && !fill) { canvas.drawLine(f(pts[0]), f(pts[1]), f(pts[2]), f(pts[3]), p); return }
         path.rewind(); path.moveTo(f(pts[0]), f(pts[1])); for (i in 2 until pts.size step 2) path.lineTo(f(pts[i]), f(pts[i + 1])); if (fill) path.close(); canvas.drawPath(path, p) }

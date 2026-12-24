@@ -14,6 +14,7 @@ import bench.app.design.Look
 import bench.sim.*
 import bench.model.*
 import bench.schematic.*
+import kotlinx.coroutines.launch
 import org.junit.*
 import org.junit.runner.RunWith
 import org.robolectric.*
@@ -47,6 +48,23 @@ class BoardTest {
         tap(at(b.placer.end(b.project.breadboard.jumpers[0].a)!!.let { p -> b.placer.end(b.project.breadboard.jumpers[0].b)!!.let { q -> hang(p, q, b.project.breadboard.jumpers[0].id).let { it[it.size / 2] } } })); assertEquals(b.project.breadboard.jumpers[0].id, b.wire)
         val end = b.project.breadboard.jumpers[0].b; drag(at(end), at(end.copy(col = end.col + 1))); assertEquals(end.col + 1, b.project.breadboard.jumpers[0].b.col); b.lift(); assertEquals(0, b.project.breadboard.jumpers.size) }
 
+    @Test fun `a wire goes from pin to pin, bends where it is pulled and its ends move`() { open(); b.board(BoardType.HALF); rule.waitForIdle(); val chip = put("NE555", 8f, 5.5f); val r = put("resistor", 18f, 9f); fun leads(id: PartId) = b.project.breadboard.parts.first { it.part == id }.leads
+        val pin = leads(chip).getValue("3"); val end = leads(r).values.last(); b.choose(BoardTool.Wire); drag(at(pin), at(end)); assertNull(m.message); val w = b.project.breadboard.jumpers.single(); fun wire() = b.project.breadboard.jumpers.single()
+        val at = bench.board.Bench(b.project.breadboard); assertEquals(at.strip(pin), at.strip(w.a)); assertEquals(at.strip(end), at.strip(w.b)); assertTrue(b.project.breadboard.physicalNets(b.project.circuit, m.lib).nets.values.any { n -> n.map { it.part }.toSet() == setOf(chip, r) })
+        // The other way: tap both pins.
+        m.undo(); rule.waitForIdle(); tap(at(pin)); val from = b.from; tap(at(end)); assertEquals(1, b.project.breadboard.jumpers.size, "from $from says ${m.message}"); b.choose(BoardTool.Hand); rule.waitForIdle()
+        fun middle() = b.path(wire())!!.let { at(it[it.size / 2]) }
+        val was = b.orbit; drag(middle(), middle() + Offset(0f, 90f)); assertEquals(was, b.orbit, "the camera stays"); assertEquals(1, wire().bends.size, "${m.message}"); assertEquals(wire().id, b.wire); val bend = wire().bends[0]; assertEquals(w.a, wire().a)
+        // The same bend again moves it, it does not make another one.
+        val p = at(V3(bend.x * PITCH, TOP + wire().height, bend.y * PITCH)); drag(p, p + Offset(60f, 0f)); assertEquals(1, wire().bends.size); assertTrue(wire().bends[0].x > bend.x); b.corner(); val c = wire().bends; assertTrue(c.isNotEmpty()); b.corner(); assertNotEquals(c, wire().bends); b.straighten(); assertEquals(emptyList(), wire().bends)
+        // Its end, without selecting the wire first.
+        b.clear(); rule.waitForIdle(); val e = wire().b; drag(at(e), at(e.copy(col = e.col + 2))); assertEquals(e.col + 2, wire().b.col) }
+
+    @Test fun `a second tap picks the pin, a wire starts there, and probes move by hand`() { open(); b.board(BoardType.HALF); rule.waitForIdle(); val chip = put("NE555", 8f, 5.5f); val pin = b.project.breadboard.parts.single().leads.getValue("3"); val z = b.placer.where(b.project.breadboard.parts.single())
+        b.clear(); rule.waitForIdle(); tap(at(V3(z.x * PITCH, TOP + 3f, z.z * PITCH))); assertEquals(chip, b.parts.single().part); tap(at(pin)); assertEquals(pin, b.hole); assertEquals(listOf("U1 OUT"), b.joinedPins); assertTrue("U1 pin 3 (OUT)" in b.project.named(pin, m.lib))
+        val far = hole("b", 25); drag(at(pin), at(far)); assertEquals(far, b.project.breadboard.jumpers.single().b, m.message); assertEquals("U1 pin 3 (OUT)", b.project.beside(b.project.breadboard.jumpers.single().a, m.lib).single().let { b.project.said(it, m.lib) })
+        b.across(chip); assertNotNull(b.project.probe("RED")); assertTrue(m.showResults); b.clear(); rule.waitForIdle(); val red = b.placer.end(b.project.probe("RED")!!.at)!!; val top = Scene(b.project, m.lib).probes().first { it.thing == Thing.OfProbe("RED") }.pieces[0].at.point(V3(0f, 18f, 0f)); val o = at(top); assertEquals(Thing.OfProbe("RED"), b.picker.thing(b.orbit.ray(o.x, o.y), 1f)); drag(o, at(pin)); assertEquals(pin, b.project.probe("RED")!!.at, "from $red") }
+
     @Test fun `what does not fit is refused and stays where it was`() { open(); b.board(BoardType.HALF); rule.waitForIdle(); val chip = put("NE555", 8f, 5.5f); val before = m.project; assertEquals(8, before.breadboard.parts.single().leads.size)
         val c = b.placer.where(before.breadboard.parts.single()); val o = at(V3(c.x * PITCH, TOP + 3f, c.z * PITCH)); drag(o, o + (at(hole("c", 9)) - at(hole("c", 1))) * 6f); assertSame(before, m.project); assertNotNull(m.message); m.message = null
         b.choose(BoardTool.Place(PartDefId("transformer"))); tap(at(V3(20 * PITCH, TOP, 6 * PITCH))); assertTrue("beside the board" in m.message!!, m.message); assertEquals(setOf(chip), m.project.circuit.parts.keys) }
@@ -76,6 +94,18 @@ class BoardTest {
         m.value(r3, "value", "4.7"); wait(20, "a warning") { l.troubles.any { it.part == led } }; wait(60, "it burns out") { led in l.broken }; assertTrue("30 mA" in m.message!!, m.message); wait(20, "no current") { l.running && (l.looks[led]?.get("light") ?: 0f) == 0f }
         m.value(r3, "value", "330"); l.replace(led); seen.clear(); wait(30, "it lights again") { (l.looks[led]?.get("light") ?: 0f) > 0.4f }
         l.power(); wait(10, "it is dark") { l.looks.isEmpty() && !l.running }; rule.mainClock.autoAdvance = true }
+
+    @Test fun `scope and multimeter read the blinker, and ohms works with the power off`() { open(Examples.all.first { it.id == "blink" }.build(engineLibrary())); kotlinx.coroutines.runBlocking { b.buildAll() }; rule.waitForIdle(); val l = b.live; val p = m.project; val u1 = p.circuit.parts.values.first { it.refDes == "U1" }; val r3 = p.circuit.parts.values.first { it.refDes == "R3" }
+        fun wait(s: Int, what: String, ok: () -> Boolean) { val end = System.nanoTime() + s * 1_000_000_000L; while (!ok()) { assertTrue(System.nanoTime() < end, "$what; meter=${l.meter} ${l.set} says ${m.message}"); rule.mainClock.advanceTimeByFrame(); org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(5) } }
+        val chip = p.breadboard.parts.first { it.part == u1.id }.leads; val res = p.breadboard.parts.first { it.part == r3.id }.leads
+        // The probe tool, by hand.
+        b.choose(BoardTool.Touch("CH1")); tap(at(chip.getValue("3"))); assertEquals(chip.getValue("3"), m.project.probe("CH1")?.at); assertEquals(BoardTool.Hand, b.tool)
+        b.probe("CH2", chip.getValue("6")); b.probe("RED", chip.getValue("8")); b.probe("BLACK", chip.getValue("1"))
+        rule.mainClock.autoAdvance = false; l.set = l.set.copy(time = 0.05, level = 2.0); l.power(); wait(40, "a picture") { l.capture?.triggered == true && l.capture!!.v[1] != null }; val q = Scope.measure(l.capture!!, 0)!!; assertEquals(6.9, q.hertz, 0.5); assertTrue(q.high > 3)
+        wait(20, "5 V") { l.meter == "5 V" }; l.auto(); assertTrue(l.set.time in 0.02..0.1, "${l.set}")
+        // Current through the LED: the meter takes the place of the resistor's connection.
+        l.power(); wait(5, "off") { !l.running }; l.meterMode = MeterMode.OHMS; b.probe("RED", res.getValue("1")); b.probe("BLACK", res.getValue("2")); val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch { l.measureOhms(m.project) }; wait(20, "ohms") { job.isCompleted }; assertEquals("330 Ω", l.meter)
+        l.meterMode = MeterMode.AMPS; l.power(); wait(40, "current past the resistor") { l.meter?.contains("A") == true && l.troubles.any { it.unit == "A" } }; rule.mainClock.autoAdvance = true }
 
     private fun engineLibrary() = Services(ApplicationProvider.getApplicationContext(), engine).library
     companion object { private val engine by lazy { HostEngine() } }

@@ -36,7 +36,25 @@ data class Place(val dock: Dock = Dock.BOTTOM, val x: Float = 0.02f, val y: Floa
         return if (d == null || n.size != 6) Place() else Place(d, n[0], n[1], n[2], n[3], n[4], n[5]) } }
 }
 
+/** How a running circuit is shown, on the schematic and on the breadboard alike. */
+data class LiveLook(val flow: Boolean = true, /** Follow the electrons, from minus to plus, instead of the usual direction. */ val electrons: Boolean = false, val arrows: Boolean = true, val pace: Float = 1f, /** Colour the wires of the schematic by their voltage. */ val volts: Boolean = false, /** Light, turning and glowing parts. */ val parts: Boolean = true, val names: Boolean = false) {
+    fun save() = listOf(flow, electrons, arrows, pace, volts, parts, names).joinToString(";")
+    companion object { fun load(t: String?): LiveLook { val p = t?.split(";")?.takeIf { it.size == 7 } ?: return LiveLook(); return LiveLook(p[0] == "true", p[1] == "true", p[2] == "true", p[3].toFloatOrNull()?.takeIf { it in 0.1f..5.01f } ?: 1f, p[4] == "true", p[5] == "true", p[6] == "true") } }
+}
+
+/** How a circuit runs when nothing in particular is being analysed. The same for both views, and remembered. */
+data class RunSetup(/** Simulated seconds per second. */ val speed: Double = 1.0, /** Begin as if the power had been on for long, instead of from 0 V. */ val settled: Boolean = false, /** Pause by itself after this much simulated time; 0 never does. */ val until: Double = 0.0, /** Step length against the usual one. */ val steps: Double = 1.0, val burn: Boolean = true) {
+    fun save() = listOf(speed, settled, until, steps, burn).joinToString(";")
+    companion object { const val SLOWEST = 1e-7; const val FASTEST = 100.0
+        fun load(t: String?): RunSetup { val p = t?.split(";")?.takeIf { it.size == 5 } ?: return RunSetup(); fun n(i: Int, r: ClosedFloatingPointRange<Double>, or: Double) = p[i].toDoubleOrNull()?.takeIf { it in r } ?: or
+            return RunSetup(n(0, SLOWEST..FASTEST, 1.0), p[1] == "true", n(2, 0.0..1e6, 0.0), n(3, 0.01..10.0, 1.0), p[4] == "true") } }
+}
+
 class Settings(private val context: Context) {
+    private val runs = stringPreferencesKey("run"); val run = context.store.data.map { RunSetup.load(it[runs]) }
+    suspend fun setRun(r: RunSetup) { context.store.edit { it[runs] = r.save() } }
+    private val moves = stringPreferencesKey("motion"); val motion = context.store.data.map { LiveLook.load(it[moves]) }
+    suspend fun setMotion(m: LiveLook) { context.store.edit { it[moves] = m.save() } }
     private val theme = stringPreferencesKey("theme"); private val scale = floatPreferencesKey("textScale"); private val still = booleanPreferencesKey("reduceMotion"); private val haptics = booleanPreferencesKey("haptics"); private val colours = stringPreferencesKey("colours")
     private val fav = stringSetPreferencesKey("favourites"); private val recent = stringPreferencesKey("recent"); private val folders = stringSetPreferencesKey("folders")
     val look = context.store.data.map { Look(ThemeChoice.entries.firstOrNull { t -> t.name == it[theme] } ?: ThemeChoice.SYSTEM, it[scale] ?: 1f, it[still] ?: false, it[haptics] ?: true, Colours.load(it[colours])) }
