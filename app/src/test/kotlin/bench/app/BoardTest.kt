@@ -61,6 +61,9 @@ class BoardTest {
         val was = b.orbit; drag(middle(), middle() + Offset(0f, 90f)); assertEquals(was, b.orbit, "the camera stays"); assertEquals(1, wire().bends.size, "${m.message}"); assertEquals(wire().id, b.wire); val bend = wire().bends[0]; assertEquals(w.a, wire().a)
         // The same bend again moves it, it does not make another one.
         val p = at(V3(bend.x * PITCH, TOP + wire().height, bend.y * PITCH)); drag(p, p + Offset(60f, 0f)); assertEquals(1, wire().bends.size); assertTrue(wire().bends[0].x > bend.x); b.corner(); val c = wire().bends; assertTrue(c.isNotEmpty()); b.corner(); assertNotEquals(c, wire().bends); b.straighten(); assertEquals(emptyList(), wire().bends)
+        // Along one line only: up, then along the numbers.
+        b.axis = Axis.HEIGHT; drag(middle(), middle() + Offset(0f, -80f)); val up = wire(); assertTrue(up.height > w.height, "raised to ${up.height}, ${m.message}"); assertEquals(1, up.bends.size); drag(middle(), middle() + Offset(0f, -40f)); assertEquals(up.bends, wire().bends); assertTrue(wire().height > up.height)
+        b.axis = Axis.ALONG; val q = wire(); val g = b.path(q)!!.let { l -> at(V3(q.bends[0].x * PITCH, l.maxOf { it.y }, q.bends[0].y * PITCH)) }; drag(g, g + Offset(70f, 60f)); assertEquals(q.height, wire().height); assertEquals(q.bends[0].y, wire().bends[0].y); assertNotEquals(q.bends[0].x, wire().bends[0].x); b.axis = Axis.FREE; b.straighten()
         // Its end, without selecting the wire first.
         b.clear(); rule.waitForIdle(); val e = wire().b; drag(at(e), at(e.copy(col = e.col + 2))); assertEquals(e.col + 2, wire().b.col) }
 

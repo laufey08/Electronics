@@ -11,6 +11,16 @@ fun route(a: V3, b: V3, bends: List<Pt>, height: Float, p: V3 = a + V3(0f, 1.6f,
         for (k in 0..5) { val t = k / 5f; val w = 1 - t; out += s * (w * w) + p * (2 * w * t) + e * (t * t) } }
     out += corners.last(); out += b; return out }
 
+/** Which way a wire may be bent: anywhere over the board at its height, or along one line only. */
+enum class Axis(val way: V3?) { FREE(null), ALONG(V3(1f, 0f, 0f)), ACROSS(V3(0f, 0f, 1f)), HEIGHT(V3(0f, 1f, 0f)) }
+/** Where a point that was taken at [at] has gone, after the finger moved from one ray to another. Only the difference counts, so nothing jumps when it is taken a little beside its middle. */
+fun pulled(at: V3, from: Ray, to: Ray, axis: Axis): V3 { val u = axis.way ?: return (to.plane(at.y) ?: return at) - (from.plane(at.y) ?: return at) + at
+    /** The place on the line that is nearest to a ray. Along a line that points at the eye nothing can be aimed at. */
+    fun on(r: Ray): Float? { val w = r.from - at; val c = u dot r.dir; val d = 1 - c * c; return if (d < 0.03f) null else ((w dot u) - (w dot r.dir) * c) / d }
+    return at + u * ((on(to) ?: return at) - (on(from) ?: return at)) }
+/** The point of a wire that is nearest to a ray. */
+fun List<V3>.under(r: Ray): V3 = zipWithNext().flatMap { (a, b) -> (0..4).map { lerp(a, b, it / 4f) } }.minBy { p -> (p - r.at(((p - r.from) dot r.dir).coerceAtLeast(0f))).length }
+
 /** Where along a wire a finger took hold: the bend that is there, or the place in the list for a new one. */
 class Hold(val at: Int, val fresh: Boolean)
 fun grip(a: V3, b: V3, bends: List<Pt>, p: V3): Hold { val q = listOf(a) + bends.map { V3(it.x * PITCH, 0f, it.y * PITCH) } + b; fun flat(x: V3, y: V3) = hypot(x.x - y.x, x.z - y.z)

@@ -38,6 +38,10 @@ class BoardEditor(private val lib: PartSource) {
     fun lift(p: Project, id: PartId): Project { val q = p.bb { it.without(setOf(id)) }
         return if (p.schematic.symbols.any { it.part == id }) q else q.copy(circuit = q.circuit.copy(parts = q.circuit.parts - id)) }
 
+    /** Some bodies have changed since the first versions, such as the Arduino, which used to be plugged in like a chip. Such a part is put down again nearby, or beside the board. */
+    fun refit(p: Project): Project = Placer(p, lib).let { old -> p.breadboard.parts.filter { !old.fits(it) }.fold(p) { q, b -> val part = q.circuit.parts.getValue(b.part); val at = old.where(b); val r = q.bb { it.without(setOf(b.part)) }; val pl = Placer(r, lib)
+        val s = pl.find(part, at.x, at.z, at.rot, 8)?.takeIf { it.ok } ?: pl.table(part).takeIf { pl.shape(part)?.legs is Free }; if (s == null) lift(q, b.part) else place(r, Spot(s.part.copy(locked = b.locked))) } }
+
     /** Another package has other pins: the part is put down again in the same place, or comes off when it no longer fits. */
     fun repack(p: Project, id: PartId, pkg: String): Project { val part = p.circuit.parts.getValue(id).copy(pkg = pkg); val q = p.copy(circuit = p.circuit.copy(parts = p.circuit.parts + (id to part))); val b = p.breadboard.parts.firstOrNull { it.part == id } ?: return q; val at = Placer(p, lib).where(b)
         val s = Placer(q, lib).find(part, at.x, at.z, at.rot) ?: return q; return if (s.ok) q.bb { l -> l.without(setOf(id)).let { it.copy(parts = it.parts + s.part.copy(locked = b.locked)) } } else q.bb { it.without(setOf(id)) } }

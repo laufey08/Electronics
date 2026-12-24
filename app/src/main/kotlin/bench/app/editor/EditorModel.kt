@@ -33,7 +33,7 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val ed get() = s.editor; val lib get() = s.library; val draw get() = s.drawing
     // Drawings from before 0.2.1 have wires that run on past a junction; tidying splits them there.
-    private val history = History(start.circuit.sheets.keys.fold(start, s.editor::tidy).withNets(s.library))
+    private val history = History(start.circuit.sheets.keys.fold(start, s.editor::tidy).withNets(s.library).let(bench.board.BoardEditor(s.library)::refit))
     var project by mutableStateOf(history.now); private set
     var undoLabel by mutableStateOf<String?>(null); private set
     var redoLabel by mutableStateOf<String?>(null); private set

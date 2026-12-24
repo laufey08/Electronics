@@ -107,9 +107,12 @@ class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: S
     fun lay(a: Hole, to: Hole?, finger: V3, moving: Jumper? = null, first: Boolean = false): Held { val p = placer.end(a) ?: finger; val q = to?.let(placer::end) ?: finger; val c = moving?.color ?: colour; val id = moving?.id ?: "new"
         val why = if (to == null) "There is no free hole here" else if (to == a) "Both ends are in the same hole" else null; val ghost = Drawn(Thing.OfWire(id), listOf(moving.let { m0 -> val j = m0 ?: Jumper(id, a, a, c); wire(if (first) scene.run(q, p, j) else scene.run(p, q, j), c) }))
         return Held(setOf(Thing.OfWire(id)), listOf(ghost), q, why, null, if (moving == null) "Lay a wire" else "Move a wire", to?.let { project.named(it, m.lib) }) { pr -> if (moving == null) ed.wire(pr, a, to!!, c) ?: pr else ed.moveEnd(pr, id, first, to!!) } }
-    /** Bends a wire where it was taken, toward a finger. */
-    fun bend(j: Jumper, h: Hold, to: Pt): Held { val q = Bench(project.breadboard); val n = j.copy(bends = pull(q.cell(j.a), q.cell(j.b), j.bends, h, to)); val path = scene.path(n).orEmpty()
-        return Held(setOf(Thing.OfWire(j.id)), if (path.isEmpty()) emptyList() else listOf(Drawn(Thing.OfWire(j.id), listOf(wire(path, j.color)))), V3(to.x * PITCH, TOP, to.y * PITCH), null, null, "Bend a wire") { p -> ed.bend(p, j.id, n.bends) } }
+    /** Which way a wire gives when it is pulled. */ var axis by mutableStateOf(Axis.FREE)
+    /** Bends a wire where it was taken: to a hole's place seen from above, and to a height over the board. */
+    fun bend(j: Jumper, h: Hold, p: V3): Held { val q = Bench(project.breadboard); val to = Pt((p.x / PITCH).roundToInt(), (p.z / PITCH).roundToInt()); val up = (p.y - TOP).roundToInt().coerceIn(1, 40)
+        // Raising a wire leaves its course alone.
+        val n = j.copy(bends = if (axis == Axis.HEIGHT) j.bends.ifEmpty { listOf(to) } else if (axis != Axis.FREE && !h.fresh) j.bends.toMutableList().also { it[h.at] = to } else pull(q.cell(j.a), q.cell(j.b), j.bends, h, to), height = up); val path = scene.path(n).orEmpty()
+        return Held(setOf(Thing.OfWire(j.id)), if (path.isEmpty()) emptyList() else listOf(Drawn(Thing.OfWire(j.id), listOf(wire(path, j.color)))), p, null, null, "Bend a wire", if (axis == Axis.HEIGHT) "$up mm above the board" else null) { x -> ed.raise(ed.bend(x, j.id, n.bends), j.id, n.height) } }
     fun grip(j: Jumper, p: V3): Hold? = bench.board.grip(placer.end(j.a) ?: return null, placer.end(j.b) ?: return null, j.bends, p)
     /** Square corners, on one side and then on the other. */
     fun corner() { val j = jumper ?: return; val q = Bench(project.breadboard); val a = (q.cell(j.a) ?: placer.end(j.a)?.let { Cell((it.x / PITCH).roundToInt(), (it.z / PITCH).roundToInt()) }) ?: return; val b = (q.cell(j.b) ?: placer.end(j.b)?.let { Cell((it.x / PITCH).roundToInt(), (it.z / PITCH).roundToInt()) }) ?: return

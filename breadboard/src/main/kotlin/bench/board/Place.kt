@@ -48,6 +48,12 @@ class Placer(private val project: Project, private val lib: PartSource) {
             is Bent -> { val e = keep ?: Cell(l.span, 0).turned(rot); return search(part, names, x - e.x / 2f, z - e.z / 2f, reach, taken, hidden) { c -> listOf(c, c + e) to emptyList() } }
         }
     }
+    /** Room on the table behind the boards for something too big to plug in. */
+    fun table(part: Part): Spot? { val boards = layout.boards; if (boards.isEmpty()) return find(part, 0f, 0f, 0)?.takeIf { it.ok }; val s = shape(part) ?: return null; val mid = (boards.minOf { it.x + it.type.left } + boards.maxOf { it.x + it.type.right }) / 2; val back = boards.minOf { it.y + it.type.back }; val far = (boards.maxOf { it.x + it.type.right } - mid + s.size.x / PITCH).toInt()
+        for (row in 0..12) for (k in 0..2 * far) find(part, mid + (k + 1) / 2 * if (k % 2 == 0) 1 else -1, back - 3 - s.size.z / 2 / PITCH - row * 6, 0)?.takeIf { it.ok }?.let { return it }; return null }
+    /** Whether the pins of a part are where its body has them. */
+    fun fits(b: BbPart): Boolean { val s = circuit.parts[b.part]?.let(::shape) ?: return true; val on = b.leads.values.all { it.board.startsWith(ON_TABLE) }; return when (val l = s.legs) { is Free -> on; is Bent -> !on; is Fixed -> { val c = b.leads.values.map { bench.cell(it) ?: return false }; c.size == l.pins.size && (0..3).any { r -> l.pins.indices.all { (l.pins[it] - l.pins[0]).turned(r) == c[it] - c[0] } } } } }
+
     private fun search(part: Part, names: List<String>, x: Float, z: Float, reach: Int, taken: Set<Hole>, hidden: Set<Cell>, at: (Cell) -> Pair<List<Cell>, List<Cell>>): Spot {
         val near = Cell(x.roundToInt(), z.roundToInt()); var best: List<Hole>? = null; var far = Float.MAX_VALUE; var why = "Every pin needs a hole of the breadboard"
         val takenCells = taken.mapNotNullTo(HashSet()) { bench.cell(it) }

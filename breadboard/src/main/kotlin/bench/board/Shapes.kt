@@ -114,16 +114,16 @@ private fun power(n: Int, w: Float, h: Float, tab: Float, pitchMm: Float, zig: B
         plastic(); box(w, 4.4f, 4.4f + h, 3.4f, 0.35f, x = m, z = z + 0.6f); plastic(0xC2C4C7); at(M4.move(m, 4.4f + h * 0.55f, z + 2.32f) * M4.turnX(PI_F / 2)) { text(t, 1.5f, fit = w * 0.8f) } }) } }
 
 fun dipPins(n: Int, wide: Int) = List(n) { if (it < n / 2) Cell(it, 0) else Cell(n - 1 - it, -wide) }
-private fun hidden(n: Int, wide: Int) = (1 until wide).flatMap { z -> (0 until n / 2).map { Cell(it, -z) } }
+internal fun under(n: Int, wide: Int) = (1 until wide).flatMap { z -> (0 until n / 2).map { Cell(it, -z) } }
 private fun dip(n: Int, wide: Int = 3, only: List<Int>? = null, notch: Boolean = true) = dipPins(n, wide).let { all -> val pins = only?.map { all[it - 1] } ?: all; val w = wide * PITCH; val mx = (n / 2 - 1) * PITCH / 2; val long = n / 2 * PITCH - 0.4f
-    Shape(Fixed(pins), V3(long, 4.6f, w + 1), V3(mx, 0f, -w / 2), hidden(n, wide)) { val t = label; listOf(Piece("dip$n-$wide-${only != null}-$notch-$t") {
+    Shape(Fixed(pins), V3(long, 4.6f, w + 1), V3(mx, 0f, -w / 2), under(n, wide)) { val t = label; listOf(Piece("dip$n-$wide-${only != null}-$notch-$t") {
         tin(); for (c in pins) { val front = c.z == 0; val x = c.x * PITCH; val z = c.z * PITCH; val s = if (front) 1 else -1; box(1.45f, 0.9f, 2.5f, 0.28f, x = x, z = z); box(0.5f, -3f, 0.9f, 0.28f, x = x, z = z); box(1.45f, 2.25f, 2.5f, 0.75f, x = x, z = z - s * 0.4f) }
         plastic(BLACK, 0.55f); val d = w - 1.2f; box(long, 0.6f, 2.3f, d, x = mx, z = -w / 2); box(long, 2.3f, 4.2f, d, 0.35f, x = mx, z = -w / 2)
         plastic(0x0C0C0E, 0.8f); if (notch) at(mx - long / 2 + 0.33f, 4.21f, -w / 2) { prism((0..10).map { val a = PI_F / 2 - PI_F * it / 10; 1.1f * cos(a) to 1.1f * sin(a) }.reversed(), 0f, 0.01f) }; at(0f, 4.21f, -w / 2 + d / 2 - 1.2f) { cylinder(0.5f, 0f, 0.01f) }
         plastic(0xBFC1C4); text(t, 1.7f, mx + 0.6f, 4.23f, -w / 2, fit = long - 4f) }) } }
 /** Surface-mount chips are tried out on an adapter board with ordinary pins. The pin numbers stay the same. */
 private fun adapter(n: Int, chip: String) = if (n <= 5 && n % 2 == 1 || n <= 3) Shape(inline(n), V3(n * PITCH, 4f, 8f), V3((n - 1) * PITCH / 2, 0f, -2f), (1..2).flatMap { z -> List(n) { Cell(it, -z) } }) { val m = (n - 1) * PITCH / 2; val t = label; listOf(Piece("sip-$n-$t") { carrier(List(n) { Cell(it, 0) }, n * PITCH, 8.6f, m, -2.4f); plastic(); box(4.6f, 2.6f, 4f, 2.6f, 0.15f, x = m, z = -3.4f); tin(); for (k in 0 until n) box(0.5f, 2.6f, 2.9f, 1f, x = m + (k - (n - 1) / 2f) * 4f / n, z = -1.7f); plastic(0xBFC1C4); text(t, 0.9f, m, 4.02f, -3.4f, fit = 4f) }) }
-else dipPins(n, 3).let { pins -> val m = (n / 2 - 1) * PITCH / 2; Shape(Fixed(pins), V3(n / 2 * PITCH, 4f, 10f), V3(m, 0f, -3.81f), hidden(n, 3)) { val t = label; listOf(Piece("adp$n-$t") { carrier(pins, n / 2 * PITCH, 10.2f, m, -3.81f); val l = min(n / 2 * 1.27f, n / 2 * PITCH - 1.5f); plastic(); box(l, 2.6f, 4.2f, 3.9f, 0.2f, x = m, z = -3.81f); tin(); for (c in pins) box(0.42f, 2.6f, 2.95f, 1f, x = m + (c.x * PITCH - m) * l / (n / 2 * PITCH), z = if (c.z == 0) -1.5f else -6.1f); plastic(0xBFC1C4); text(t, 1.1f, m, 4.22f, -3.81f, fit = l * 0.85f) }) } }
+else dipPins(n, 3).let { pins -> val m = (n / 2 - 1) * PITCH / 2; Shape(Fixed(pins), V3(n / 2 * PITCH, 4f, 10f), V3(m, 0f, -3.81f), under(n, 3)) { val t = label; listOf(Piece("adp$n-$t") { carrier(pins, n / 2 * PITCH, 10.2f, m, -3.81f); val l = min(n / 2 * 1.27f, n / 2 * PITCH - 1.5f); plastic(); box(l, 2.6f, 4.2f, 3.9f, 0.2f, x = m, z = -3.81f); tin(); for (c in pins) box(0.42f, 2.6f, 2.95f, 1f, x = m + (c.x * PITCH - m) * l / (n / 2 * PITCH), z = if (c.z == 0) -1.5f else -6.1f); plastic(0xBFC1C4); text(t, 1.1f, m, 4.22f, -3.81f, fit = l * 0.85f) }) } }
 /** A small green or blue board on pin headers, with gold rings around the pins. */
 internal fun Mesher.carrier(pins: List<Cell>, w: Float, d: Float, x: Float, z: Float, c: Int = 0x1F4E8C, lift: Float = 1f) {
     plastic(0x2C2D31); for (p in pins) box(2.4f, 0f, lift, 2.4f, x = p.x * PITCH, z = p.z * PITCH); plastic(c, 0.35f); rounded(w, lift, lift + 1.6f, d, 0.6f, 0.05f, x, z)
@@ -196,12 +196,12 @@ private fun console(def: PartDefinition): Shape { val wave = def.id.v in oneShot
 private fun block(n: Int): Shape { val even = n + n % 2; val pins = if (n <= 3) List(n) { Cell(it, 0) } else dipPins(even, 3).let { p -> List(n) { p[it] } }
     if (n > 40) return Shape(Free(List(n) { V3((it % (n / 2 + 1) - n / 4f) * PITCH, 4f, if (it <= n / 2) 8f else -8f) }), V3(n / 2 * PITCH + 4, 5f, 20f)) { listOf(Piece("bigblock$n-$label") { plastic(0x40464F); box(n / 2 * PITCH + 4, 0f, 3f, 20f, 0.4f); plastic(WHITE); text(label, 4f, 0f, 3.02f) ; for (p in (shapeOf(def, part).legs as Free).posts) post(p) }) }
     val w = (pins.maxOf { it.x } + 1) * PITCH; val m = pins.maxOf { it.x } * PITCH / 2; val wide = n > 3; val z = if (wide) -3.81f else 0f; val d = if (wide) 9.6f else 4.5f
-    return Shape(Fixed(pins), V3(w, 7f, d), V3(m, 0f, z), if (wide) hidden(even, 3) else emptyList()) { val t = label; listOf(Piece("block$n-$t") { pins(pins, 1f); plastic(0x3E5C76, 0.5f); rounded(w, 0.6f, 6.4f, d, 0.9f, 0.4f, m, z); plastic(WHITE); text(t, 2f, m, 6.42f, z, w * 0.82f) }) } }
+    return Shape(Fixed(pins), V3(w, 7f, d), V3(m, 0f, z), if (wide) under(even, 3) else emptyList()) { val t = label; listOf(Piece("block$n-$t") { pins(pins, 1f); plastic(0x3E5C76, 0.5f); rounded(w, 0.6f, 6.4f, d, 0.9f, 0.4f, m, z); plastic(WHITE); text(t, 2f, m, 6.42f, z, w * 0.82f) }) } }
 
 private val dipName = Regex("DIP-(\\d+)(N|W)?"); private val smallOutline = Regex("(SO|TSSOP|SSOP|MSOP|QFN|LQFP|TQFP|DFN|TO-263|TO-252|SMA|SMB|SMC|SOD|LED-5050|SMD|MELF|\\d{4}$).*")
 private val memory = java.util.concurrent.ConcurrentHashMap<String, Shape>()
 /** The body for a package. Sizes come from the usual package outlines, so the pins land exactly on the hole grid where real ones do. */
-fun shapeOf(def: PartDefinition, part: Part): Shape { val k = def.physical(part); return memory.getOrPut("${k.id}/${k.pads.size}/${if (k.id == "DISC-5.08" || k.id.startsWith("BOX")) def.id.v else if (isSource(def)) "source${def.id.v}" else ""}") { (if (k.id == "BLOCK" && isSource(def)) console(def) else null) ?: extra(k.id, k.pads.size) ?: make(k.id, k.pads.size, def) } }
+fun shapeOf(def: PartDefinition, part: Part): Shape { val k = def.physical(part); return memory.getOrPut("${k.id}/${k.pads.size}/${if (k.id == "DISC-5.08" || k.id.startsWith("BOX")) def.id.v else if (isSource(def)) "source${def.id.v}" else ""}") { (if (k.id == "BLOCK" && isSource(def)) console(def) else null) ?: module(k.id) ?: make(k.id, k.pads.size, def) } }
 
 private fun make(id: String, n: Int, def: PartDefinition): Shape {
     fun state(on: String): (Look) -> Float = { if (it.text("state") == on) 1f else -1f }
@@ -226,5 +226,3 @@ private fun make(id: String, n: Int, def: PartDefinition): Shape {
         else -> block(n)
     }
 }
-/** Bodies for modules, displays, motors and the like. */
-private fun extra(id: String, n: Int): Shape? = null

@@ -58,7 +58,7 @@ class Builder(private val lib: PartSource) {
         private val prints = p.breadboard.parts.mapNotNull { b -> val s = p.circuit.parts[b.part]?.let(placer::shape)?.takeIf { it.legs !is Free } ?: return@mapNotNull null; val at = placer.where(b); print(s, at.x, at.z, at.rot, at.leads?.let { hypot(it.x.toFloat(), it.z.toFloat()) } ?: 0f) }
 
         fun place(part: Part): Step? { val s = placer.shape(part) ?: return null; val map = pads(part); val names = map.keys.toList(); val wants = names.map { net(PinRef(part.id, map[it] ?: TerminalId("nc$it"))) }; val l = s.legs
-            if (l is Free) return table(part, s)
+            if (l is Free) return table(part)
             var best: Spot? = null; var cost = Float.MAX_VALUE; val start = boards[0].let { it.x + it.type.columns / 3f }; val mid = prints.map { it.x }.average().toFloat().takeIf { !it.isNaN() }
             fun look(cells: List<Cell>, rot: Int, extra: Float, span: Float, keep: Cell?) { val holes = cells.map { bench.hole(it) ?: return }; if (holes.any { !free(it) }) return
                 val taken = HashMap<Any, Int>(); val owner = HashMap<Any, String>(); var c = extra
@@ -78,9 +78,7 @@ class Builder(private val lib: PartSource) {
             return Step("Plug in ${name(part)}: $where.", Thing.OfPart(part.id), q) }
         private fun name(part: Part): String { val d = lib.of(p.circuit, part); val v = d?.fields?.firstOrNull { it.key == "value" }?.let { f -> (part.values[f.key] ?: f.default).let { t -> Units.parse(t)?.value?.let { Units.format(it, f.unit) } } }; return part.refDes + ", " + if (v != null && d.packages.isNotEmpty()) "$v ${d.name.lowercase()}" else d?.name ?: "" }
         /** Behind the boards, from the middle outwards, so that nothing hides the breadboard. */
-        private fun table(part: Part, s: Shape): Step? { val mid = (boards.minOf { it.x + it.type.left } + boards.maxOf { it.x + it.type.right }) / 2; val back = boards.minOf { it.y + it.type.back }; val far = (boards.maxOf { it.x + it.type.right } - mid + s.size.x / PITCH).toInt()
-            for (row in 0..12) for (k in 0..2 * far) { val x = mid + (k + 1) / 2 * if (k % 2 == 0) 1 else -1; val spot = placer.find(part, x, back - 3 - s.size.z / 2 / PITCH - row * 6, 0); if (spot != null && spot.ok) return Step("Put ${name(part)} on the table behind the board.", Thing.OfPart(part.id), ed.place(p, spot)) }
-            return null }
+        private fun table(part: Part): Step? = placer.table(part)?.let { Step("Put ${name(part)} on the table behind the board.", Thing.OfPart(part.id), ed.place(p, it)) }
 
         /** The shortest wire that joins two pieces of metal that belong together. */
         fun wire(): Step? { val holes = HashMap<Any, MutableList<Hole>>(); boards.forEach { b -> b.type.rows.forEach { r -> for (c in 1..b.type.columns) { val h = Hole(b.id, r, c); if (b.strip(h) != null && free(h)) holes.getOrPut(uf.find(strip(h))) { ArrayList() } += h } } }

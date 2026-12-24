@@ -39,4 +39,15 @@ class ShapeTest {
     }
 
     @Test fun `a move and a turn can be undone`() { val m = M4.move(3f, 4f, 5f) * M4.turnY(1f) * M4.turnX(0.4f); val p = V3(1f, 2f, 3f); assertTrue((m.back().point(m.point(p)) - p).length < 1e-4f); assertTrue(abs(M4.turnY(PI_F / 2).point(V3(1f, 0f, 0f)).z - 1) < 1e-5f, "clockwise from above") }
+
+    @Test fun `microcontroller boards have bodies of their own, and old projects are refitted to them`() { val lib = bench.library.PartLibrary.bundled(); val ed = BoardEditor(lib); var p = ed.addBoard(Project("m", "m"), BoardType.FULL); val ids = ArrayList<PartId>()
+        fun shape(k: String) = lib.find(PartDefId(k))!!.let { shapeOf(it, Part(PartId("x"), "U1", it.id)) }
+        assertEquals(32, (shape("arduino_uno").legs as Free).posts.size); assertTrue(shape("arduino_uno").size.x > 68); assertEquals(6, (shape("arduino_nano").legs as Fixed).pins.maxOf { -it.z }); assertEquals(5, (shape("A4988").legs as Fixed).pins.maxOf { -it.z }); assertEquals(3, (shape("ATmega328P").legs as Fixed).pins.maxOf { -it.z }, "0.3 inch wide")
+        for ((k, x) in listOf("arduino_uno" to 0f, "arduino_nano" to 12f, "ATmega328P" to 34f, "ATtiny85" to 46f, "A4988" to 54f)) { val (q, id) = ed.newPart(p, PartDefId(k)); ids += id; val part = q.circuit.parts.getValue(id); val pl = Placer(q, lib); val s = if (x == 0f) pl.table(part)!! else pl.find(part, x, if (k == "arduino_nano" || k == "A4988") 5.5f else 5.5f, 0, 3)!!; assertNull(s.why, k); p = ed.place(q, s) }
+        val uno = p.breadboard.parts[0]; val nano = p.breadboard.parts[1]; val b = p.breadboard.boards[0].id
+        p = ed.wire(p, uno.leads.getValue("20"), Hole(b, "a", nano.leads.values.first().col + 3), 3)!!; p = ed.wire(p, uno.leads.getValue("5"), Hole(b, "T+", 12), 1)!!; p = ed.wire(p, uno.leads.getValue("6"), Hole(b, "T-", 14), 0)!!
+        assertEquals(p, ed.refit(p), "what fits stays"); assertEquals(emptyList(), Obstacles(p, lib).merged())
+        val w = Orbit(w = 1200f, h = 750f, pitch = 0.95f); val (lo, hi) = Scene(p, lib).extent(); val c = w.fit(lo, hi); Dump.write("modules", listOf(Drawn(Thing.OfBoard("table"), listOf(table(0xE9EFED)))) + Scene(p, lib).all(), c.eye, c.at); Dump.write("uno", listOf(Drawn(Thing.OfBoard("table"), listOf(table(0xE9EFED)))) + Scene(p, lib).all(), V3(uno.x * PITCH + 20, 80f, uno.y * PITCH + 75), V3(uno.x * PITCH, 5f, uno.y * PITCH)); val n = Placer(p, lib).where(nano); Dump.write("nano", Scene(p, lib).all(), V3(n.x * PITCH + 20, 62f, n.z * PITCH + 50), V3(n.x * PITCH + 14, 9f, n.z * PITCH))
+        // As 0.2.1 kept them: the big board plugged in like a chip.
+        val old = p.copy(breadboard = p.breadboard.copy(parts = listOf(uno.copy(leads = uno.leads.keys.zip(dipPins(32, 3).map { c2 -> Bench(p.breadboard).hole(c2 + Cell(40, 7))!! }).toMap(), x = 0, y = 0)), jumpers = emptyList())); val new = ed.refit(old); assertTrue(new.breadboard.parts[0].leads.values.all { it.board.startsWith(ON_TABLE) }); assertTrue(Placer(new, lib).fits(new.breadboard.parts[0])) }
 }
