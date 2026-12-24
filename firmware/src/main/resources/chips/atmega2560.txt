@@ -1,0 +1,1225 @@
+chip atmega2560
+title ATmega2560
+flash 262144
+ram 512 8192
+eeprom 4096
+page 256
+vector 4
+mul 1
+pc 3
+vectors 57
+digital E0 E1 E4 E5 G5 E3 H3 H4 H5 H6 B4 B5 B6 B7 J1 J0 H1 H0 D3 D2 D1 D0 A0 A1 A2 A3 A4 A5 A6 A7 C7 C6 C5 C4 C3 C2 C1 C0 D7 G2 G1 G0 L7 L6 L5 L4 L3 L2 L1 L0 B3 B2 B1 B0 F0 F1 F2 F3 F4 F5 F6 F7 K0 K1 K2 K3 K4 K5 K6 K7
+analog F0 F1 F2 F3 F4 F5 F6 F7 K0 K1 K2 K3 K4 K5 K6 K7
+led 13
+pin OC0A B7
+pin OC0B G5
+pin OC1A B5
+pin OC1B B6
+pin OC1C B7
+pin OC2A B4
+pin OC2B H6
+pin OC3A E3
+pin OC3B E4
+pin OC3C E5
+pin OC4A H3
+pin OC4B H4
+pin OC4C H5
+pin OC5A L3
+pin OC5B L4
+pin OC5C L5
+pin ICP1 D4
+pin ICP3 E7
+pin ICP4 L0
+pin ICP5 L1
+pin T0 D7
+pin T1 D6
+pin T3 E6
+pin T4 H7
+pin T5 L2
+pin RXD0 E0
+pin TXD0 E1
+pin RXD1 D2
+pin TXD1 D3
+pin RXD2 H0
+pin TXD2 H1
+pin RXD3 J0
+pin TXD3 J1
+pin SS B0
+pin SCK B1
+pin MOSI B2
+pin MISO B3
+pin SCL D0
+pin SDA D1
+pin AIN0 E2
+pin AIN1 E3
+pin INT0 D0
+pin INT1 D1
+pin INT2 D2
+pin INT3 D3
+pin INT4 E4
+pin INT5 E5
+pin INT6 E6
+pin INT7 E7
+pin PCINT0 B0
+pin PCINT1 B1
+pin PCINT2 B2
+pin PCINT3 B3
+pin PCINT4 B4
+pin PCINT5 B5
+pin PCINT6 B6
+pin PCINT7 B7
+pin PCINT8 E0
+pin PCINT9 J0
+pin PCINT10 J1
+pin PCINT11 J2
+pin PCINT12 J3
+pin PCINT13 J4
+pin PCINT14 J5
+pin PCINT15 J6
+pin PCINT16 K0
+pin PCINT17 K1
+pin PCINT18 K2
+pin PCINT19 K3
+pin PCINT20 K4
+pin PCINT21 K5
+pin PCINT22 K6
+pin PCINT23 K7
+pin ADC0 F0
+pin ADC1 F1
+pin ADC2 F2
+pin ADC3 F3
+pin ADC4 F4
+pin ADC5 F5
+pin ADC6 F6
+pin ADC7 F7
+pin ADC8 K0
+pin ADC9 K1
+pin ADC10 K2
+pin ADC11 K3
+pin ADC12 K4
+pin ADC13 K5
+pin ADC14 K6
+pin ADC15 K7
+reg PINA 32 1
+reg DDRA 33 1
+reg PORTA 34 1
+reg PINB 35 1
+reg DDRB 36 1
+reg PORTB 37 1
+reg PINC 38 1
+reg DDRC 39 1
+reg PORTC 40 1
+reg PIND 41 1
+reg DDRD 42 1
+reg PORTD 43 1
+reg PINE 44 1
+reg DDRE 45 1
+reg PORTE 46 1
+reg PINF 47 1
+reg DDRF 48 1
+reg PORTF 49 1
+reg PING 50 1
+reg DDRG 51 1
+reg PORTG 52 1
+reg TIFR0 53 1
+reg TIFR1 54 1
+reg TIFR2 55 1
+reg TIFR3 56 1
+reg TIFR4 57 1
+reg TIFR5 58 1
+reg PCIFR 59 1
+reg EIFR 60 1
+reg EIMSK 61 1
+reg GPIOR0 62 1
+reg EECR 63 1
+reg EEDR 64 1
+reg EEARL 65 1
+reg EEAR 65 2
+reg EEARH 66 1
+reg GTCCR 67 1
+reg TCCR0A 68 1
+reg TCCR0B 69 1
+reg TCNT0 70 1
+reg OCR0A 71 1
+reg OCR0B 72 1
+reg GPIOR1 74 1
+reg GPIOR2 75 1
+reg SPCR 76 1
+reg SPSR 77 1
+reg SPDR 78 1
+reg ACSR 80 1
+reg MONDR 81 1
+reg OCDR 81 1
+reg SMCR 83 1
+reg MCUSR 84 1
+reg MCUCR 85 1
+reg SPMCSR 87 1
+reg AVR_RAMPZ_REG 91 1
+reg RAMPZ 91 1
+reg AVR_EXTENDED_INDIRECT_REG 92 1
+reg EIND 92 1
+reg AVR_STACK_POINTER_LO_REG 93 1
+reg SPL 93 1
+reg AVR_STACK_POINTER_REG 93 2
+reg SP 93 2
+reg AVR_STACK_POINTER_HI_REG 94 1
+reg SPH 94 1
+reg AVR_STATUS_REG 95 1
+reg SREG 95 1
+reg WDTCSR 96 1
+reg CLKPR 97 1
+reg PRR0 100 1
+reg PRR1 101 1
+reg OSCCAL 102 1
+reg PCICR 104 1
+reg EICRA 105 1
+reg EICRB 106 1
+reg PCMSK0 107 1
+reg PCMSK1 108 1
+reg PCMSK2 109 1
+reg TIMSK0 110 1
+reg TIMSK1 111 1
+reg TIMSK2 112 1
+reg TIMSK3 113 1
+reg TIMSK4 114 1
+reg TIMSK5 115 1
+reg XMCRA 116 1
+reg XMCRB 117 1
+reg ADCL 120 1
+reg ADC 120 2
+reg ADCW 120 2
+reg ADCH 121 1
+reg ADCSRA 122 1
+reg ADCSRB 123 1
+reg ADMUX 124 1
+reg DIDR2 125 1
+reg DIDR0 126 1
+reg DIDR1 127 1
+reg TCCR1A 128 1
+reg TCCR1B 129 1
+reg TCCR1C 130 1
+reg TCNT1L 132 1
+reg TCNT1 132 2
+reg TCNT1H 133 1
+reg ICR1L 134 1
+reg ICR1 134 2
+reg ICR1H 135 1
+reg OCR1AL 136 1
+reg OCR1A 136 2
+reg OCR1AH 137 1
+reg OCR1BL 138 1
+reg OCR1B 138 2
+reg OCR1BH 139 1
+reg OCR1CL 140 1
+reg OCR1C 140 2
+reg OCR1CH 141 1
+reg TCCR3A 144 1
+reg TCCR3B 145 1
+reg TCCR3C 146 1
+reg TCNT3L 148 1
+reg TCNT3 148 2
+reg TCNT3H 149 1
+reg ICR3L 150 1
+reg ICR3 150 2
+reg ICR3H 151 1
+reg OCR3AL 152 1
+reg OCR3A 152 2
+reg OCR3AH 153 1
+reg OCR3BL 154 1
+reg OCR3B 154 2
+reg OCR3BH 155 1
+reg OCR3CL 156 1
+reg OCR3C 156 2
+reg OCR3CH 157 1
+reg TCCR4A 160 1
+reg TCCR4B 161 1
+reg TCCR4C 162 1
+reg TCNT4L 164 1
+reg TCNT4 164 2
+reg TCNT4H 165 1
+reg ICR4L 166 1
+reg ICR4 166 2
+reg ICR4H 167 1
+reg OCR4AL 168 1
+reg OCR4A 168 2
+reg OCR4AH 169 1
+reg OCR4BL 170 1
+reg OCR4B 170 2
+reg OCR4BH 171 1
+reg OCR4CL 172 1
+reg OCR4C 172 2
+reg OCR4CH 173 1
+reg TCCR2A 176 1
+reg TCCR2B 177 1
+reg TCNT2 178 1
+reg OCR2A 179 1
+reg OCR2B 180 1
+reg ASSR 182 1
+reg TWBR 184 1
+reg TWSR 185 1
+reg TWAR 186 1
+reg TWDR 187 1
+reg TWCR 188 1
+reg TWAMR 189 1
+reg UCSR0A 192 1
+reg UCSR0B 193 1
+reg UCSR0C 194 1
+reg UBRR0L 196 1
+reg UBRR0 196 2
+reg UBRR0H 197 1
+reg UDR0 198 1
+reg UCSR1A 200 1
+reg UCSR1B 201 1
+reg UCSR1C 202 1
+reg UBRR1L 204 1
+reg UBRR1 204 2
+reg UBRR1H 205 1
+reg UDR1 206 1
+reg UCSR2A 208 1
+reg UCSR2B 209 1
+reg UCSR2C 210 1
+reg UBRR2L 212 1
+reg UBRR2 212 2
+reg UBRR2H 213 1
+reg UDR2 214 1
+reg PINH 256 1
+reg DDRH 257 1
+reg PORTH 258 1
+reg PINJ 259 1
+reg DDRJ 260 1
+reg PORTJ 261 1
+reg PINK 262 1
+reg DDRK 263 1
+reg PORTK 264 1
+reg PINL 265 1
+reg DDRL 266 1
+reg PORTL 267 1
+reg TCCR5A 288 1
+reg TCCR5B 289 1
+reg TCCR5C 290 1
+reg TCNT5L 292 1
+reg TCNT5 292 2
+reg TCNT5H 293 1
+reg ICR5L 294 1
+reg ICR5 294 2
+reg ICR5H 295 1
+reg OCR5AL 296 1
+reg OCR5A 296 2
+reg OCR5AH 297 1
+reg OCR5BL 298 1
+reg OCR5B 298 2
+reg OCR5BH 299 1
+reg OCR5CL 300 1
+reg OCR5C 300 2
+reg OCR5CH 301 1
+reg UCSR3A 304 1
+reg UCSR3B 305 1
+reg UCSR3C 306 1
+reg UBRR3L 308 1
+reg UBRR3 308 2
+reg UBRR3H 309 1
+reg UDR3 310 1
+vec INT0 1
+vec INT1 2
+vec INT2 3
+vec INT3 4
+vec INT4 5
+vec INT5 6
+vec INT6 7
+vec INT7 8
+vec PCINT0 9
+vec PCINT1 10
+vec PCINT2 11
+vec WDT 12
+vec TIMER2_COMPA 13
+vec TIMER2_COMPB 14
+vec TIMER2_OVF 15
+vec TIMER1_CAPT 16
+vec TIMER1_COMPA 17
+vec TIMER1_COMPB 18
+vec TIMER1_COMPC 19
+vec TIMER1_OVF 20
+vec TIMER0_COMPA 21
+vec TIMER0_COMPB 22
+vec TIMER0_OVF 23
+vec SPI_STC 24
+vec USART0_RX 25
+vec USART0_UDRE 26
+vec USART0_TX 27
+vec ANALOG_COMP 28
+vec ADC 29
+vec EE_READY 30
+vec TIMER3_CAPT 31
+vec TIMER3_COMPA 32
+vec TIMER3_COMPB 33
+vec TIMER3_COMPC 34
+vec TIMER3_OVF 35
+vec USART1_RX 36
+vec USART1_UDRE 37
+vec USART1_TX 38
+vec TWI 39
+vec SPM_READY 40
+vec TIMER4_CAPT 41
+vec TIMER4_COMPA 42
+vec TIMER4_COMPB 43
+vec TIMER4_COMPC 44
+vec TIMER4_OVF 45
+vec TIMER5_CAPT 46
+vec TIMER5_COMPA 47
+vec TIMER5_COMPB 48
+vec TIMER5_COMPC 49
+vec TIMER5_OVF 50
+vec USART2_RX 51
+vec USART2_UDRE 52
+vec USART2_TX 53
+vec USART3_RX 54
+vec USART3_UDRE 55
+vec USART3_TX 56
+bit ACBG 6
+bit ACD 7
+bit ACI 4
+bit ACIC 2
+bit ACIE 3
+bit ACIS0 0
+bit ACIS1 1
+bit ACME 6
+bit ACO 5
+bit ADATE 5
+bit ADC0D 0
+bit ADC10D 2
+bit ADC11D 3
+bit ADC12D 4
+bit ADC13D 5
+bit ADC14D 6
+bit ADC15D 7
+bit ADC1D 1
+bit ADC2D 2
+bit ADC3D 3
+bit ADC4D 4
+bit ADC5D 5
+bit ADC6D 6
+bit ADC7D 7
+bit ADC8D 0
+bit ADC9D 1
+bit ADEN 7
+bit ADIE 3
+bit ADIF 4
+bit ADLAR 5
+bit ADPS0 0
+bit ADPS1 1
+bit ADPS2 2
+bit ADSC 6
+bit ADTS0 0
+bit ADTS1 1
+bit ADTS2 2
+bit AIN0D 0
+bit AIN1D 1
+bit AS2 5
+bit AVR 1
+bit BLBSET 3
+bit BORF 2
+bit CLKPCE 7
+bit CLKPS0 0
+bit CLKPS1 1
+bit CLKPS2 2
+bit CLKPS3 3
+bit COM0A0 6
+bit COM0A1 7
+bit COM0B0 4
+bit COM0B1 5
+bit COM1A0 6
+bit COM1A1 7
+bit COM1B0 4
+bit COM1B1 5
+bit COM1C0 2
+bit COM1C1 3
+bit COM2A0 6
+bit COM2A1 7
+bit COM2B0 4
+bit COM2B1 5
+bit COM3A0 6
+bit COM3A1 7
+bit COM3B0 4
+bit COM3B1 5
+bit COM3C0 2
+bit COM3C1 3
+bit COM4A0 6
+bit COM4A1 7
+bit COM4B0 4
+bit COM4B1 5
+bit COM4C0 2
+bit COM4C1 3
+bit COM5A0 6
+bit COM5A1 7
+bit COM5B0 4
+bit COM5B1 5
+bit COM5C0 2
+bit COM5C1 3
+bit CPHA 2
+bit CPOL 3
+bit CS00 0
+bit CS01 1
+bit CS02 2
+bit CS10 0
+bit CS11 1
+bit CS12 2
+bit CS20 0
+bit CS21 1
+bit CS22 2
+bit CS30 0
+bit CS31 1
+bit CS32 2
+bit CS40 0
+bit CS41 1
+bit CS42 2
+bit CS50 0
+bit CS51 1
+bit CS52 2
+bit DD0 0
+bit DD1 1
+bit DD2 2
+bit DD3 3
+bit DD4 4
+bit DD5 5
+bit DD6 6
+bit DD7 7
+bit DDA0 0
+bit DDA1 1
+bit DDA2 2
+bit DDA3 3
+bit DDA4 4
+bit DDA5 5
+bit DDA6 6
+bit DDA7 7
+bit DDB0 0
+bit DDB1 1
+bit DDB2 2
+bit DDB3 3
+bit DDB4 4
+bit DDB5 5
+bit DDB6 6
+bit DDB7 7
+bit DDC0 0
+bit DDC1 1
+bit DDC2 2
+bit DDC3 3
+bit DDC4 4
+bit DDC5 5
+bit DDC6 6
+bit DDC7 7
+bit DDD0 0
+bit DDD1 1
+bit DDD2 2
+bit DDD3 3
+bit DDD4 4
+bit DDD5 5
+bit DDD6 6
+bit DDD7 7
+bit DDE0 0
+bit DDE1 1
+bit DDE2 2
+bit DDE3 3
+bit DDE4 4
+bit DDE5 5
+bit DDE6 6
+bit DDE7 7
+bit DDF0 0
+bit DDF1 1
+bit DDF2 2
+bit DDF3 3
+bit DDF4 4
+bit DDF5 5
+bit DDF6 6
+bit DDF7 7
+bit DDG0 0
+bit DDG1 1
+bit DDG2 2
+bit DDG3 3
+bit DDG4 4
+bit DDG5 5
+bit DDH0 0
+bit DDH1 1
+bit DDH2 2
+bit DDH3 3
+bit DDH4 4
+bit DDH5 5
+bit DDH6 6
+bit DDH7 7
+bit DDJ0 0
+bit DDJ1 1
+bit DDJ2 2
+bit DDJ3 3
+bit DDJ4 4
+bit DDJ5 5
+bit DDJ6 6
+bit DDJ7 7
+bit DDK0 0
+bit DDK1 1
+bit DDK2 2
+bit DDK3 3
+bit DDK4 4
+bit DDK5 5
+bit DDK6 6
+bit DDK7 7
+bit DDL0 0
+bit DDL1 1
+bit DDL2 2
+bit DDL3 3
+bit DDL4 4
+bit DDL5 5
+bit DDL6 6
+bit DDL7 7
+bit DOR0 3
+bit DOR1 3
+bit DOR2 3
+bit DOR3 3
+bit DORD 5
+bit EEMPE 2
+bit EEPE 1
+bit EEPM0 4
+bit EEPM1 5
+bit EERE 0
+bit EERIE 3
+bit EIND0 0
+bit EXCLK 6
+bit EXTRF 1
+bit FE0 4
+bit FE1 4
+bit FE2 4
+bit FE3 4
+bit FOC0A 7
+bit FOC0B 6
+bit FOC1A 7
+bit FOC1B 6
+bit FOC1C 5
+bit FOC2A 7
+bit FOC2B 6
+bit FOC3A 7
+bit FOC3B 6
+bit FOC3C 5
+bit FOC4A 7
+bit FOC4B 6
+bit FOC4C 5
+bit FOC5A 7
+bit FOC5B 6
+bit FOC5C 5
+bit ICES1 6
+bit ICES3 6
+bit ICES4 6
+bit ICES5 6
+bit ICF1 5
+bit ICF3 5
+bit ICF4 5
+bit ICF5 5
+bit ICIE1 5
+bit ICIE3 5
+bit ICIE4 5
+bit ICIE5 5
+bit ICNC1 7
+bit ICNC3 7
+bit ICNC4 7
+bit ICNC5 7
+bit IDRD 7
+bit INT0 0
+bit INT1 1
+bit INT2 2
+bit INT3 3
+bit INT4 4
+bit INT5 5
+bit INT6 6
+bit INT7 7
+bit INTF0 0
+bit INTF1 1
+bit INTF2 2
+bit INTF3 3
+bit INTF4 4
+bit INTF5 5
+bit INTF6 6
+bit INTF7 7
+bit ISC00 0
+bit ISC01 1
+bit ISC10 2
+bit ISC11 3
+bit ISC20 4
+bit ISC21 5
+bit ISC30 6
+bit ISC31 7
+bit ISC40 0
+bit ISC41 1
+bit ISC50 2
+bit ISC51 3
+bit ISC60 4
+bit ISC61 5
+bit ISC70 6
+bit ISC71 7
+bit IVCE 0
+bit IVSEL 1
+bit JTD 7
+bit JTRF 4
+bit MPCM0 0
+bit MPCM1 0
+bit MPCM2 0
+bit MPCM3 0
+bit MSTR 4
+bit MUX0 0
+bit MUX1 1
+bit MUX2 2
+bit MUX3 3
+bit MUX4 4
+bit MUX5 3
+bit OCDR0 0
+bit OCDR1 1
+bit OCDR2 2
+bit OCDR3 3
+bit OCDR4 4
+bit OCDR5 5
+bit OCDR6 6
+bit OCDR7 7
+bit OCF0A 1
+bit OCF0B 2
+bit OCF1A 1
+bit OCF1B 2
+bit OCF1C 3
+bit OCF2A 1
+bit OCF2B 2
+bit OCF3A 1
+bit OCF3B 2
+bit OCF3C 3
+bit OCF4A 1
+bit OCF4B 2
+bit OCF4C 3
+bit OCF5A 1
+bit OCF5B 2
+bit OCF5C 3
+bit OCIE0A 1
+bit OCIE0B 2
+bit OCIE1A 1
+bit OCIE1B 2
+bit OCIE1C 3
+bit OCIE2A 1
+bit OCIE2B 2
+bit OCIE3A 1
+bit OCIE3B 2
+bit OCIE3C 3
+bit OCIE4A 1
+bit OCIE4B 2
+bit OCIE4C 3
+bit OCIE5A 1
+bit OCIE5B 2
+bit OCIE5C 3
+bit OCR2AUB 3
+bit OCR2BUB 2
+bit PA0 0
+bit PA1 1
+bit PA2 2
+bit PA3 3
+bit PA4 4
+bit PA5 5
+bit PA6 6
+bit PA7 7
+bit PB0 0
+bit PB1 1
+bit PB2 2
+bit PB3 3
+bit PB4 4
+bit PB5 5
+bit PB6 6
+bit PB7 7
+bit PC0 0
+bit PC1 1
+bit PC2 2
+bit PC3 3
+bit PC4 4
+bit PC5 5
+bit PC6 6
+bit PC7 7
+bit PCIE0 0
+bit PCIE1 1
+bit PCIE2 2
+bit PCIF0 0
+bit PCIF1 1
+bit PCIF2 2
+bit PCINT0 0
+bit PCINT1 1
+bit PCINT10 2
+bit PCINT11 3
+bit PCINT12 4
+bit PCINT13 5
+bit PCINT14 6
+bit PCINT15 7
+bit PCINT16 0
+bit PCINT17 1
+bit PCINT18 2
+bit PCINT19 3
+bit PCINT2 2
+bit PCINT20 4
+bit PCINT21 5
+bit PCINT22 6
+bit PCINT23 7
+bit PCINT3 3
+bit PCINT4 4
+bit PCINT5 5
+bit PCINT6 6
+bit PCINT7 7
+bit PCINT8 0
+bit PCINT9 1
+bit PD0 0
+bit PD1 1
+bit PD2 2
+bit PD3 3
+bit PD4 4
+bit PD5 5
+bit PD6 6
+bit PD7 7
+bit PE0 0
+bit PE1 1
+bit PE2 2
+bit PE3 3
+bit PE4 4
+bit PE5 5
+bit PE6 6
+bit PE7 7
+bit PF0 0
+bit PF1 1
+bit PF2 2
+bit PF3 3
+bit PF4 4
+bit PF5 5
+bit PF6 6
+bit PF7 7
+bit PG0 0
+bit PG1 1
+bit PG2 2
+bit PG3 3
+bit PG4 4
+bit PG5 5
+bit PGERS 1
+bit PGWRT 2
+bit PH0 0
+bit PH1 1
+bit PH2 2
+bit PH3 3
+bit PH4 4
+bit PH5 5
+bit PH6 6
+bit PH7 7
+bit PIN0 0
+bit PIN1 1
+bit PIN2 2
+bit PIN3 3
+bit PIN4 4
+bit PIN5 5
+bit PIN6 6
+bit PIN7 7
+bit PINA0 0
+bit PINA1 1
+bit PINA2 2
+bit PINA3 3
+bit PINA4 4
+bit PINA5 5
+bit PINA6 6
+bit PINA7 7
+bit PINB0 0
+bit PINB1 1
+bit PINB2 2
+bit PINB3 3
+bit PINB4 4
+bit PINB5 5
+bit PINB6 6
+bit PINB7 7
+bit PINC0 0
+bit PINC1 1
+bit PINC2 2
+bit PINC3 3
+bit PINC4 4
+bit PINC5 5
+bit PINC6 6
+bit PINC7 7
+bit PIND0 0
+bit PIND1 1
+bit PIND2 2
+bit PIND3 3
+bit PIND4 4
+bit PIND5 5
+bit PIND6 6
+bit PIND7 7
+bit PINE0 0
+bit PINE1 1
+bit PINE2 2
+bit PINE3 3
+bit PINE4 4
+bit PINE5 5
+bit PINE6 6
+bit PINE7 7
+bit PINF0 0
+bit PINF1 1
+bit PINF2 2
+bit PINF3 3
+bit PINF4 4
+bit PINF5 5
+bit PINF6 6
+bit PINF7 7
+bit PING0 0
+bit PING1 1
+bit PING2 2
+bit PING3 3
+bit PING4 4
+bit PING5 5
+bit PINH0 0
+bit PINH1 1
+bit PINH2 2
+bit PINH3 3
+bit PINH4 4
+bit PINH5 5
+bit PINH6 6
+bit PINH7 7
+bit PINJ0 0
+bit PINJ1 1
+bit PINJ2 2
+bit PINJ3 3
+bit PINJ4 4
+bit PINJ5 5
+bit PINJ6 6
+bit PINJ7 7
+bit PINK0 0
+bit PINK1 1
+bit PINK2 2
+bit PINK3 3
+bit PINK4 4
+bit PINK5 5
+bit PINK6 6
+bit PINK7 7
+bit PINL0 0
+bit PINL1 1
+bit PINL2 2
+bit PINL3 3
+bit PINL4 4
+bit PINL5 5
+bit PINL6 6
+bit PINL7 7
+bit PJ0 0
+bit PJ1 1
+bit PJ2 2
+bit PJ3 3
+bit PJ4 4
+bit PJ5 5
+bit PJ6 6
+bit PJ7 7
+bit PK0 0
+bit PK1 1
+bit PK2 2
+bit PK3 3
+bit PK4 4
+bit PK5 5
+bit PK6 6
+bit PK7 7
+bit PL0 0
+bit PL1 1
+bit PL2 2
+bit PL3 3
+bit PL4 4
+bit PL5 5
+bit PL6 6
+bit PL7 7
+bit PORF 0
+bit PORT0 0
+bit PORT1 1
+bit PORT2 2
+bit PORT3 3
+bit PORT4 4
+bit PORT5 5
+bit PORT6 6
+bit PORT7 7
+bit PORTA0 0
+bit PORTA1 1
+bit PORTA2 2
+bit PORTA3 3
+bit PORTA4 4
+bit PORTA5 5
+bit PORTA6 6
+bit PORTA7 7
+bit PORTB0 0
+bit PORTB1 1
+bit PORTB2 2
+bit PORTB3 3
+bit PORTB4 4
+bit PORTB5 5
+bit PORTB6 6
+bit PORTB7 7
+bit PORTC0 0
+bit PORTC1 1
+bit PORTC2 2
+bit PORTC3 3
+bit PORTC4 4
+bit PORTC5 5
+bit PORTC6 6
+bit PORTC7 7
+bit PORTD0 0
+bit PORTD1 1
+bit PORTD2 2
+bit PORTD3 3
+bit PORTD4 4
+bit PORTD5 5
+bit PORTD6 6
+bit PORTD7 7
+bit PORTE0 0
+bit PORTE1 1
+bit PORTE2 2
+bit PORTE3 3
+bit PORTE4 4
+bit PORTE5 5
+bit PORTE6 6
+bit PORTE7 7
+bit PORTF0 0
+bit PORTF1 1
+bit PORTF2 2
+bit PORTF3 3
+bit PORTF4 4
+bit PORTF5 5
+bit PORTF6 6
+bit PORTF7 7
+bit PORTG0 0
+bit PORTG1 1
+bit PORTG2 2
+bit PORTG3 3
+bit PORTG4 4
+bit PORTG5 5
+bit PORTH0 0
+bit PORTH1 1
+bit PORTH2 2
+bit PORTH3 3
+bit PORTH4 4
+bit PORTH5 5
+bit PORTH6 6
+bit PORTH7 7
+bit PORTJ0 0
+bit PORTJ1 1
+bit PORTJ2 2
+bit PORTJ3 3
+bit PORTJ4 4
+bit PORTJ5 5
+bit PORTJ6 6
+bit PORTJ7 7
+bit PORTK0 0
+bit PORTK1 1
+bit PORTK2 2
+bit PORTK3 3
+bit PORTK4 4
+bit PORTK5 5
+bit PORTK6 6
+bit PORTK7 7
+bit PORTL0 0
+bit PORTL1 1
+bit PORTL2 2
+bit PORTL3 3
+bit PORTL4 4
+bit PORTL5 5
+bit PORTL6 6
+bit PORTL7 7
+bit PRADC 0
+bit PRSPI 2
+bit PRTIM0 5
+bit PRTIM1 3
+bit PRTIM2 6
+bit PRTIM3 3
+bit PRTIM4 4
+bit PRTIM5 5
+bit PRTWI 7
+bit PRUSART0 1
+bit PRUSART1 0
+bit PRUSART2 1
+bit PRUSART3 2
+bit PSRASY 1
+bit PSRSYNC 0
+bit PUD 4
+bit RAMPZ0 0
+bit REFS0 6
+bit REFS1 7
+bit RWWSB 6
+bit RWWSRE 4
+bit RXB80 1
+bit RXB81 1
+bit RXB82 1
+bit RXB83 1
+bit RXC0 7
+bit RXC1 7
+bit RXC2 7
+bit RXC3 7
+bit RXCIE0 7
+bit RXCIE1 7
+bit RXCIE2 7
+bit RXCIE3 7
+bit RXEN0 4
+bit RXEN1 4
+bit RXEN2 4
+bit RXEN3 4
+bit SE 0
+bit SIGRD 5
+bit SM0 1
+bit SM1 2
+bit SM2 3
+bit SPE 6
+bit SPI2X 0
+bit SPIE 7
+bit SPIF 7
+bit SPMEN 0
+bit SPMIE 7
+bit SPR0 0
+bit SPR1 1
+bit SRE 7
+bit SRL0 4
+bit SRL1 5
+bit SRL2 6
+bit SRW00 0
+bit SRW01 1
+bit SRW10 2
+bit SRW11 3
+bit TCN2UB 4
+bit TCR2AUB 1
+bit TCR2BUB 0
+bit TOIE0 0
+bit TOIE1 0
+bit TOIE2 0
+bit TOIE3 0
+bit TOIE4 0
+bit TOIE5 0
+bit TOV0 0
+bit TOV1 0
+bit TOV2 0
+bit TOV3 0
+bit TOV4 0
+bit TOV5 0
+bit TSM 7
+bit TWA0 1
+bit TWA1 2
+bit TWA2 3
+bit TWA3 4
+bit TWA4 5
+bit TWA5 6
+bit TWA6 7
+bit TWAM0 1
+bit TWAM1 2
+bit TWAM2 3
+bit TWAM3 4
+bit TWAM4 5
+bit TWAM5 6
+bit TWAM6 7
+bit TWEA 6
+bit TWEN 2
+bit TWGCE 0
+bit TWIE 0
+bit TWINT 7
+bit TWPS0 0
+bit TWPS1 1
+bit TWS3 3
+bit TWS4 4
+bit TWS5 5
+bit TWS6 6
+bit TWS7 7
+bit TWSTA 5
+bit TWSTO 4
+bit TWWC 3
+bit TXB80 0
+bit TXB81 0
+bit TXB82 0
+bit TXB83 0
+bit TXC0 6
+bit TXC1 6
+bit TXC2 6
+bit TXC3 6
+bit TXCIE0 6
+bit TXCIE1 6
+bit TXCIE2 6
+bit TXCIE3 6
+bit TXEN0 3
+bit TXEN1 3
+bit TXEN2 3
+bit TXEN3 3
+bit U2X0 1
+bit U2X1 1
+bit U2X2 1
+bit U2X3 1
+bit UCPOL0 0
+bit UCPOL1 0
+bit UCPOL2 0
+bit UCPOL3 0
+bit UCSZ00 1
+bit UCSZ01 2
+bit UCSZ02 2
+bit UCSZ10 1
+bit UCSZ11 2
+bit UCSZ12 2
+bit UCSZ20 1
+bit UCSZ21 2
+bit UCSZ22 2
+bit UCSZ30 1
+bit UCSZ31 2
+bit UCSZ32 2
+bit UDRE0 5
+bit UDRE1 5
+bit UDRE2 5
+bit UDRE3 5
+bit UDRIE0 5
+bit UDRIE1 5
+bit UDRIE2 5
+bit UDRIE3 5
+bit UMSEL00 6
+bit UMSEL01 7
+bit UMSEL10 6
+bit UMSEL11 7
+bit UMSEL20 6
+bit UMSEL21 7
+bit UMSEL30 6
+bit UMSEL31 7
+bit UPE0 2
+bit UPE1 2
+bit UPE2 2
+bit UPE3 2
+bit UPM00 4
+bit UPM01 5
+bit UPM10 4
+bit UPM11 5
+bit UPM20 4
+bit UPM21 5
+bit UPM30 4
+bit UPM31 5
+bit USBS0 3
+bit USBS1 3
+bit USBS2 3
+bit USBS3 3
+bit WCOL 6
+bit WDCE 4
+bit WDE 3
+bit WDIE 6
+bit WDIF 7
+bit WDP0 0
+bit WDP1 1
+bit WDP2 2
+bit WDP3 5
+bit WDRF 3
+bit WGM00 0
+bit WGM01 1
+bit WGM02 3
+bit WGM10 0
+bit WGM11 1
+bit WGM12 3
+bit WGM13 4
+bit WGM20 0
+bit WGM21 1
+bit WGM22 3
+bit WGM30 0
+bit WGM31 1
+bit WGM32 3
+bit WGM33 4
+bit WGM40 0
+bit WGM41 1
+bit WGM42 3
+bit WGM43 4
+bit WGM50 0
+bit WGM51 1
+bit WGM52 3
+bit WGM53 4
+bit XMBK 7
+bit XMM0 0
+bit XMM1 1
+bit XMM2 2
