@@ -49,23 +49,22 @@ fun DrawScope.liveSheet(m: EditorModel, v: Viewport, c: Palette, face: android.g
 
 /** How a path is drawn: how wide its light is, how much of it can be seen, and the wire around it when that is not there already. */
 class Vein(val width: Float, val alpha: Float, val shell: Color? = null, val outer: Float = 0f)
-private const val FADE = 18
 /** The current on its way inside the wires: pulses of light with a tail, balls or dashes. The wire is dark inside, so that they stand out in any colour. */
-fun DrawScope.current(w: March, look: LiveLook, screen: (V3) -> Offset?, vein: (Int) -> Vein?) { val f = w.flow; val tint = Color.hsl(look.hue.toFloat(), look.strength / 100f, 0.65f); val hot = lerp(tint, Color.White, 0.85f); val veins = f.paths.indices.map { if (f.paths[it].size < 2) null else vein(it) }
+fun DrawScope.current(w: March, look: LiveLook, screen: (V3) -> Offset?, vein: (Int) -> Vein?) { val f = w.flow; /* Steps in a tail: fewer in a large circuit, to keep it smooth. */ val fade = (1000 / f.paths.size.coerceAtLeast(1)).coerceIn(6, 18); val tint = Color.hsl(look.hue.toFloat(), look.strength / 100f, 0.65f); val hot = lerp(tint, Color.White, 0.85f); val veins = f.paths.indices.map { if (f.paths[it].size < 2) null else vein(it) }
     fun Path.add(l: List<V3>) { l.mapNotNull(screen).takeIf { it.size > 1 }?.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
     fun line(p: Path, c: Color, wide: Float, cap: StrokeCap = StrokeCap.Round) = drawPath(p, c, style = Stroke(wide, cap = cap, join = StrokeJoin.Round))
     val whole = veins.mapIndexed { k, v -> v?.let { Path().apply { add(f.paths[k]) } } }
     // All shells before all insides, so that wires open into one another where they meet.
     veins.forEachIndexed { k, v -> v?.shell?.let { line(whole[k]!!, it, v.outer) } }
     veins.forEachIndexed { k, v -> if (v != null && v.alpha == 1f) line(whole[k]!!, v.shell?.let { lerp(it, Color.Black, if (it.luminance() > 0.3f) 0.62f else 0.3f) } ?: Color.Black.copy(alpha = 0.45f), v.width) }
-    // Pieces that look the same are drawn together: brightness, width in half pixels.
-    val bits = HashMap<Triple<Int, Int, Float>, Path>(); val heads = HashMap<Float, Path>()
-    veins.forEachIndexed { k, v -> if (v == null) return@forEachIndexed; val wide = (v.width * 2).roundToInt(); fun to(level: Int) = bits.getOrPut(Triple(level, wide, v.alpha)) { Path() }
+    // Pieces that look the same are drawn together, as plain lines, which is the cheapest thing to draw: brightness, width in half pixels.
+    val bits = HashMap<Triple<Int, Int, Float>, ArrayList<Offset>>(); val heads = HashMap<Float, Path>()
+    veins.forEachIndexed { k, v -> if (v == null) return@forEachIndexed; val wide = (v.width * 2).roundToInt(); fun to(level: Int, l: List<V3>) { val out = bits.getOrPut(Triple(level, wide, v.alpha)) { ArrayList() }; var was: Offset? = null; for (p in l) { val o = screen(p); val b = was; if (o != null && b != null) { out += b; out += o }; was = o } }
         when (look.marks) {
-            Marks.LIGHT -> { w.trails(k, 0.66f, FADE) { j, l -> to(j).add(l) }; w.marks(k) { p, _ -> screen(p)?.let { heads.getOrPut(v.alpha) { Path() }.addOval(Rect(it, v.width * 0.36f)) } } }
-            Marks.DASHES -> w.trails(k, 0.4f, 1) { _, l -> to(FADE - 1).add(l) }
+            Marks.LIGHT -> { w.trails(k, 0.66f, fade) { j, l -> to(j, l) }; w.marks(k) { p, _ -> screen(p)?.let { heads.getOrPut(v.alpha) { Path() }.addOval(Rect(it, v.width * 0.36f)) } } }
+            Marks.DASHES -> w.trails(k, 0.4f, 1) { _, l -> to(fade - 1, l) }
             Marks.BALLS -> w.marks(k) { p, _ -> screen(p)?.let { heads.getOrPut(v.alpha) { Path() }.addOval(Rect(it, v.width * 0.5f)) } } } }
-    for ((key, p) in bits.entries.sortedBy { it.key.first }) { val (level, wide, a) = key; val t = (level + 0.5f) / FADE; line(p, tint.copy(alpha = 0.45f * t * a), wide * 0.5f, StrokeCap.Butt); line(p, lerp(tint, hot, t * t * 0.8f).copy(alpha = t.pow(1.5f) * a), wide * 0.36f, if (look.marks == Marks.DASHES) StrokeCap.Round else StrokeCap.Butt) }
+    for ((key, p) in bits.entries.sortedBy { it.key.first }) { val (level, wide, a) = key; val t = (level + 0.5f) / fade; drawPoints(p, PointMode.Lines, tint.copy(alpha = 0.45f * t * a), wide * 0.5f, StrokeCap.Butt); drawPoints(p, PointMode.Lines, lerp(tint, hot, t * t * 0.8f).copy(alpha = t.pow(1.5f) * a), wide * 0.36f, if (look.marks == Marks.DASHES) StrokeCap.Round else StrokeCap.Butt) }
     for ((a, p) in heads) drawPath(p, (if (look.marks == Marks.BALLS) tint else hot).copy(alpha = a)) }
 
 /** Grey at 0 V, orange above and blue below: a pair that colour-blind eyes tell apart. */

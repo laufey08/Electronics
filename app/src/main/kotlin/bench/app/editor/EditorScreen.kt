@@ -44,7 +44,7 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR, LOOK, RUN }
         LaunchedEffect(side > 0.dp, place.dock) { if (side > 0.dp) { val l = place.dock == Dock.LEFT; val was = if (l) left else right; if (was) { if (l) left = false else right = false; try { awaitCancellation() } finally { if (l) left = true else right = true } } } }
         val resultsH = if (low) height * place.bottom else 0.dp
         // Tell the canvas what is hidden behind panels, so "fit" uses the free space.
-        val inset = with(dens) { Rect((padL + if (wide && left) 316.dp else 0.dp).toPx(), (top + bar + if (board || m.live.on) 60.dp else 0.dp).toPx(), (padR + if (wide && right) 316.dp else 0.dp).toPx(), (if (roomy || (if (board) b.quiet else m.tool == Tool.Select && m.selection.isEmpty())) 84.dp else 146.dp).toPx()) }; SideEffect { v.inset = inset }
+        val inset = with(dens) { Rect((padL + if (wide && left) 316.dp else 0.dp).toPx(), (top + bar + 60.dp).toPx(), (padR + if (wide && right) 316.dp else 0.dp).toPx(), (if (roomy || (if (board) b.quiet else m.tool == Tool.Select && m.selection.isEmpty())) 84.dp else 146.dp).toPx()) }; SideEffect { v.inset = inset }
         LaunchedEffect(m.showResults, wide, place.dock) { if (m.showResults) { delay(16); m.fitRequest++ } }
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
