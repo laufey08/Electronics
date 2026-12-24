@@ -32,9 +32,11 @@ class Alive(private val project: Project, private val lib: PartSource, private v
         fun amps(k: Int, r: LiveReader = reader): Double = if (k < i.size) i[k].let { if (it < 0) 0.0 else r.mean[it] } else -i.sumOf { if (it < 0) 0.0 else r.mean[it] }
         fun rms(k: Int) = i.getOrNull(k)?.takeIf { it >= 0 }?.let { sqrt(reader.square[it]) } ?: 0.0
         val shows = plan.shows[part.id].orEmpty()
-        private fun slotOf(n: String) = if (n == "0") -1 else slot[n] ?: -2; private val ends = shows.values.associateWith { slotOf(it.plus) to slotOf(it.minus) }
+        private fun slotOf(n: String) = if (n == "0") -1 else slot[n] ?: -2
+            private val ends = shows.values.associateWith { slotOf(it.plus) to slotOf(it.minus) }
         /** What a thing that is shown has reached, on average over the last picture. A sound is what is left without its steady part. */
-        fun of(s: Show): Double { val (a, b) = ends.getValue(s); fun m(k: Int) = if (k < 0) 0.0 else reader.mean[k]; return s.scale * if (s.kind == "sound") (if (a < 0) 0.0 else sqrt(max(0.0, reader.square[a] - reader.mean[a].pow(2)))) else m(a) - m(b) }
+        fun of(s: Show): Double { val (a, b) = ends.getValue(s); fun m(k: Int) = if (k < 0) 0.0 else reader.mean[k]
+            return s.scale * if (s.kind == "sound") (if (a < 0) 0.0 else sqrt(max(0.0, reader.square[a] - reader.mean[a].pow(2)))) else m(a) - m(b) }
         val limits = limits()
         private fun number(k: String) = (part.values[k] ?: def.fields.firstOrNull { it.key == k }?.default)?.let { Units.parse(it)?.value }
         private fun limits(): List<Limit> = buildList { val pack = def.physical(part).id; val two = pins.size == 2

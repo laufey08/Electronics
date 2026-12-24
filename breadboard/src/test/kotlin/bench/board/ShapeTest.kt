@@ -11,7 +11,7 @@ class ShapeTest {
 
     @Test fun `every part of the library has a body with one leg for every pad`() {
         for ((d, p) in all()) { val pads = d.physical(p).pads.size
-            when (val l = shapeOf(d, p).legs) { is Fixed -> { assertEquals(pads, l.pins.size, "${d.id.v} ${p.pkg}"); assertEquals(pads, l.pins.toSet().size, "${d.id.v}: two pins in one hole"); assertEquals(Cell(0, 0), l.pins[0].takeIf { p.pkg !in setOf("RELAY-SRD") } ?: Cell(0, 0)) }; is Bent -> assertEquals(2, pads, d.id.v); is Free -> assertEquals(pads, l.posts.size, d.id.v) } }
+            when (val l = shapeOf(d, p).legs) { is Fixed -> { assertEquals(pads, l.pins.size, "${d.id.v} ${p.pkg}"); assertEquals(pads, l.pins.toSet().size, "${d.id.v}: two pins in one hole"); assertEquals(Cell(0, 0), l.pins[0].takeIf { p.pkg !in setOf("RELAY-SRD", "RELAY-SRD-A") } ?: Cell(0, 0)) }; is Bent -> assertEquals(2, pads, d.id.v); is Free -> assertEquals(pads, l.posts.size, d.id.v) } }
     }
 
     @Test fun `every surface faces outwards and every mesh is of a sane size`() {
@@ -26,6 +26,13 @@ class ShapeTest {
         assertEquals(emptyList(), wrong, "faces inside out")
         println("${seen.size} meshes, the largest has $corners corners")
     }
+
+    @Test fun `parts that show something, seen running`() { val out = ArrayList<Drawn>(); fun put(id: String, x: Float, z: Float, live: Map<String, Float>) { val d = lib.find(PartDefId(id))!!; val p = Part(PartId(id), "X1", d.id); val s = shapeOf(d, p); val lift = if (s.legs is Free) 0f else 3f; out += Drawn(Thing.OfPart(p.id), s.draw(Look(p, d, 0f, live)).map { it.moved(M4.move(x - s.centre.x, lift, z - s.centre.z)) }) }
+        fun digit(q: String, on: String) = on.associate { "$q$it" to 1f }
+        put("seg7_1_cc", -78f, -30f, digit("", "abged") + ("dp" to 1f)); put("seg7_1_ca_green", -60f, -30f, digit("", "acdfg")); put("seg7_2_cc", -35f, -30f, digit("1", "bcfg") + digit("2", "abc")); put("seg7_4_cc", 10f, -30f, digit("1", "bc") + digit("2", "abdeg") + ("2dp" to 1f) + digit("3", "abcdg") + digit("4", "abcdefg")); put("seg7_1_cc_blue", 48f, -30f, digit("", "abcdef")); put("bargraph_green", 72f, -30f, (1..6).associate { "$it" to 1f })
+        put("matrix_8x8_cc", -75f, 0f, (1..8).flatMap { r -> (1..8).filter { c -> (r + c) % 3 == 0 }.map { "$r$it" to 1f } }.toMap()); put("lamp", -50f, 0f, mapOf("light" to 0.9f)); put("motor_dc", -15f, 0f, mapOf("turn" to 0.6f)); put("fan_dc", 32f, 0f, mapOf("turn" to 0.3f)); put("speaker", 74f, 2f, emptyMap())
+        put("buzzer_active", -78f, 27f, emptyMap()); put("buzzer_passive", -60f, 27f, emptyMap()); put("piezo", -35f, 27f, emptyMap()); put("relay", -5f, 32f, emptyMap()); put("relay_spst_12v", 20f, 32f, emptyMap()); put("relay_dpdt", 45f, 34f, emptyMap())
+        assertTrue(out.all { d -> d.pieces.isNotEmpty() }); Dump.write("shown", listOf(Drawn(Thing.OfBoard("table"), listOf(table(0xE9EFED)))) + out, V3(0f, 150f, 130f), V3(0f, 0f, 2f)) }
 
     @Test fun `normals survive the trip through the renderer's form`() {
         val m = Mesher().apply { cylinder(3f, 0f, 5f, 0.5f) }.build(); val q = m.tangents()

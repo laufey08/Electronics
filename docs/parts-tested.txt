@@ -72,181 +72,6 @@
 2N7000	MOSFET threshold and on-resistance
 4N25	optocoupler transfer ratio
 4N35	optocoupler transfer ratio
-74HC00	every logic chip follows its reference model
-74HC02	every logic chip follows its reference model
-74HC04	every logic chip follows its reference model
-74HC08	every logic chip follows its reference model
-74HC10	every logic chip follows its reference model
-74HC107	every logic chip follows its reference model
-74HC109	every logic chip follows its reference model
-74HC11	every logic chip follows its reference model
-74HC112	every logic chip follows its reference model
-74HC125	every logic chip follows its reference model
-74HC126	every logic chip follows its reference model
-74HC138	every logic chip follows its reference model
-74HC139	every logic chip follows its reference model
-74HC14	every logic chip follows its reference model
-74HC147	every logic chip follows its reference model
-74HC148	every logic chip follows its reference model
-74HC151	every logic chip follows its reference model
-74HC153	every logic chip follows its reference model
-74HC154	every logic chip follows its reference model
-74HC157	every logic chip follows its reference model
-74HC160	every logic chip follows its reference model
-74HC161	every logic chip follows its reference model
-74HC163	every logic chip follows its reference model
-74HC164	every logic chip follows its reference model
-74HC165	every logic chip follows its reference model
-74HC173	every logic chip follows its reference model
-74HC174	every logic chip follows its reference model
-74HC175	every logic chip follows its reference model
-74HC181	every logic chip follows its reference model
-74HC190	every logic chip follows its reference model
-74HC191	every logic chip follows its reference model
-74HC192	every logic chip follows its reference model
-74HC193	every logic chip follows its reference model
-74HC194	every logic chip follows its reference model
-74HC20	every logic chip follows its reference model
-74HC240	every logic chip follows its reference model
-74HC244	every logic chip follows its reference model
-74HC245	analog switches, transceiver and memory
-74HC257	every logic chip follows its reference model
-74HC27	every logic chip follows its reference model
-74HC273	every logic chip follows its reference model
-74HC283	every logic chip follows its reference model
-74HC30	every logic chip follows its reference model
-74HC32	every logic chip follows its reference model
-74HC373	every logic chip follows its reference model
-74HC374	every logic chip follows its reference model
-74HC390	every logic chip follows its reference model
-74HC393	every logic chip follows its reference model
-74HC541	every logic chip follows its reference model
-74HC573	every logic chip follows its reference model
-74HC574	every logic chip follows its reference model
-74HC595	every logic chip follows its reference model
-74HC73	every logic chip follows its reference model
-74HC74	every logic chip follows its reference model
-74HC75	every logic chip follows its reference model
-74HC85	every logic chip follows its reference model
-74HC86	every logic chip follows its reference model
-74HC93	every logic chip follows its reference model
-74HCT00	every logic chip follows its reference model
-74HCT02	every logic chip follows its reference model
-74HCT04	every logic chip follows its reference model
-74HCT08	every logic chip follows its reference model
-74HCT10	every logic chip follows its reference model
-74HCT107	every logic chip follows its reference model
-74HCT109	every logic chip follows its reference model
-74HCT11	every logic chip follows its reference model
-74HCT112	every logic chip follows its reference model
-74HCT125	every logic chip follows its reference model
-74HCT126	every logic chip follows its reference model
-74HCT138	every logic chip follows its reference model
-74HCT139	every logic chip follows its reference model
-74HCT14	every logic chip follows its reference model
-74HCT147	every logic chip follows its reference model
-74HCT151	every logic chip follows its reference model
-74HCT153	every logic chip follows its reference model
-74HCT154	every logic chip follows its reference model
-74HCT157	every logic chip follows its reference model
-74HCT160	every logic chip follows its reference model
-74HCT161	every logic chip follows its reference model
-74HCT163	every logic chip follows its reference model
-74HCT164	every logic chip follows its reference model
-74HCT165	every logic chip follows its reference model
-74HCT173	every logic chip follows its reference model
-74HCT174	every logic chip follows its reference model
-74HCT175	every logic chip follows its reference model
-74HCT181	every logic chip follows its reference model
-74HCT190	every logic chip follows its reference model
-74HCT191	every logic chip follows its reference model
-74HCT192	every logic chip follows its reference model
-74HCT193	every logic chip follows its reference model
-74HCT194	every logic chip follows its reference model
-74HCT20	every logic chip follows its reference model
-74HCT240	every logic chip follows its reference model
-74HCT244	every logic chip follows its reference model
-74HCT257	every logic chip follows its reference model
-74HCT27	every logic chip follows its reference model
-74HCT273	every logic chip follows its reference model
-74HCT283	every logic chip follows its reference model
-74HCT30	every logic chip follows its reference model
-74HCT32	every logic chip follows its reference model
-74HCT373	every logic chip follows its reference model
-74HCT374	every logic chip follows its reference model
-74HCT390	every logic chip follows its reference model
-74HCT393	every logic chip follows its reference model
-74HCT541	every logic chip follows its reference model
-74HCT573	every logic chip follows its reference model
-74HCT574	every logic chip follows its reference model
-74HCT595	every logic chip follows its reference model
-74HCT73	every logic chip follows its reference model
-74HCT74	every logic chip follows its reference model
-74HCT75	every logic chip follows its reference model
-74HCT85	every logic chip follows its reference model
-74HCT86	every logic chip follows its reference model
-74HCT93	every logic chip follows its reference model
-74LS00	every logic chip follows its reference model
-74LS02	every logic chip follows its reference model
-74LS04	every logic chip follows its reference model
-74LS08	every logic chip follows its reference model
-74LS10	every logic chip follows its reference model
-74LS107	every logic chip follows its reference model
-74LS109	every logic chip follows its reference model
-74LS11	every logic chip follows its reference model
-74LS112	every logic chip follows its reference model
-74LS125	every logic chip follows its reference model
-74LS126	every logic chip follows its reference model
-74LS138	every logic chip follows its reference model
-74LS139	every logic chip follows its reference model
-74LS14	every logic chip follows its reference model
-74LS147	every logic chip follows its reference model
-74LS148	every logic chip follows its reference model
-74LS151	every logic chip follows its reference model
-74LS153	every logic chip follows its reference model
-74LS154	every logic chip follows its reference model
-74LS157	every logic chip follows its reference model
-74LS160	every logic chip follows its reference model
-74LS161	every logic chip follows its reference model
-74LS163	every logic chip follows its reference model
-74LS164	every logic chip follows its reference model
-74LS165	every logic chip follows its reference model
-74LS173	every logic chip follows its reference model
-74LS174	every logic chip follows its reference model
-74LS175	every logic chip follows its reference model
-74LS181	every logic chip follows its reference model
-74LS189	analog switches, transceiver and memory
-74LS190	every logic chip follows its reference model
-74LS191	every logic chip follows its reference model
-74LS192	every logic chip follows its reference model
-74LS193	every logic chip follows its reference model
-74LS194	every logic chip follows its reference model
-74LS20	every logic chip follows its reference model
-74LS240	every logic chip follows its reference model
-74LS244	every logic chip follows its reference model
-74LS257	every logic chip follows its reference model
-74LS27	every logic chip follows its reference model
-74LS273	every logic chip follows its reference model
-74LS283	every logic chip follows its reference model
-74LS30	every logic chip follows its reference model
-74LS32	every logic chip follows its reference model
-74LS373	every logic chip follows its reference model
-74LS374	every logic chip follows its reference model
-74LS390	every logic chip follows its reference model
-74LS393	every logic chip follows its reference model
-74LS47	every logic chip follows its reference model
-74LS541	every logic chip follows its reference model
-74LS573	every logic chip follows its reference model
-74LS574	every logic chip follows its reference model
-74LS595	every logic chip follows its reference model
-74LS73	every logic chip follows its reference model
-74LS74	every logic chip follows its reference model
-74LS75	every logic chip follows its reference model
-74LS83	every logic chip follows its reference model
-74LS85	every logic chip follows its reference model
-74LS86	every logic chip follows its reference model
-74LS90	every logic chip follows its reference model
-74LS93	every logic chip follows its reference model
 7805	regulator output and dropout
 7806	regulator output and dropout
 7809	regulator output and dropout
@@ -256,15 +81,11 @@
 7912	regulator output and dropout
 7915	regulator output and dropout
 A1015	BJT gain, base voltage and transition frequency
-A4988	A4988 steps the coils
-ADC0804	ADC0804 converts
 AMS1117-3.3	regulator output and dropout
 AMS1117-5.0	regulator output and dropout
 AMS1117-ADJ	regulator output and dropout
 AO3400	MOSFET threshold and on-resistance
 AO3401	MOSFET threshold and on-resistance
-ATmega32A	a Mega talks over its second serial port and an ATmega32A blinks
-ATtiny85	an ATtiny85 blinks on a battery and stops when it is flat
 BAT85	diode forward voltage
 BC327	BJT gain, base voltage and transition frequency
 BC337	BJT gain, base voltage and transition frequency
@@ -311,38 +132,6 @@ BZX55C8V2	zener voltage and impedance
 BZX55C9V1	zener voltage and impedance
 C106	thyristors latch and release
 C1815	BJT gain, base voltage and transition frequency
-CD4001	every logic chip follows its reference model
-CD4011	every logic chip follows its reference model
-CD4013	every logic chip follows its reference model
-CD4015	every logic chip follows its reference model
-CD4017	every logic chip follows its reference model
-CD4020	every logic chip follows its reference model
-CD4021	every logic chip follows its reference model
-CD4026	every logic chip follows its reference model
-CD4027	every logic chip follows its reference model
-CD4029	every logic chip follows its reference model
-CD4040	every logic chip follows its reference model
-CD4043	every logic chip follows its reference model
-CD4046	CD4046 oscillates and locks
-CD4047	CD4047 astable and one-shot
-CD4049	every logic chip follows its reference model
-CD4050	every logic chip follows its reference model
-CD4051	analog switches, transceiver and memory
-CD4060	every logic chip follows its reference model
-CD4066	analog switches, transceiver and memory
-CD4069	every logic chip follows its reference model
-CD4070	every logic chip follows its reference model
-CD4071	every logic chip follows its reference model
-CD4073	every logic chip follows its reference model
-CD4081	every logic chip follows its reference model
-CD4093	every logic chip follows its reference model
-CD4094	every logic chip follows its reference model
-CD4511	every logic chip follows its reference model
-CD4518	every logic chip follows its reference model
-CD4538	CD4538 pulse width
-DAC0808	DAC0808 current follows the code
-ICL8038	ICL8038 frequency and shapes
-IR2110	IR2110 lifts the high side
 IRF4905	MOSFET threshold and on-resistance
 IRF520N	MOSFET threshold and on-resistance
 IRF540N	MOSFET threshold and on-resistance
@@ -355,32 +144,22 @@ IRLB8721	MOSFET threshold and on-resistance
 IRLZ44N	MOSFET threshold and on-resistance
 J201	JFET saturation current and cut-off
 J310	JFET saturation current and cut-off
-LM2577-ADJ	LM2577 steps up
-LM2596-3.3	LM2596 steps down
-LM2596-5.0	LM2596 limits its current and switches off
-LM2596-5.0	LM2596 steps down
-LM2596-ADJ	LM2596 steps down
 LM317	regulator output and dropout
 LM324	op-amp bandwidth, slew rate and swing
 LM337	regulator output and dropout
 LM358	op-amp bandwidth, slew rate and swing
-LM567	LM567 hears only its own tone
 LM741	op-amp bandwidth, slew rate and swing
 LM833	op-amp bandwidth, slew rate and swing
 LMV358	op-amp bandwidth, slew rate and swing
 LP2950	regulator output and dropout
-MC34063	MC34063 steps down and up
 MCP6002	op-amp bandwidth, slew rate and swing
 MJE2955	BJT gain, base voltage and transition frequency
-MT3608	MT3608 steps up
 NE5532	op-amp bandwidth, slew rate and swing
 NE5534	op-amp bandwidth, slew rate and swing
-NE555	555 astable
 NE555	555 family frequency
 OP07	op-amp bandwidth, slew rate and swing
 OP27	op-amp bandwidth, slew rate and swing
 OPA2134	op-amp bandwidth, slew rate and swing
-PAM8403	PAM8403 gain
 PC817	optocoupler transfer ratio
 RC4558	op-amp bandwidth, slew rate and swing
 S8050	BJT gain, base voltage and transition frequency
@@ -389,10 +168,8 @@ S9012	BJT gain, base voltage and transition frequency
 S9013	BJT gain, base voltage and transition frequency
 S9014	BJT gain, base voltage and transition frequency
 S9015	BJT gain, base voltage and transition frequency
-SG3525	SG3525 frequency and soft start
 SS14	diode forward voltage
 SS34	diode forward voltage
-TB6612FNG	TB6612FNG turns the motor both ways
 TIP31C	BJT gain, base voltage and transition frequency
 TIP32C	BJT gain, base voltage and transition frequency
 TIP41C	BJT gain, base voltage and transition frequency
@@ -402,30 +179,15 @@ TL072	op-amp bandwidth, slew rate and swing
 TL074	op-amp bandwidth, slew rate and swing
 TL081	op-amp bandwidth, slew rate and swing
 TL082	op-amp bandwidth, slew rate and swing
-TL494	TL494 frequency, duty and push-pull
 TLC555	555 family frequency
-TP4056	TP4056 charges a cell
 TYN612	thyristors latch and release
-UC3842	UC3842 clock, reference and current limit
 UF4007	diode forward voltage
-XR2206	XR2206 frequency and FSK
-arduino_mega	a Mega talks over its second serial port and an ATmega32A blinks
-arduino_uno	LiquidCrystal sends what a text display understands
-arduino_uno	PWM of an Uno has the frequency and the duty of the real one
-arduino_uno	SPI fills a 74HC595 and reads back what comes in
-arduino_uno	a button with the internal pull-up lights an LED
-arduino_uno	shiftOut fills a 74HC595
-arduino_uno	stepper, pulse length, interrupts and EEPROM work together
-arduino_uno	the converter reads a divider
-arduino_uno	two boards talk over I2C with real pull-up resistors
-arduino_uno	without a program nothing happens and that is said
-br_cmos3	level bridges use the right thresholds
-br_cmos5	level bridges use the right thresholds
-br_ttl	level bridges use the right thresholds
-fsm	state machine follows its tables
-g_cnt4	logic blocks count, toggle and store
-g_sr	logic blocks count, toggle and store
-g_t	logic blocks count, toggle and store
+bargraph	displays drop their forward voltage in every segment
+bargraph_green	displays drop their forward voltage in every segment
+buzzer_active	buzzers and speakers
+buzzer_passive	buzzers and speakers
+fan_dc	motors draw their figures free and held
+lamp	a lamp takes its rated power, and ten times as much when cold
 led_blue	diode forward voltage
 led_green	diode forward voltage
 led_ir	diode forward voltage
@@ -434,8 +196,26 @@ led_red	diode forward voltage
 led_uv	diode forward voltage
 led_white	diode forward voltage
 led_yellow	diode forward voltage
+matrix_8x8_ca	displays drop their forward voltage in every segment
+matrix_8x8_cc	displays drop their forward voltage in every segment
+motor_dc	motors draw their figures free and held
 photodiode	diode forward voltage
-rom	ROM reads back its table
-setup_hold	setup and hold violations are caught
-thermal	junction temperature follows the power lost
+piezo	buzzers and speakers
+relay	relays pull in and drop out where they say
+relay_12v	relays pull in and drop out where they say
+relay_dpdt	relays pull in and drop out where they say
+relay_dpdt_12v	relays pull in and drop out where they say
+relay_spst	relays pull in and drop out where they say
+relay_spst_12v	relays pull in and drop out where they say
+seg7_1_ca	displays drop their forward voltage in every segment
+seg7_1_ca_blue	displays drop their forward voltage in every segment
+seg7_1_ca_green	displays drop their forward voltage in every segment
+seg7_1_cc	displays drop their forward voltage in every segment
+seg7_1_cc_blue	displays drop their forward voltage in every segment
+seg7_1_cc_green	displays drop their forward voltage in every segment
+seg7_2_ca	displays drop their forward voltage in every segment
+seg7_2_cc	displays drop their forward voltage in every segment
+seg7_4_ca	displays drop their forward voltage in every segment
+seg7_4_cc	displays drop their forward voltage in every segment
+speaker	buzzers and speakers
 varactor	diode forward voltage

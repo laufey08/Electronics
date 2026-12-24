@@ -27,7 +27,7 @@ class PartsTest {
         b.run(".op"); null
     }
 
-    @Test fun `diode forward voltage`() = check(raws("diode")) { p ->
+    @Test fun `diode forward voltage`() = check(raws("diode").filter { it.category != "Displays" }) { p ->
         val d = raw(p); val i = d.getValue("i2")
         within("Vf", Build().add("I1", "isource", "0 a", "value" to "$i").add("D1", p.id.v, "A=a K=0").run(".op").v("a"), d.getValue("v2"), 0.03)
     }
@@ -91,6 +91,22 @@ class PartsTest {
         val o = Build().add("V1", "vsource", "vcc 0", "value" to "5").add("U1", p.id.v, "RST=vcc DIS=d THR=c TRIG=c VCC=vcc OUT=out CTRL=ct GND=0").add("R1", "resistor", "vcc d", "value" to "10k").add("R2", "resistor", "d c", "value" to "10k").add("C1", "capacitor", "c 0", "value" to "10n").add("C2", "capacitor", "ct 0", "value" to "10n").run(".tran 0 2.5m 0 1u uic")
         within("frequency", o.wave("out").frequency(1.5), 1.44 / (30e3 * 10e-9), 0.05)
     }
+
+    @Test fun `displays drop their forward voltage in every segment`() = check(lib.parts.values.filter { it.category == "Displays" && "v2" in raw(it) }) { p -> val d = raw(p)
+        p.shows.keys.firstNotNullOfOrNull { n -> val l = p.spice!!.lines.first { it.startsWith("d@_$n ") }.split(' '); val r = p.spice!!.lines.first { it.startsWith("r@_$n ") }.split(' '); val (a, k) = listOf(l[1], l[2], r[1], r[2]).filter { it[0] == '<' }.map { it.trim('<', '>') }.let { (x, y) -> if (l[1] == "<$x>") x to y else y to x }
+            within("segment $n", Build().add("I1", "isource", "0 a", "value" to "20m").add("U1", p.id.v, p.terminals.joinToString(" ") { "${it.v}=" + when (it.v) { a -> "a"; k -> "0"; else -> "n_${it.v}" } }).run(".op").v("a"), d.getValue("v2") + 0.02, 0.03) } }
+    @Test fun `a lamp takes its rated power, and ten times as much when cold`() = check(listOf(lib["lamp"])) { p -> val r = Build().add("V1", "vsource", "a 0", "value" to "PULSE(0 12 1m 1u 1u 5)").add("X1", p.id.v, "1=a 2=0").run(".tran 10u 1"); val i = r.flow("X1", "1"); println("lamp: ${i.at(1.1e-3)} A at first, ${i.at(0.9)} A later"); within("power", 12 * i.at(0.9), 3.0, 0.03) ?: if (i.at(1.1e-3) / i.at(0.9) in 6.0..16.0) null else "cold it draws ${i.at(1.1e-3)} A" }
+    @Test fun `motors draw their figures free and held`() = check(listOf(lib["motor_dc"], lib["fan_dc"])) { p -> fun f(k: String) = Units.parse(p.fields.first { it.key == k }.default)!!.value
+        fun amps(load: String) = Build().add("V1", "vsource", "a 0", "value" to "${f("value")}").add("X1", p.id.v, "1=a 2=0", "load" to load).run(".tran 10u 4").flow("X1", "1").at(3.9)
+        return@check within("free", amps("0"), f("inone"), 0.05) ?: within("held", amps("1"), f("istall"), 0.1) }
+    @Test fun `buzzers and speakers`() = check(listOf("buzzer_active", "buzzer_passive", "speaker", "piezo").map { lib[it] }) { p -> fun f(k: String) = Units.parse(p.fields.first { it.key == k }.default)!!.value
+        if (p.id.v == "buzzer_active") return@check within("current", Build().add("V1", "vsource", "a 0", "value" to "5").add("X1", p.id.v, "1=a 2=0").run(".op").i("X1", "1"), 0.025, 0.05)
+        // Driven by one ampere, the voltage is the impedance.
+        val z = Build().add("I1", "isource", "0 a", "value" to "0", "ac" to "1").add("X1", p.id.v, "1=a 2=0").add("R9", "resistor", "a 0", "value" to "1g").run(".ac dec 200 20 20k"); val g = z.sig("ac").voltage("a")!!; val fr = z.plot("ac").sweep!!; val near = fr.indices.filter { fr[it] in f("fres") / 2..f("fres") * 2 }
+        val peak = if (p.id.v == "piezo") near.minBy { g.mag(it) * fr[it] } else near.maxBy { g.mag(it) }; within("resonance", fr[peak], f("fres"), 0.2) ?: if (p.id.v == "piezo") within("reactance at 100 Hz", g.mag(fr.indices.first { fr[it] >= 100 }), 1 / (2 * PI * 100 * 20e-9 * 1.125), 0.05) else within("resistance", g.mag(0), f("value") * 0.85, 0.1) }
+    @Test fun `relays pull in and drop out where they say`() = check(lib.parts.values.filter { it.group == "Relays" }) { p -> val coil = Units.parse(p.fields.first { it.key == "value" }.default)!!.value; val c = if (p.id.v.startsWith("relay_dpdt")) "2" else ""; val no = if (c == "2") "NO2" else "NO1"
+        val w = Build().add("V1", "vsource", "a 0", "value" to "PWL(0 0 1 $coil 2 0)").add("V2", "vsource", "s 0", "value" to "1").add("K1", p.id.v, p.terminals.joinToString(" ") { "${it.v}=" + when (it.v) { "L1" -> "a"; "L2" -> "0"; "COM$c" -> "s"; no -> "o"; else -> "n_${it.v}" } }).add("R1", "resistor", "o 0", "value" to "1k").run(".tran 1m 2").wave("o")
+        within("pull-in", w.crossings(0.5).first(), 0.7, 0.05) ?: within("drop-out", 2 - w.crossings(0.5, false).first(), 0.2, 0.15) }
 
     @Test fun `optocoupler transfer ratio`() = check(listOf("PC817" to 1.2, "4N25" to 0.5, "4N35" to 1.0).map { lib[it.first] }) { p ->
         val want = mapOf("PC817" to 1.2, "4N25" to 0.5, "4N35" to 1.0).getValue(p.name)
