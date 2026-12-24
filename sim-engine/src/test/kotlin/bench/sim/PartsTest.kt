@@ -20,7 +20,7 @@ class PartsTest {
         val b = Build(p.name).add("V9", "vsource", "vs 0", "value" to "5")
         val t = p.terminals.toList()
         // Chips get a proper supply, because half-powered logic has no defined state.
-        val rail = mapOf("VCC" to "vcc", "VDD" to "vcc", "V+" to "vcc", "GND" to "0", "VSS" to "0").takeIf { p.id.v.startsWith("74") || p.id.v.startsWith("CD") }.orEmpty()
+        val rail = mapOf("VCC" to "vcc", "VDD" to "vcc", "V+" to "vcc", "GND" to "0", "VSS" to "0").takeIf { p.id.v.startsWith("74") || p.id.v.startsWith("CD") || p.id.v.startsWith("g_") }.orEmpty()
         b.add("V8", "vsource", "vcc 0", "value" to "5")
         b.add("UUT", p.id.v, t.withIndex().joinToString(" ") { (i, x) -> "${x.v}=${rail[x.v] ?: "x$i"}" })
         t.indices.filter { t[it].v !in rail }.forEach { i -> b.add("R${i + 100}", "resistor", if (i % 2 == 0) "vs x$i" else "x$i 0", "value" to "${1 + i}k") }
@@ -106,7 +106,7 @@ class PartsTest {
 
     private fun raws(maker: String) = lib.parts.values.filter { makers[it.id.v] == maker }
     companion object {
-        private val files = listOf("basic", "discrete", "analog", "logic").mapNotNull { n -> bench.library.PartLibrary::class.java.getResourceAsStream("/library/$n.json")?.use { bench.library.PartLibrary.parse(it.readBytes().decodeToString()) } }.flatMap { it.parts }.associateBy { it.id }
+        private val files = listOf("basic", "discrete", "analog", "mixed", "logic").mapNotNull { n -> bench.library.PartLibrary::class.java.getResourceAsStream("/library/$n.json")?.use { bench.library.PartLibrary.parse(it.readBytes().decodeToString()) } }.flatMap { it.parts }.associateBy { it.id }
         private fun up(id: String): List<bench.library.RawPart> = files.getValue(id).let { p -> listOf(p) + (p.base?.let(::up) ?: emptyList()) }
         val rawData = files.keys.associateWith { id -> up(id).asReversed().fold(emptyMap<String, Double>()) { m, p -> m + p.data } }
         val makers = files.filter { !it.value.abstract }.keys.associateWith { id -> up(id).firstNotNullOfOrNull { it.maker } }

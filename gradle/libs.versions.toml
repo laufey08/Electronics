@@ -31,6 +31,7 @@ datastore = { module = "androidx.datastore:datastore-preferences", version.ref =
 filament = { module = "com.google.android.filament:filament-android", version.ref = "filament" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
+android-api29 = { module = "com.toasttab.android:gummy-bears-api-29", version = "0.17.0" }
 junit4 = "junit:junit:4.13.2"
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -41,4 +42,5 @@ android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+animalsniffer = { id = "ru.vyarus.animalsniffer", version = "2.0.1" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

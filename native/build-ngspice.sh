@@ -29,6 +29,10 @@ grep -q '^SUBDIRS = .*verilog' "$SRC/src/xspice/Makefile.in" && { echo "GPL adap
 # A real engine crash should simply end the :sim process, so leave the handler alone.
 sed -i '/signal(SIGSEGV, /d' "$SRC/src/sharedspice.c"
 
+# BENCH's own code models.
+cp -r "$HERE/models/." "$SRC/src/xspice/icm/xtradev/"
+ls "$HERE/models" >> "$SRC/src/xspice/icm/xtradev/modpath.lst"
+
 FLAGS=(--with-ngshared --enable-xspice --disable-debug --disable-osdi --disable-openmp --with-readline=no)
 export CFLAGS="-O2 -fPIC"
 if [ "$TARGET" != linux ]; then

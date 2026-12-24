@@ -58,7 +58,7 @@ object ProjectFile {
                 if (buf.size() + n > MAX_ENTRY || total > MAX_TOTAL) throw BadProjectException("The file is too large to open safely")
                 buf.write(chunk, 0, n)
             }
-            if (e.name.endsWith(".json") && docs.put(e.name.removeSuffix(".json"), buf.toString(Charsets.UTF_8)) != null)
+            if (e.name.endsWith(".json") && docs.put(e.name.removeSuffix(".json"), buf.toByteArray().decodeToString()) != null)
                 throw BadProjectException("The file contains ${e.name} twice")
         }
         return docs

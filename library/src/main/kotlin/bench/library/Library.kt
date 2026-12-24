@@ -101,7 +101,7 @@ class PartLibrary(files: List<RawFile>) : PartSource {
         private val SMD = Regex("^(SO|TSSOP|SSOP|MSOP|SM|DPAK|D2PAK|QF|LQFP|TQFP|DFN|0|1|2)")
         private val json = Json { ignoreUnknownKeys = false }
         /** Order does not matter; parts may refer to anything in any file. */
-        val FILES = listOf("symbols", "basic", "discrete", "analog", "logic")
+        val FILES = listOf("symbols", "basic", "discrete", "analog", "mixed", "logic")
 
         fun bundled() = PartLibrary(FILES.mapNotNull { n ->
             PartLibrary::class.java.getResourceAsStream("/library/$n.json")?.use { parse(it.readBytes().decodeToString()) }

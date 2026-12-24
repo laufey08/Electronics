@@ -51,14 +51,14 @@ object LogicCompiler {
     }
 
     fun expand(line: String): List<String> {
-        val groups = Regex("""\{([^}]*)}""").findAll(line).toList()
+        val groups = Regex("""\{([^}]*)\}""").findAll(line).toList()
         if (groups.isEmpty()) return listOf(line)
         val lists = groups.map { g ->
             Regex("""^(\d+)-(\d+)$""").matchEntire(g.groupValues[1])?.let { m -> val a = m.groupValues[1].toInt(); val b = m.groupValues[2].toInt(); (if (a <= b) (a..b) else (a downTo b)).map { it.toString() } }
                 ?: g.groupValues[1].split(",")
         }
         check(lists.all { it.size == lists[0].size }) { "groups differ in length in \"$line\"" }
-        return lists[0].indices.map { k -> var n = 0; Regex("""\{[^}]*}""").replace(line) { lists[n++][k] } }
+        return lists[0].indices.map { k -> var n = 0; Regex("""\{[^}]*\}""").replace(line) { lists[n++][k] } }
     }
 
     fun compile(name: String, source: List<String>, familyId: String, terminals: List<String>): Result {

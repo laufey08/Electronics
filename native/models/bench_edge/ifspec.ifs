@@ -1,0 +1,29 @@
+/* BENCH: two-threshold switch that makes the solver land on each crossing. */
+
+NAME_TABLE:
+
+C_Function_Name:     cm_bench_edge
+Spice_Model_Name:    bench_edge
+Description:         "two-threshold switch with exact crossing times"
+
+PORT_TABLE:
+
+Port_Name:           in         low        high       out
+Description:         "input"    "lower"    "upper"    "0 or 1"
+Direction:           in         in         in         out
+Default_Type:        v          v          v          v
+Allowed_Types:       [v,vd]     [v,vd]     [v,vd]     [v]
+Vector:              no         no         no         no
+Vector_Bounds:       -          -          -          -
+Null_Allowed:        no         no         no         no
+
+PARAMETER_TABLE:
+
+Parameter_Name:      t_edge
+Description:         "time the output takes to change"
+Data_Type:           real
+Default_Value:       20e-9
+Limits:              [1e-12 -]
+Vector:              no
+Vector_Bounds:       -
+Null_Allowed:        yes

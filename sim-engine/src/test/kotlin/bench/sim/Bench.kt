@@ -24,7 +24,7 @@ class Build(val name: String = "test") {
         }
         return Project("t", name, Circuit(parts = parts.toMap()), SchematicLayout(sym, labels = labels, directives = text.mapIndexed { i, t -> Directive("d$i", Sheet.ROOT, Pt(0, 0), t) }), models = models).withNets(lib)
     }
-    fun run(command: String, spread: Spread? = null): Out { val p = project(); val r = sim.simulate(p, command, spread); check(r.ok) { r.problems.joinToString("\n") + "\n" + r.notes + "\n" + r.log.takeLast(1500) + "\n" + r.deck.joinToString("\n") }; return Out(p, r) }
+    fun run(command: String, spread: Spread? = null): Out { val p = project(); val r = sim.simulate(p, command, spread); java.io.File("build/decks").apply { mkdirs() }.resolve("$name.cir").writeText(r.deck.joinToString("\n")); check(r.ok) { r.problems.joinToString("\n") + "\n" + r.notes + "\n" + r.log.takeLast(1500) + "\n" + r.deck.joinToString("\n") }; return Out(p, r) }
 
     class Out(val project: Project, val result: SimResult) {
         fun plot(kind: String, run: Int = 0) = result.runs[run].plots.first { it.kind == kind }
