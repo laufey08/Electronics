@@ -29,6 +29,24 @@ grep -q '^SUBDIRS = .*verilog' "$SRC/src/xspice/Makefile.in" && { echo "GPL adap
 # A real engine crash should simply end the :sim process, so leave the handler alone.
 sed -i '/signal(SIGSEGV, /d' "$SRC/src/sharedspice.c"
 
+# Safety: project files can come from strangers, so the engine must not be able to start a program or read other files.
+# Every call that starts one becomes a function that only reports failure, and the models that open files are left out.
+cat > "$SRC/src/include/ngspice/bench_no_exec.h" <<'EOF'
+#ifndef BENCH_NO_EXEC_H
+#define BENCH_NO_EXEC_H
+#include <stdio.h>
+static inline int bench_no_exec(const char *a, ...) { (void) a; return -1; }
+static inline FILE *bench_no_popen(const char *a, const char *b) { (void) a; (void) b; return NULL; }
+static inline int bench_no_fork(void) { return -1; }
+#endif
+EOF
+grep -rlE '\b(system|popen|fork|vfork|execl|execlp|execv|execvp)[[:space:]]*\(' "$SRC/src/frontend" --include=*.c | while read -r f; do
+  sed -i -E 's/\bsystem[[:space:]]*\(/bench_no_exec(/g; s/\bpopen[[:space:]]*\(/bench_no_popen(/g; s/\bv?fork[[:space:]]*\(/bench_no_fork(/g; s/\bexec(l|lp|v|vp)[[:space:]]*\(/bench_no_exec((const char *) /g; 1i #include "ngspice/bench_no_exec.h"' "$f"
+done
+# ngspice's own path for systems without popen: `text` in backquotes stays text. Without this it crashes on the missing answer.
+sed -i 's/^#ifdef HAVE_POPEN/#if 0/' "$SRC/src/frontend/parser/backq.c"
+for m in digital/d_process digital/d_cosim digital/d_source digital/d_state analog/file_source analog/xfer; do sed -i "/^$(basename "$m")\$/d" "$SRC/src/xspice/icm/$(dirname "$m")/modpath.lst"; done
+
 # BENCH's own code models.
 cp -r "$HERE/models/." "$SRC/src/xspice/icm/xtradev/"
 ls "$HERE/models" >> "$SRC/src/xspice/icm/xtradev/modpath.lst"
@@ -56,6 +74,8 @@ cp -L src/.libs/libngspice.so "$OUT/lib/"
 [ "$TARGET" = linux ] && mv "$OUT/lib/libngspice.so" "$OUT/lib/libngspice.so.0" && ln -s libngspice.so.0 "$OUT/lib/libngspice.so"
 # Android only unpacks files named lib*.so, so the .cm models are renamed to match.
 for cm in src/xspice/icm/*/*.cm; do cp "$cm" "$OUT/lib/libcm_$(basename "$cm" .cm).so"; done
+# Nothing that starts a program may be left in any library.
+if nm -D --undefined-only "$OUT"/lib/*.so | grep -E ' (system|popen|v?fork|exec[lv][a-z]*|posix_spawnp?)(@|$)'; then echo "The engine could still start programs"; exit 1; fi
 # An empty model library links without error and only fails on the device, so check for missing models here.
 for so in "$OUT"/lib/libcm_*.so; do
   ! nm -D --undefined-only "$so" | grep -E ' cm_.*_info|udn_' || { echo "$so is missing its models"; exit 1; }

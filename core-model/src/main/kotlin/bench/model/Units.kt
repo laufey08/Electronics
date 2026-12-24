@@ -45,7 +45,7 @@ object Units {
         val (mult, used) = scale(tail) ?: (1.0 to 0)
         // SPICE silently ignores trailing letters; we only ignore ones that are really units.
         if (tail.drop(used).trim().lowercase(Locale.ROOT) !in unitWords) return null
-        val value = dec(digits, mult)
+        val value = try { dec(digits, mult) } catch (e: ArithmeticException) { return null } catch (e: NumberFormatException) { return null } // 1e99999999999
         return if (value.isFinite()) ParsedValue(value, warn(tail.take(used), tail.drop(used))) else null
     }
 

@@ -62,7 +62,8 @@ class Services(val context: Context, runner: DeckRunner? = null) {
     suspend fun save(p: Project, folder: String? = null) = withContext(Dispatchers.IO) { writing.withLock {
         val png = runCatching { Export.png(drawing, p, 480, 320) }.getOrNull()
         store.save(p, png); png?.let { File(dir, "${p.id}.png.tmp").run { writeBytes(it); renameTo(thumb(p.id)) } }
-        index.put(ProjectRow(p.id, p.name, System.currentTimeMillis(), folder ?: index.get(p.id)?.folder, p.circuit.parts.size)) } }
+        // A full disk shows up here as a database error; callers handle one kind of failure.
+        try { index.put(ProjectRow(p.id, p.name, System.currentTimeMillis(), folder ?: index.get(p.id)?.folder, p.circuit.parts.size)) } catch (e: android.database.SQLException) { throw java.io.IOException("the storage is full", e) } } }
 
     suspend fun delete(id: String) = withContext(Dispatchers.IO) { writing.withLock { store.delete(id); thumb(id).delete(); index.delete(id) } }
 
@@ -75,5 +76,5 @@ class Services(val context: Context, runner: DeckRunner? = null) {
 
 class BenchApp : Application() {
     lateinit var services: Services; private set
-    override fun onCreate() { super.onCreate(); if (getProcessName().endsWith(":sim")) return; services = Services(this); services.scope.launch { services.reindex(); services.library } }
+    override fun onCreate() { super.onCreate(); if (android.os.Process.isIsolated()) return; services = Services(this); services.scope.launch { services.reindex(); services.library } }
 }

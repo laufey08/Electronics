@@ -20,7 +20,7 @@ class Nav(app: android.app.Application) : AndroidViewModel(app) {
     val s = (app as BenchApp).services
     var page by mutableStateOf("home"); var editor by mutableStateOf<EditorModel?>(null); private set; var error by mutableStateOf<Pair<String, String>?>(null)
     fun open(id: String) { viewModelScope.launch { val r = withContext(Dispatchers.IO) { runCatching { s.store.load(id).also { s.library } } }; r.onSuccess { l -> editor?.close(); editor = EditorModel(s, l.project, l.recovered).also { if (l.recovered) it.message = "The last save was damaged, so an earlier version was opened." }; page = "editor" }.onFailure { error = "This project cannot be opened" to (it.message ?: "The file is damaged.") } } }
-    fun receive(uri: Uri) { viewModelScope.launch { when (val r = importFile(s, getApplication(), uri)) { is Import.Ok -> { s.save(r.project); open(r.project.id); r.note?.let { error = "Opened with some lines left out" to it } }; is Import.Bad -> error = "This file cannot be opened" to r.why } } }
+    fun receive(uri: Uri) { viewModelScope.launch { when (val r = importFile(s, getApplication(), uri)) { is Import.Ok -> try { s.save(r.project); open(r.project.id); r.note?.let { error = "Opened with some lines left out" to it } } catch (e: java.io.IOException) { error = "This file could not be saved" to (e.message ?: "The storage is full") }; is Import.Bad -> error = "This file cannot be opened" to r.why } } }
     fun home() { editor?.close(); editor = null; page = "home" }
     override fun onCleared() { editor?.close() }
 }

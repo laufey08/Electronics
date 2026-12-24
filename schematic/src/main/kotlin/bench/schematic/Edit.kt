@@ -57,16 +57,22 @@ class Editor(private val lib: PartSource) {
     }
     fun renameLabel(p: Project, id: String, name: String): Project {
         val l = p.schematic.labels.firstOrNull { it.id == id } ?: return p
-        return p.sch { copy(labels = labels.map { if (it.id == id) it.copy(name = name) else it }) }.let { if (l.kind == LabelKind.PORT) syncPorts(it, l.sheet) else it }
+        val q = p.sch { copy(labels = labels.map { if (it.id == id) it.copy(name = name) else it }) }; if (l.kind != LabelKind.PORT) return q
+        // Rename in place, so that the pin stays where its wire is.
+        val others = q.schematic.labels.any { it.sheet == l.sheet && it.kind == LabelKind.PORT && it.name == l.name }; val s = q.circuit.sheets.getValue(l.sheet)
+        return syncPorts(if (others || name in s.ports) q else q.copy(circuit = q.circuit.copy(sheets = q.circuit.sheets + (l.sheet to s.copy(ports = s.ports.map { if (it == l.name) name else it })))), l.sheet)
     }
     fun directive(p: Project, at: Pt, text: String, sheet: SheetId = Sheet.ROOT) = p.sch { copy(directives = directives + Directive(freeId(p, "d"), sheet, at, text)) }
     fun setDirective(p: Project, id: String, text: String) = p.sch { copy(directives = if (text.isBlank()) directives.filter { it.id != id } else directives.map { if (it.id == id) it.copy(text = text) else it }) }
 
-    /** A sheet's connections to the outside are its port labels, in the order they were added. */
+    /** A sheet's connections to the outside are its port labels. Each keeps its place: a removed port leaves a gap (""), which the next new one fills, so no other pin moves away from its wire. */
     private fun syncPorts(p: Project, sheet: SheetId): Project {
         val s = p.circuit.sheets[sheet] ?: return p
         val now = p.schematic.labels.filter { it.sheet == sheet && it.kind == LabelKind.PORT }.map { it.name }.distinct()
-        return p.copy(circuit = p.circuit.copy(sheets = p.circuit.sheets + (sheet to s.copy(ports = s.ports.filter { it in now } + now.filter { it !in s.ports }))))
+        val ports = s.ports.map { if (it in now) it else "" }.toMutableList()
+        for (n in now) if (n !in ports) { val gap = ports.indexOf(""); if (gap >= 0) ports[gap] = n else ports += n }
+        while (ports.lastOrNull() == "") ports.removeAt(ports.lastIndex)
+        return p.copy(circuit = p.circuit.copy(sheets = p.circuit.sheets + (sheet to s.copy(ports = ports))))
     }
     fun addSheet(p: Project, name: String): Pair<Project, SheetId> {
         val id = generateSequence(1) { it + 1 }.map { SheetId("s$it") }.first { it !in p.circuit.sheets }

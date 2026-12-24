@@ -118,7 +118,9 @@ fun evaluate(p: Project, text: String): Pair<Double?, String?> = try { val v = U
     Column(Modifier.padding(horizontal = Space.m, vertical = 6.dp), Arrangement.spacedBy(4.dp)) {
         if (f.choices.isNotEmpty()) { Txt(f.label, Bench.t.small, Bench.c.ink2); Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { f.choices.forEach { o -> Chip(o, v == o) { m.value(part.id, f.key, o) } } } }
         else { val (x, note) = if (text) null to null else evaluate(m.project, v)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) { Txt(f.label + if (f.unit.isEmpty() || text) "" else ", ${f.unit}", Bench.t.small, Bench.c.ink2, Modifier.weight(0.42f)); Field(v, { m.value(part.id, f.key, it) }, f.label, Modifier.weight(0.58f), error = !text && x == null, style = Bench.t.number, lines = if (text) 4 else 1, trailing = if (text) null else ({ IconBtn(Glyph.KEYBOARD, "Keypad for ${f.label}", tint = Bench.c.ink2) { m.prompt = Prompt.Edit(part.id, f.key) } })) }
+            // Typing into a recording of 200,000 points would freeze the screen, and nobody edits one by hand.
+            if (v.length > 5000) Row(verticalAlignment = Alignment.CenterVertically) { Txt("${f.label}: a long waveform, ${v.count { it == ' ' } / 2} points", Bench.t.small, Bench.c.ink2, Modifier.weight(1f)); Button("Clear", kind = Btn.PLAIN) { m.value(part.id, f.key, f.default) } }
+            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) { Txt(f.label + if (f.unit.isEmpty() || text) "" else ", ${f.unit}", Bench.t.small, Bench.c.ink2, Modifier.weight(0.42f)); Field(v, { m.value(part.id, f.key, it) }, f.label, Modifier.weight(0.58f), error = !text && x == null, style = Bench.t.number, lines = if (text) 4 else 1, trailing = if (text) null else ({ IconBtn(Glyph.KEYBOARD, "Keypad for ${f.label}", tint = Bench.c.ink2) { m.prompt = Prompt.Edit(part.id, f.key) } })) }
             if (note != null) Txt(note, Bench.t.small, if (x == null) Bench.c.danger else if (note.startsWith("=")) Bench.c.ink2 else Bench.c.warn) } }
 }
 

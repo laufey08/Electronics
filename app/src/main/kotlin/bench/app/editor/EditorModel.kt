@@ -15,7 +15,10 @@ sealed interface Tool {
 }
 
 /** A finished simulation with the circuit it belongs to, since the drawing may change afterwards. */
-class Done(val id: Int, val command: String, val project: Project, val result: SimResult, val seconds: Double)
+class Done(val id: Int, val command: String, val project: Project, val result: SimResult, val seconds: Double) {
+    /** Whether anything that the result depends on has been edited since. */
+    fun stale(now: Project) = now.circuit != project.circuit || now.schematic.directives != project.schematic.directives || now.models != project.models
+}
 
 /** What a dialog is asking for. */
 sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val old: Label? = null) : Prompt; data class Note(val at: Pt, val old: Directive? = null) : Prompt; data class Rename(val old: String) : Prompt; data object Sheet : Prompt; data class Keep(val part: PartId) : Prompt; data class Edit(val part: PartId, val key: String) : Prompt }
@@ -96,9 +99,10 @@ sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val o
 
     private var pending: Job? = null; var saved by mutableStateOf(true); private set
     private fun autosave() { saved = false; pending?.cancel(); pending = scope.launch { delay(1000); save() } }
-    private suspend fun save() { val p = project; try { s.save(p); if (p === project) saved = true } catch (e: java.io.IOException) { message = "Saving failed: ${e.message}. Free some storage, then make any change to try again." } }
+    private suspend fun save() { val p = project; try { s.save(p); if (p === project) saved = true } catch (e: java.io.IOException) { message = failed(e) } }
+    private fun failed(e: java.io.IOException) = if (e is BadProjectException) "Not saved. ${e.message}." else "Saving failed: ${e.message}. Free some storage, then make any change to try again."
     /** Called when the app leaves the screen: does not wait for the one-second pause. */
-    fun saveNow() { pending?.cancel(); if (!saved) { val p = project; s.scope.launch { s.save(p); withContext(Dispatchers.Main) { if (p === project) saved = true } } } }
+    fun saveNow() { pending?.cancel(); if (!saved) { val p = project; s.scope.launch { val bad = try { s.save(p); null } catch (e: java.io.IOException) { e }; withContext(Dispatchers.Main) { if (bad != null) message = failed(bad) else if (p === project) saved = true } } } }
     fun close() { stop(); saveNow(); scope.cancel() }
 
     // ---- Simulating ----

@@ -10,3 +10,4 @@ local.properties
 *.keystore
 .superpowers/
 __pycache__/
+hs_err_pid*.log

@@ -158,7 +158,7 @@ private fun litWires(m: EditorModel, sel: Set<Item>): Set<String> {
     val w = sel.singleOrNull() as? Item.W ?: return emptySet(); val n = m.draw.wireNets(m.project, m.sheet); val mine = n[w.id] ?: return emptySet(); return n.filterValues { it == mine }.keys }
 
 private fun drawReadings(m: EditorModel, d: Done, pen: CanvasPen) {
-    if (m.sheet != Sheet.ROOT || d.project.circuit != m.project.circuit && d.project.circuit.nets != m.project.circuit.nets) return
+    if (m.sheet != Sheet.ROOT || d.stale(m.project)) return // old numbers beside new values would mislead
     val plot = d.result.runs[0].plots.first { it.kind == "op" }; val sig = Signals(d.project, m.s.library, plot); val p = m.project; val seen = HashSet<NetId>()
     val nets = m.draw.wireNets(p, m.sheet)
     // One voltage per net, on its longest wire.

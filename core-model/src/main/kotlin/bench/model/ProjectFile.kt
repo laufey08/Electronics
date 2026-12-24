@@ -29,7 +29,9 @@ object ProjectFile {
 
     fun write(p: Project, out: OutputStream, thumbnail: ByteArray? = null) {
         val zip = ZipOutputStream(out)
-        fun put(name: String, bytes: ByteArray) { zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry() }
+        var total = 0L
+        // The same limits as for reading: refuse now, while the old file is still there, instead of saving something that cannot be opened.
+        fun put(name: String, bytes: ByteArray) { total += bytes.size; if (bytes.size > MAX_ENTRY || total > MAX_TOTAL) throw BadProjectException("The project is too large. Its longest waveforms or imported models have to be shorter"); zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry() }
         fun <T> doc(name: String, s: KSerializer<T>, v: T) = put("$name.json", json.encodeToString(s, v).toByteArray())
         doc("manifest", Manifest.serializer(), Manifest("bench", FORMAT, p.id, p.name))
         doc("circuit", Circuit.serializer(), p.circuit)

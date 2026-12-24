@@ -42,6 +42,7 @@ class Netlists(private val lib: PartSource) {
             fun modelled(count: Int, terms: List<String>): Boolean {
                 val m = t.getOrNull(count + 1) ?: return false; val nodes = t.subList(1, count + 1); val e = entries[m.lowercase()]
                 val known = lib.find(PartDefId(m)) ?: lib.find(PartDefId(m.uppercase()))
+                if (known != null || e != null) t.drop(count + 2).takeIf { it.isNotEmpty() }?.let { skipped += "$ref: \"${value(it)}\" was dropped" }
                 if (known != null && e == null) { add(ref, known.id.v, terms.zip(nodes)); return true }
                 if (e == null) return false
                 val sym = mapOf("npn" to "2N3904", "pnp" to "2N3906", "nmos" to "nmos_l1", "pmos" to "pmos_l1", "njf" to "2N3819", "pjf" to "2N5460", "d" to "1N4148", "nmf" to "mesfet")[e.type] ?: if (e.type == "vdmos") "2N7000" else return false
@@ -52,7 +53,7 @@ class Netlists(private val lib: PartSource) {
                 t.size < 4 && k !in "x" -> false
                 k in "rcl" && t.size >= 4 && Units.parse(t[3]) != null || k in "rcl" && t.getOrNull(3)?.startsWith("{") == true -> { add(ref, mapOf('r' to "resistor", 'c' to "capacitor", 'l' to "inductor")[k]!!, listOf("1" to t[1], "2" to t[2]), mapOf("value" to t[3]) + known(k, t.drop(4))); val rest = t.drop(4).filter { it.substringBefore('=').lowercase() !in EXTRA.getValue(k) }; if (rest.isNotEmpty()) skipped += "$ref: \"${value(rest)}\" was dropped"; true }
                 k in "vi" -> { val rest = value(t.drop(3)); val ac = Regex("(?i)\\bac\\s+(\\S+)(?:\\s+([-+\\d.]+))?").find(rest); val dc = rest.replace(ac?.value ?: "\u0000", "").replace(Regex("(?i)^dc\\s+"), "").trim().ifEmpty { "0" }
-                    add(ref, if (k == 'v') "vsource" else "isource", listOf("+" to t[1], "-" to t[2]), mapOf("value" to dc) + (ac?.let { mapOf("ac" to it.groupValues[1]) } ?: emptyMap())); true }
+                    add(ref, if (k == 'v') "vsource" else "isource", listOf("+" to t[1], "-" to t[2]), mapOf("value" to dc) + (ac?.let { mapOf("ac" to it.groupValues[1]) + if (it.groupValues[2].isEmpty()) emptyMap() else mapOf("acphase" to it.groupValues[2]) } ?: emptyMap())); true }
                 k == 'd' -> modelled(2, listOf("A", "K"))
                 k == 'q' -> modelled(3, listOf("C", "B", "E")) || (t.size > 5 && modelled(4, listOf("C", "B", "E")).also { if (it) skipped += "$ref: the substrate connection was dropped" })
                 k == 'j' || k == 'z' -> modelled(3, listOf("D", "G", "S"))

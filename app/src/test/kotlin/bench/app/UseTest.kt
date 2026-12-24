@@ -77,6 +77,10 @@ class UseTest {
         runBlocking { s.keep(SavedPart.of(m.project, m.selectedParts.single(), "t1", "My pull-up")) }; val own = s.myParts.value.single(); m.place(own.definition, Pt(40, 0), saved = own); assertEquals("3.3k", m.selectedParts.single().values["value"]); assertNotEquals(r.id, m.selectedParts.single().id)
         runBlocking { s.forget(own) }; assertEquals(emptyList(), s.myParts.value) }
 
+    @Test fun `full storage is reported and nothing crashes`() { open(Examples.all.first().build(s.library).copy(id = "full")); val dir = s.dir; dir.deleteRecursively(); dir.writeText("in the way"); var seen: Throwable? = null; val old = Thread.getDefaultUncaughtExceptionHandler(); Thread.setDefaultUncaughtExceptionHandler { _, e -> seen = e }
+        try { m.showPart("R1"); m.value(m.selectedParts.single().id, "value", "7k"); m.saveNow(); rule.waitUntil(10_000) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); m.message?.startsWith("Saving failed") == true }; assertNull(seen); assertFalse(m.saved) } finally { Thread.setDefaultUncaughtExceptionHandler(old); dir.delete() } }
+    @Test fun `old readings disappear when a value changes`() { open(Examples.all.first().build(s.library)); m.command = ".op"; m.run(); rule.waitUntil(60_000) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); m.running == null }; val d = assertNotNull(m.readings); assertFalse(d.stale(m.project)); m.showPart("R1"); m.value(m.selectedParts.single().id, "value", "99k"); assertTrue(d.stale(m.project)) }
+
     @Test fun `saved projects come back after the app is closed`() = runBlocking { open(Examples.all.first().build(s.library).copy(id = "keep")); m.showPart("R1"); m.value(m.selectedParts.single().id, "value", "2.2k"); m.saveNow(); rule.waitUntil(10_000) { s.store.file("keep").exists() && runCatching { s.store.load("keep").project.circuit.parts.values.first { it.refDes == "R1" }.values["value"] }.getOrNull() == "2.2k" }
         val again = Services(s.context, engine); again.index.ids(); again.reindex(); assertTrue("keep" in again.index.ids()) }
 

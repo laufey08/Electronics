@@ -30,6 +30,8 @@ fun Wire.contains(p: Pt): Boolean {
  */
 fun deriveNets(circuit: Circuit, sch: SchematicLayout, lib: PartSource): Map<NetId, Net> = netMap(circuit, sch, lib).first
 
+private val autoName = Regex("n\\d{3,}")
+
 /** The nets, and which net each drawn point (pin, wire end or label) of each sheet is on. */
 fun netMap(circuit: Circuit, sch: SchematicLayout, lib: PartSource): Pair<Map<NetId, Net>, Map<SheetId, Map<Pt, NetId>>> {
     val nets = LinkedHashMap<NetId, Net>(); val where = HashMap<SheetId, Map<Pt, NetId>>()
@@ -50,12 +52,18 @@ fun netMap(circuit: Circuit, sch: SchematicLayout, lib: PartSource): Pair<Map<Ne
         var auto = 1
         val used = labels.mapTo(HashSet()) { it.name.lowercase() }
         val ofRoot = HashMap<Any, NetId>()
-        for (root in points.mapTo(LinkedHashSet()) { uf.find(it) }) {
+        val roots = points.mapTo(LinkedHashSet()) { uf.find(it) }
+        // An unnamed net keeps its number while it keeps its pins, because plots and PCB tracks refer to it.
+        val before = circuit.nets.values.filter { it.sheet == sheet && autoName.matches(it.name) && it.name !in used }.flatMap { n -> n.pins.map { it to n.name } }.toMap()
+        val kept = HashMap<Any, String>()
+        roots.filter { it !in labelAt }.flatMap { r -> pinsAt[r].orEmpty().mapNotNull(before::get).groupingBy { it }.eachCount().map { (n, k) -> Triple(r, n, k) } }
+            .sortedByDescending { it.third }.forEach { (r, n, _) -> if (r !in kept && used.add(n)) kept[r] = n }
+        for (root in roots) {
             val here = labelAt[root].orEmpty()
             val name = when {
                 here.any { it.kind == LabelKind.GROUND || isGround(it.name) } -> GROUND
                 here.isNotEmpty() -> here.minWith(compareBy({ it.kind != LabelKind.POWER }, { it.kind != LabelKind.PORT }, { it.name })).name
-                else -> generateSequence { "n%03d".format(auto++) }.first { it !in used }
+                else -> kept[root] ?: generateSequence { "n%03d".format(auto++) }.first { it !in used }
             }
             val id = NetId("${sheet.v}/$name"); ofRoot[root] = id
             val old = nets[id]?.pins.orEmpty()

@@ -68,7 +68,7 @@ class EditTest {
         val (p, s) = ed.addSheet(Project("t", "t"), "Amp"); var q = ed.label(p, Pt(0, 0), "in", LabelKind.PORT, s); q = ed.label(q, Pt(9, 0), "out", LabelKind.PORT, s)
         assertEquals(listOf("in", "out"), q.circuit.sheets[s]!!.ports)
         q = ed.renameLabel(q, q.schematic.labels[0].id, "input"); assertEquals(setOf("input", "out"), q.circuit.sheets[s]!!.ports.toSet())
-        assertEquals(listOf("out"), ed.delete(q, setOf(Item.L(q.schematic.labels[0].id))).circuit.sheets[s]!!.ports)
+        assertEquals(listOf("", "out"), ed.delete(q, setOf(Item.L(q.schematic.labels[0].id))).circuit.sheets[s]!!.ports)
     }
     @Test fun `a tap finds the small thing under the finger`() {
         val d = SchematicDrawing(lib); val (p, ids) = two()

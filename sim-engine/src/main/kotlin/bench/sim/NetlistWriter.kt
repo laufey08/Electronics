@@ -41,9 +41,10 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
             if (sheet.id != Sheet.ROOT && sheet.id.v !in used) continue
             val body = sheet(sheet.id, scope, v, currents)
             if (sheet.id == Sheet.ROOT) out += body else {
-                out += ".subckt ${sheetName(sheet)} ${sheet.ports.joinToString(" ") { Names.node(it) }}"; out += body; out += ".ends"
+                out += ".subckt ${sheetName(sheet)} ${sheet.ports.filter { it.isNotEmpty() }.joinToString(" ") { node(sheet.id, it) }}"; out += body; out += ".ends"
             }
         }
+        if (circuit.sheets.size > 1) supplies.sorted().forEach { out += ".global $it" }
         out += models.flatMap { it.lines() }
         (circuit.params + d.params).forEach { p ->
             runCatching { scope.param(p.name) }.onSuccess { out += ".param ${p.name}=$it" }.onFailure { problems += it.message.orEmpty() }
@@ -56,14 +57,22 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
             if (word == ".include" || word == ".inc" || word == ".lib") {
                 val name = l.substringAfter(' ').trim().trim('"').substringAfterLast('/').substringAfterLast('\\').lowercase()
                 if (name !in imported) problems += "The file \"$name\" has not been imported into this project"
-            } else if (word != ".temp" || v.tempC == null) out += l
+            } else if (DirectiveParser.safe(l) && (word != ".temp" || v.tempC == null)) out += l
         }
         imported.values.forEach { m -> out += safeModelText(m.text) }
         out += ".end"
+        // A line break hidden in a name or value would start a new instruction.
+        for (i in out.indices) if (out[i].any { it < ' ' }) out[i] = out[i].map { if (it < ' ') ' ' else it }.joinToString("")
         // ngspice pastes {a+b} into formulas without brackets, so x/{a+b} would silently become x/a+b. Only B lines hold formulas.
         for (i in 1 until out.size) if (out[i].startsWith("b", true) && '{' in out[i]) out[i] = out[i].replace("{", "({").replace("}", "})")
         return SpiceDeck(out, problems.distinct(), notes.distinct(), project.models.isNotEmpty())
     }
+
+    /** Supply names, which mean the same net on every sheet. */
+    private val supplies = project.schematic.labels.filter { it.kind == LabelKind.POWER }.mapTo(HashSet()) { Names.node(it.name) } - "0"
+    private val supplyOn = project.schematic.labels.filter { it.kind == LabelKind.POWER }.mapTo(HashSet()) { it.sheet to Names.node(it.name) }
+    /** A plain net on a sub-sheet that happens to be called like a supply stays local. */
+    private fun node(sheet: SheetId, name: String) = Names.node(name).let { if (sheet != Sheet.ROOT && it in supplies && (sheet to it) !in supplyOn) it + "_local" else it }
 
     private fun sheetName(s: Sheet) = "sheet_" + Names.element(s.id.v)
 
@@ -71,7 +80,7 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
         val nodeOf = HashMap<PinRef, String>()
         nets.values.filter { it.sheet == id }.groupBy { Names.node(it.name) }.values.filter { it.size > 1 }.forEach { same ->
             problems += "The nets ${same.joinToString(" and ") { it.name }} would be joined, because SPICE ignores capitals and symbols. Rename one" }
-        nets.values.filter { it.sheet == id }.forEach { n -> n.pins.forEach { nodeOf[it] = Names.node(n.name) } }
+        nets.values.filter { it.sheet == id }.forEach { n -> n.pins.forEach { nodeOf[it] = node(id, n.name) } }
         val out = ArrayList<String>()
         for (part in circuit.parts.values.filter { it.sheet == id }.sortedBy { it.refDes }) {
             val def = lib.of(circuit, part)
@@ -88,7 +97,7 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
             }
             if (sub) {
                 val s = circuit.sheets.getValue(SheetId(part.definition.v.removePrefix(Sheet.PREFIX)))
-                out += "x_${Names.element(part.refDes)} ${s.ports.joinToString(" ") { inner.getValue(TerminalId(it)) }} ${sheetName(s)}"
+                out += "x_${Names.element(part.refDes)} ${s.ports.filter { it.isNotEmpty() }.joinToString(" ") { inner.getValue(TerminalId(it)) }} ${sheetName(s)}"
             } else out += element(part, def, inner, scope, v)
         }
         return out
@@ -175,7 +184,7 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
             }
         }
 
-        private val insideWave = Regex("""\{[^}]*\}|(?<![\w.])[-+]?(?:\d+\.?\d*|\.\d+)[a-zA-Z0-9µμ]*""")
+        private val insideWave = Regex("""(?i)\{[^}]*\}|\b[vi]\([^()]*\)|(?<![\w.])[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?[a-z0-9µμ]*""")
 
         private val wave = Regex("(?i)^(sine?|pulse|pwl|exp|sffm|am|trnoise|trrandom)\\b")
 
@@ -186,18 +195,18 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
             if (t.startsWith("{") && t.endsWith("}")) return scope.value(t).toString()
             // In a formula V(a)-{x} must stay correct when x is negative; in a waveform such as SINE(...) brackets are not needed.
             fun plain(x: Double) = if (wave.containsMatchIn(t)) "$x" else "($x)"
-            return insideWave.replace(t) { m -> if (m.value.startsWith("{")) plain(scope.value(m.value)) else Units.parse(m.value)?.value?.toString() ?: m.value }
+            return insideWave.replace(t) { m -> if (m.value.startsWith("{")) plain(scope.value(m.value)) else if (m.value[0].isLetter()) m.value else Units.parse(m.value)?.value?.toString() ?: m.value }
                 .replace(Regex("(?i)\\bsine\\s*\\("), "SIN(")
         }
 
-        /** Imported text may only define models. Anything that could run a command or open a file is dropped. */
+        /** Imported text may only define models. Everything else, above all what could run a command or open a file, is dropped. */
         fun safeModelText(text: String): List<String> {
             var control = false
             return DirectiveParser.lines(text).filter { l ->
-                val w = l.substringBefore(' ').lowercase()
-                if (w == ".control") control = true
-                val keep = !control && w !in setOf(".end", ".exec", ".include", ".inc", ".lib", ".endl", ".probe", ".save", ".tran", ".ac", ".dc", ".op", ".options", ".endc")
-                if (w == ".endc") control = false
+                val w = l.takeWhile { !it.isWhitespace() }.lowercase()
+                if (w.startsWith(".control")) control = true
+                val keep = !control && DirectiveParser.safe(l) && w != ".options" && w != ".option"
+                if (w.startsWith(".endc")) control = false
                 keep
             }
         }
@@ -219,7 +228,7 @@ object ModelIndex {
                 ".subckt" -> if (depth++ == 0 && t.size > 1)
                     Entry(t[1], 'x', t.drop(2).takeWhile { !it.equals("params:", true) && '=' !in it }, "subckt") else null
                 ".ends" -> { depth--; null }
-                ".model" -> if (depth == 0 && t.size > 2) elementFor[t[2].lowercase()]?.let { Entry(t[1], it, defaultPins(it), t[2].lowercase()) } else null
+                ".model" -> if (depth == 0 && t.size > 2) elementFor[t[2].lowercase()]?.let { Entry(t[1], it, if (it == 'm' && !t[2].equals("vdmos", true)) listOf("D", "G", "S", "S") else defaultPins(it), t[2].lowercase()) } else null
                 else -> null
             }
         }

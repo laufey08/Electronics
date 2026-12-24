@@ -12,15 +12,23 @@ data class Directives(
 
 object DirectiveParser {
     val ANALYSES = setOf("op", "tran", "ac", "dc", "noise", "tf", "pz", "sens", "four", "loop")
-    /** These can run programs or read files, so text from a project never reaches the engine with them in it. */
-    private val refusedWords = setOf(".control", ".endc", ".exec", ".shell", ".system", ".csparam", ".end")
+    /**
+     * The only instructions that text from a project or a model file may hand to the engine. A list of what is allowed, not of what is
+     * forbidden: ngspice also reads scripts, opens files and accepts shortened words, so a list of bad words always misses one.
+     */
+    private val allowed = setOf(".model", ".subckt", ".ends", ".global", ".func", ".param", ".params", ".ic", ".nodeset", ".temp", ".options", ".option", ".if", ".elseif", ".else", ".endif")
+    /** Settings that name a file. No part or model BENCH supports needs one. */
+    private val opensFile = Regex("""(?i)\b(d_process|d_cosim|d_source|d_state|file_?source|xfer|\w*file\w*\s*=)""")
+    fun safe(line: String): Boolean = (if (line.startsWith(".")) line.takeWhile { !it.isWhitespace() }.lowercase() in allowed else line.firstOrNull()?.isLetter() == true) &&
+        !opensFile.containsMatchIn(line) && line.none { it < ' ' && it != '\t' || it == '`' }
     private val measHead = Regex("""^\.meas(?:ure)?\s+(?:(tran|ac|dc|op|noise|tf)\s+)?(\w+)\s+(.+)$""", RegexOption.IGNORE_CASE)
 
     /** Splits text into logical lines, joining SPICE "+" continuations and dropping comments. */
     fun lines(text: String): List<String> {
         val out = ArrayList<String>()
         for (raw in text.lineSequence()) {
-            val l = raw.substringBefore(';').trimEnd().trimStart()
+            // One kind of space, so that no later check can be passed by a word that ends in a tab.
+            val l = raw.substringBefore(';').replace(Regex("[\\s\\p{Cntrl}]"), " ").trim()
             when {
                 l.isEmpty() || l.startsWith("*") -> {}
                 l.startsWith("+") && out.isNotEmpty() -> out[out.lastIndex] += " " + l.drop(1).trim()
@@ -33,18 +41,24 @@ object DirectiveParser {
     fun parse(texts: List<String>): Directives {
         val an = ArrayList<String>(); val me = ArrayList<Directives.Meas>(); val st = ArrayList<Sweep>()
         val pa = ArrayList<Param>(); val ci = ArrayList<String>(); val no = ArrayList<String>()
-        var skipping = false
+        var skipping = false; var depth = 0
         for (l in texts.flatMap(::lines)) {
             val word = l.takeWhile { !it.isWhitespace() }.lowercase()
-            if (word == ".control") skipping = true
-            if (skipping || word in refusedWords) { no += l; if (word == ".endc") skipping = false; continue }
+            // ngspice accepts any word that starts like these, and so does this.
+            if (word.startsWith(".control")) skipping = true
+            if (skipping) { no += l; if (word.startsWith(".endc")) skipping = false; continue }
+            // A line without a dot is a note to the reader, except inside a .subckt that is written out on the sheet.
+            if (!word.startsWith(".") && depth == 0) continue
+            if (word == ".subckt") depth++; if (word == ".ends") depth--
             when {
                 word.removePrefix(".") in ANALYSES && word.startsWith(".") -> an += l.drop(1)
                 word == ".meas" || word == ".measure" -> measHead.matchEntire(l)?.destructured?.let { (a, n, t) ->
                     me += Directives.Meas(a.lowercase().ifEmpty { null }, n, t) } ?: run { no += l }
                 word == ".step" -> step(l)?.let { st += it } ?: run { no += l }
-                word == ".param" || word == ".params" -> params(l)?.let { pa += it } ?: run { ci += l }
-                else -> ci += l
+                word == ".param" || word == ".params" -> params(l)?.let { pa += it } ?: run { if (safe(l)) ci += l else no += l }
+                word in setOf(".include", ".inc", ".lib") -> ci += l // only says which imported file is meant; the writer never passes it on
+                safe(l) -> ci += l
+                else -> no += l
             }
         }
         return Directives(an, me, st, pa, ci, no)

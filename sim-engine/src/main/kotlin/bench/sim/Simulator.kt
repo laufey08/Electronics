@@ -33,6 +33,8 @@ class Simulator(private val lib: PartSource, private val runner: DeckRunner) {
         d.refused.forEach { problems += Problem("The line \"$it\" was left out", null, "BENCH does not run engine scripts from project text, for your safety.", false) }
         val scope = ParamScope(p.circuit.params + d.params)
         val cmd = try { Commands.forEngine(analysis, scope) } catch (e: ExprException) { return fail("The analysis command could not be read", e.message.orEmpty()) }
+        // The one line that ngspice reads as a command and not as a circuit, so nothing but names and numbers may be in it.
+        if (!cmd.matches(Regex("[a-z0-9_ .,()+#-]+", RegexOption.IGNORE_CASE))) return fail("The analysis command could not be read", "It contains a character that does not belong in an analysis.")
         val kind = cmd.substringBefore(' ')
         val variations = try { variations(p, d, spread, scope) } catch (e: ExprException) { return fail("The sweep could not be set up", e.message.orEmpty()) }
         val loop = analysis.trim().removePrefix(".").startsWith("loop", true)
@@ -49,7 +51,7 @@ class Simulator(private val lib: PartSource, private val runner: DeckRunner) {
             deckLines = deck.lines; notes += deck.notes
             if (deck.problems.isNotEmpty()) { deck.problems.forEach { problems += Problem(it, null, "Fix this, then run again.") }; raw = null; break }
             for ((note, extra) in RETRIES) {
-                raw = try { runner.run(deck.lines.dropLast(1) + extra + ".end", listOf(cmd), deck.usesImported) }
+                raw = try { runner.run(deck.lines.dropLast(1) + extra + ".end", listOf(engineSource(p, cmd)), deck.usesImported) }
                     catch (e: EngineDiedException) { log = e.log; problems += Problem("The simulator stopped unexpectedly", null, "Your project is safe. The engine log below shows its last messages."); null }
                 if (raw == null || raw.ok) { if (raw != null && note.isNotEmpty()) notes += note; break }
                 if (!ErrorTranslator.isConvergence(raw.log)) break
@@ -61,12 +63,38 @@ class Simulator(private val lib: PartSource, private val runner: DeckRunner) {
             log = raw.log
             if (!raw.ok) { problems += ErrorTranslator.translate(raw.log, p); break }
             val plots = if (loop) listOf(LoopGain.combine(p, halves[0], halves[1])) else raw.plots
-            val done = LinkedHashMap<String, Double?>()
-            for (m in meas) done[m.name.lowercase()] = try { Measure.eval(m.text, Signals(p, lib, plots.first()), done) } catch (e: ExprException) {
-                if (i == 0) problems += Problem("The measurement ${m.name} could not be read", null, e.message.orEmpty(), false); null }
-            runs += Run(v.label, v.models + v.params.mapValues { Units.format(it.value) }, plots, done)
+            for ((more, part) in if (kind == "dc") sweeps(plots, cmd) else listOf("" to plots)) {
+                val done = LinkedHashMap<String, Double?>()
+                for (m in meas) done[m.name.lowercase()] = try { Measure.eval(m.text, Signals(p, lib, part.first()), done) } catch (e: ExprException) {
+                    if (runs.isEmpty()) problems += Problem("The measurement ${m.name} could not be read", null, e.message.orEmpty(), false); null }
+                runs += Run(listOf(v.label, more).filter { it.isNotEmpty() }.joinToString(", "), v.models + v.params.mapValues { Units.format(it.value) }, part, done)
+            }
         }
         return SimResult(runs, problems, notes.toList(), log, deckLines)
+    }
+
+    /**
+     * ngspice returns a DC sweep with two sources as one long list in which the first source starts over again and again, and a falling sweep backwards.
+     * Everything that reads a trace expects one curve with rising x, so cut the list where x turns back and reverse falling pieces.
+     */
+    private fun sweeps(plots: List<Plot>, cmd: String): List<Pair<String, List<Plot>>> {
+        val plot = plots.first(); val x = plot.sweep ?: return listOf("" to plots); if (x.size < 2) return listOf("" to plots)
+        val t = cmd.split(' '); val falling = t[4].toDouble() < 0
+        val cuts = listOf(0) + (1 until x.size).filter { if (falling) x[it] > x[it - 1] else x[it] < x[it - 1] } + x.size
+        return cuts.zipWithNext().mapIndexed { i, (a, b) ->
+            val order = IntArray(b - a) { if (falling) b - 1 - it else a + it }
+            fun cut(d: DoubleArray) = DoubleArray(order.size) { d[order[it]] }
+            val label = if (t.size >= 9) "${t[5].uppercase()}=${Units.format(t[6].toDouble() + i * t[8].toDouble())}" else ""
+            label to listOf(Plot(plot.kind, plot.vectors.mapValues { (_, v) -> if (v.size == x.size) Vec(cut(v.re), v.im?.let(::cut)) else v }))
+        }
+    }
+
+    /** A source called BAT is "vbat" to the engine, where the first letter says what a part is. */
+    private fun engineSource(p: Project, cmd: String): String {
+        val t = cmd.split(' ').toMutableList(); val at = when (t[0]) { "dc" -> listOf(1, 5); "noise", "tf" -> listOf(2); else -> emptyList() }
+        for (i in at) { val part = p.circuit.parts.values.firstOrNull { Names.element(it.refDes) == t.getOrNull(i) } ?: continue
+            val letter = lib.of(p.circuit, part)?.spice?.lines?.firstNotNullOfOrNull { Regex("^([a-z])@").find(it)?.groupValues?.get(1) } ?: continue; if (!t[i].startsWith(letter)) t[i] = letter + t[i] }
+        return t.joinToString(" ")
     }
 
     private fun missingSource(p: Project, cmd: String): String? {

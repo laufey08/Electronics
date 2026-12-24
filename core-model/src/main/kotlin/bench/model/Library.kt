@@ -74,16 +74,24 @@ const val BOX = "box:"
 private fun boxPart(id: PartDefId): PartDefinition? {
     val (name, pins) = id.v.removePrefix(BOX).split('|').takeIf { it.size == 2 } ?: return null
     val ports = pins.split(',').filter { it.isNotEmpty() }.distinct(); if (ports.isEmpty() || ports.size > 200) return null
-    return Sheet(SheetId(name), name, ports).asPart().copy(id = id, category = "Imported", prefix = "U")
+    return Sheet(SheetId(name), name, ports).asBox().copy(id = id, category = "Imported", prefix = "U")
 }
 
+/** Ports go left, right, left, right from a fixed top edge, so adding one never moves the others. An empty name is a gap. */
 fun Sheet.asPart(): PartDefinition {
-    val left = ports.take((ports.size + 1) / 2)
-    val right = ports.drop(left.size)
-    val h = maxOf(left.size, right.size, 1) * 2
-    val pins = left.mapIndexed { i, p -> SymbolPin(TerminalId(p), -5, i * 2 - h / 2 + 1, p) } +
-        right.mapIndexed { i, p -> SymbolPin(TerminalId(p), 5, i * 2 - h / 2 + 1, p) }
-    val art = listOf("L -4 ${-h / 2} 4 ${-h / 2} 4 ${h / 2} -4 ${h / 2} -4 ${-h / 2}", "T 0 ${-h / 2 - 1} $name") +
+    val pins = ports.mapIndexedNotNull { i, p -> if (p.isEmpty()) null else SymbolPin(TerminalId(p), if (i % 2 == 0) -5 else 5, i / 2 * 2, p) }
+    return sheetSymbol(this, pins, -1, maxOf((ports.size + 1) / 2, 1) * 2 - 1)
+}
+
+/** An imported model's pins never change, so they are shared evenly between the sides. */
+private fun Sheet.asBox(): PartDefinition {
+    val left = ports.take((ports.size + 1) / 2); val right = ports.drop(left.size); val h = maxOf(left.size, right.size, 1) * 2
+    fun side(l: List<String>, x: Int) = l.mapIndexed { i, p -> SymbolPin(TerminalId(p), x, i * 2 - h / 2 + 1, p) }
+    return sheetSymbol(this, side(left, -5) + side(right, 5), -h / 2, h / 2)
+}
+
+private fun sheetSymbol(s: Sheet, pins: List<SymbolPin>, top: Int, bottom: Int): PartDefinition {
+    val art = listOf("L -4 $top 4 $top 4 $bottom -4 $bottom -4 $top", "T 0 ${top - 1} ${s.name}") +
         pins.map { "L ${it.x} ${it.y} ${if (it.x < 0) -4 else 4} ${it.y}" }
-    return PartDefinition(PartDefId(Sheet.PREFIX + id.v), name, "Sheets", "X", units = listOf(SymbolUnit("", pins, art)))
+    return PartDefinition(PartDefId(Sheet.PREFIX + s.id.v), s.name, "Sheets", "X", units = listOf(SymbolUnit("", pins, art)))
 }
