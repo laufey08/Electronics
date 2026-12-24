@@ -9,7 +9,7 @@ mul 1
 pc 2
 vectors 26
 digital D0 D1 D2 D3 D4 D5 D6 D7 B0 B1 B2 B3 B4 B5 C0 C1 C2 C3 C4 C5
-analog C0 C1 C2 C3 C4 C5
+analog C0 C1 C2 C3 C4 C5 Z6 Z7
 led 13
 pin OC0A D6
 pin OC0B D5

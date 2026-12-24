@@ -1,3 +1,15 @@
+Arduino.h
+EEPROM.h
+HardwareSerial.h
+LiquidCrystal.h
+Print.h
+SPI.h
+Servo.h
+SoftwareSerial.h
+Stepper.h
+Stream.h
+WString.h
+Wire.h
 assert.h
 avr/delay.h
 avr/eeprom.h

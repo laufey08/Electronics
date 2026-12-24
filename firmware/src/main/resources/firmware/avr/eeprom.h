@@ -1,7 +1,7 @@
 // The memory that keeps its contents without power.
 #pragma once
 #include <avr/interrupt.h>
-#define EEMEM
+#define EEMEM __attribute__((section(".eeprom")))
 #define eeprom_is_ready() (!(EECR & 2))
 #define eeprom_busy_wait() do { } while (!eeprom_is_ready())
 inline uint8_t eeprom_read_byte(const uint8_t* p) { eeprom_busy_wait(); EEAR = (uint16_t)p; EECR |= 1; return EEDR; }

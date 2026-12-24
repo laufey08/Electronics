@@ -35,7 +35,7 @@ internal enum class Access { PUBLIC, PROTECTED, PRIVATE }
 internal class Field(val name: String, val type: Type, val off: Int, val access: Access, val bits: Int = 0, val shift: Int = 0, val init: List<Tok>? = null, val pos: Int = 0)
 internal class Cls(val name: String, val union: Boolean, val pos: Int) {
     var base: Cls? = null; var baseOff = 0; var done = false; var size = 0; var opened: Scope? = null
-    val fields = ArrayList<Field>(); val methods = LinkedHashMap<String, ArrayList<Fn>>(); val scope = HashMap<String, Any>(); val friends = HashSet<String>(); val access = HashMap<String, Access>()
+    val fields = ArrayList<Field>(); val methods = LinkedHashMap<String, ArrayList<Fn>>(); val scope = HashMap<String, Any>(); val friends = HashSet<String>(); val access = HashMap<String, Access>(); val taken = ArrayList<String>()
     val vtable = ArrayList<Fn>(); var hasV = false; var dtor: Fn? = null; val ctors = ArrayList<Fn>(); var asm = "" 
     fun isA(o: Cls): Boolean = this === o || base?.isA(o) == true
     fun offTo(o: Cls): Int { var c: Cls = this; var n = 0; while (c !== o) { n += c.baseOff; c = c.base!! }; return n }
@@ -49,23 +49,25 @@ internal class Cls(val name: String, val union: Boolean, val pos: Int) {
 
 /** A function or method. Its body stays a list of words until it is needed. */
 internal class Fn(val name: String, var type: Type, val pos: Int) {
-    var cls: Cls? = null; var static = false; var virtual = false; var pure = false; var const = false; var access = Access.PUBLIC; var made = false; var trivial = false; var deleted = false; var explicit = false; var isCtor = false; var isDtor = false; var interrupt = -1; var nested = false; var naked = false; var internal = false
+    var cls: Cls? = null; var static = false; var virtual = false; var pure = false; var const = false; var access = Access.PUBLIC; var made = false; var trivial = false; var deleted = false; var explicit = false; var isCtor = false; var isDtor = false; var interrupt = -1; var needs: String? = null; var nested = false; var naked = false; var internal = false
     var names = listOf<String?>(); var defaults = listOf<List<Tok>?>(); var body: List<Tok>? = null; var inits: List<Tok>? = null; var scope: Scope? = null; var used = false; var label = name; var slot = -1; var asmText: String? = null; var noReturn = false
     var tree: S? = null; var params = listOf<Var>(); var thisVar: Var? = null; var retVar: Var? = null; var checked = false; var synth: ((Fn) -> S)? = null; var bodyPos = pos; val gotos = HashMap<String, Int>()
+    /** Not a function yet but the recipe for some: template <class T> … */
+    var pattern: Template? = null; var recipe: Template? = null
     val ret get() = type.of!!
     val defined get() = body != null || asmText != null || synth != null
     val copies get() = isCtor && type.params.isNotEmpty() && type.params[0].let { it.ref && it.of!!.isCls && it.of.cls === cls } && defaults.drop(1).all { it != null }
     val full get() = (cls?.let { it.name + "::" } ?: "") + name
     val minArgs get() = defaults.indexOfFirst { it != null }.let { if (it < 0) type.params.size else it }
 }
-internal class Template(val name: String, val params: List<TParam>, val body: List<Tok>, val scope: Scope, val isClass: Boolean, val pos: Int) { val made = HashMap<String, Any>(); val outside = ArrayList<Pair<List<TParam>, List<Tok>>>() }
+internal class Template(val name: String, val params: List<TParam>, val body: List<Tok>, val scope: Scope, val isClass: Boolean, val pos: Int) { var fn: Fn? = null; val made = HashMap<String, Any>(); val outside = ArrayList<Pair<List<TParam>, List<Tok>>>() }
 internal class TParam(val name: String, val type: Type?, val default: List<Tok>?)
 internal class EnumC(val type: Type, val value: Long)
 internal class TypeName(val type: Type)
 internal class Space(val name: String) { val scope = Scope(null, space = this) }
 
 internal class Var(val name: String, var type: Type, val pos: Int) {
-    var label = ""; var global = false; var flash = false; var init: E? = null; var taken = false; var value: E? = null; var used = false; var extern = false; var data: Data? = null; var reg = false; var static = false; var file = -1; var byRef = false; var read = false; var noinit = false
+    var label = ""; var global = false; var flash = false; var init: E? = null; var taken = false; var value: E? = null; var used = false; var extern = false; var data: Data? = null; var reg = false; var static = false; var file = -1; var byRef = false; var read = false; var noinit = false; var kept = false
 }
 /** The bytes of a variable that is there from the start; addresses are filled in by the assembler. */
 internal class Data(val label: String, val bytes: ByteArray, val flash: Boolean) { val refs = ArrayList<Triple<Int, String, Int>>(); var zero = false }

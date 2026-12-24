@@ -73,8 +73,13 @@ internal class Generator(private val front: Front, private val chip: Chip) {
     private inline fun loop(out: Blk, again: Blk?, f: () -> Unit) { loops.add(Loop0(out, again, scopes.size)); f(); loops.removeAt(loops.size - 1) }
     private fun leave(to: Int) { for (i in scopes.size - 1 downTo to) undo(scopes[i]) }
     private fun switch(s: Switch) {
-        val out = blk(); val x: Opd; val size: Int; val n = s.cases.filter { !it.default }; val u8 = fitsU(s.c, 8) && n.all { it.from in 0..255 && it.to in 0..255 }; size = if (u8) 1 else s.c.type.size; var k: Opd? = null; whole { k = reg(value(s.c, size), size) }; x = k!!; for (c in s.cases) cases[c] = blk()
+        val out = blk(); if (s.c.type.big) { long(s, out); return }; val x: Opd; val size: Int; val n = s.cases.filter { !it.default }; val u8 = fitsU(s.c, 8) && n.all { it.from in 0..255 && it.to in 0..255 }; size = if (u8) 1 else s.c.type.size; var k: Opd? = null; whole { k = reg(value(s.c, size), size) }; x = k!!; for (c in s.cases) cases[c] = blk()
         for (c in n) { val on = blk(); val y = cases[c]!!; if (c.from == c.to) put(I(Op.BRANCH, a = x, b = mask(c.from, size), cc = CC.EQ, to = y, n = size, pos = pos)) else put(I(Op.BRANCH, a = bin(Op.SUB, x, mask(c.from, size), size), b = mask(c.to - c.from + 1, size), cc = CC.LTU, to = y, n = size, pos = pos)); put(I(Op.JUMP, to = on, pos = pos)); at(on) }
+        jump(s.cases.firstOrNull { it.default }?.let { cases[it] } ?: out); at(blk()); loop(out, null) { stmt(s.body) }; go(out)
+    }
+    private fun long(s: Switch, out: Blk) {
+        var lo: Opd? = null; var hi: Opd? = null; whole { val m = place(s.c); lo = load(m, 4); hi = load(m.plus(4), 4) }; for (c in s.cases) cases[c] = blk()
+        for (c in s.cases) if (!c.default) { if (c.from != c.to) throw Stop(c.pos, "A range of cases does not work with ${s.c.type}"); val half = blk(); val on = blk(); put(I(Op.BRANCH, a = lo, b = mask(c.from, 4), cc = CC.EQ, to = half, n = 4, pos = pos)); put(I(Op.JUMP, to = on, pos = pos)); at(half); put(I(Op.BRANCH, a = hi, b = mask(c.from shr 32, 4), cc = CC.EQ, to = cases[c], n = 4, pos = pos)); put(I(Op.JUMP, to = on, pos = pos)); at(on) }
         jump(s.cases.firstOrNull { it.default }?.let { cases[it] } ?: out); at(blk()); loop(out, null) { stmt(s.body) }; go(out)
     }
     private fun declare(s: DeclS) {
@@ -193,7 +198,7 @@ internal class Generator(private val front: Front, private val chip: Chip) {
         var n = ty.size; var s = ty.signed; for (k in listOf(1, 2)) if (k < ty.size || (k == ty.size && s)) { if (fitsU(e.a, 8 * k) && fitsU(e.b, 8 * k)) { n = k; s = false; break }; if (s && k < ty.size && fitsS(e.a, 8 * k) && fitsS(e.b, 8 * k)) { n = k; break } }
         var a = value(e.a, n); var x = value(e.b, n); if (a is C && a.sym == null) { val t = a; a = x; x = t; o = when (o) { "<" -> ">"; ">" -> "<"; "<=" -> ">="; ">=" -> "<="; else -> o } }
         if (o == ">" || o == "<=") { val c = x; val top = if (s) (1L shl 8 * n - 1) - 1 else (1L shl 8 * n) - 1; if (c is C && c.sym == null && c.n != top) { x = C(c.n + 1 and ((1L shl 8 * n) - 1)); o = if (o == ">") ">=" else "<" } else { val t = a; a = x; x = t; o = if (o == ">") "<" else ">=" } }
-        return Cmp(when (o) { "==" -> CC.EQ; "!=" -> CC.NE; "<" -> if (s) CC.LT else CC.LTU; else -> if (s) CC.GE else CC.GEU }, a, x, n)
+        return Cmp(when (o) { "==" -> CC.EQ; "!=" -> CC.NE; "<" -> if (s) CC.LT else CC.LTU; else -> if (s) CC.GE else CC.GEU }, reg(a, n), x, n)
     }
     private fun zero(o: String, x: V) = when (o) { "==" -> Cmp(CC.EQ, x, C(0), 1); "!=" -> Cmp(CC.NE, x, C(0), 1); "<" -> Cmp(CC.LT, x, C(0), 1); ">=" -> Cmp(CC.GE, x, C(0), 1); ">" -> Cmp(CC.GE, x, C(1), 1); else -> Cmp(CC.LT, x, C(1), 1) }
     /** A whole condition; objects that were made for it are gone before the jump. */
@@ -219,7 +224,7 @@ internal class Generator(private val front: Front, private val chip: Chip) {
         when (op) {
             "+", "-", "&", "|", "^" -> { val p = first(want); val q = value(x, want); return bin(when (op) { "+" -> Op.ADD; "-" -> Op.SUB; "&" -> Op.AND; "|" -> Op.OR; else -> Op.XOR }, p, q, want, into) }
             "*" -> { if (x is Num && x.v > 0 && java.lang.Long.bitCount(x.v) == 1) return bin(Op.SHL, first(want), C(java.lang.Long.numberOfTrailingZeros(x.v).toLong()), want, into)
-                if (want == 2 && fitsU(a, 8) && fitsU(x, 8) && chip.mul) { val p = reg(first(1), 1); return bin(Op.MULU8, p, reg(value(x, 1), 1), 2, into) }; val p = first(want); val q = value(x, want); return if (want <= 2 && chip.mul) bin(Op.MUL, p, if (q is C && want == 2) q else reg(q, want), want, into) else helper(when (want) { 1 -> "__mul8"; 2 -> "__mul16"; else -> "__mul32" }, listOf(p, q), want)!! }
+                if (want == 2 && fitsU(a, 8) && fitsU(x, 8) && chip.mul) { val p = reg(first(1), 1); return bin(Op.MULU8, p, reg(value(x, 1), 1), 2, into) }; val p = first(want); val q = value(x, want); return if (want <= 2 && chip.mul) bin(Op.MUL, reg(p, want), if (q is C && want == 2) q else reg(q, want), want, into) else helper(when (want) { 1 -> "__mul8"; 2 -> "__mul16"; else -> "__mul32" }, listOf(p, q), want)!! }
             "<<" -> { val p = first(want); val q = value(x, 1); return bin(Op.SHL, reg(p, want), q, want, into) }
             ">>" -> { val w = if (fitsU(a, 8)) 1 else if (fitsU(a, 16) && n > 2) 2 else n; val p = reg(first(w), w); val q = value(x, 1); if (w < n) { val t = bin(Op.SHR, p, q, w, if (want == w) into else null); return if (want <= w) low(t, want) else (if (into?.size == want) into else v(want)).also { d -> put(I(Op.ZEXT, d, t, pos = pos)) } }; return low(bin(if (ty.signed) Op.SAR else Op.SHR, p, q, n, if (want == n) into else null), want) }
         }
@@ -260,7 +265,7 @@ internal class Generator(private val front: Front, private val chip: Chip) {
         val f = e.fn; if (f != null) builtin(f, e)?.let { return it.takeIf { x -> x !== nothing } }; val args = ArrayList<Opd>(); val ty = e.type; if (f != null) { if (f.trivial) return C(0); front.use(f); if (!(e.virtual)) asked += f }
         var back: Mem? = null; if (ty.big) { back = into ?: Mem(slot = alloc(ty.size)); args += lea(back) }
         val fp = e.via?.let { reg(value(it), 2).let { x -> if (Walk.calls(e.args)) v(2).also { y -> set(y, x) } else x } }; e.self?.let { args += value(it) }; val pt = f?.type?.params
-        for ((i, a) in e.args.withIndex()) { val x = if (a.type.big) lea(place(a)) else value(a, pt?.getOrNull(i)?.let { if (it.big || it.ref) 2 else it.size } ?: a.type.size); args += if (x is V && regs.containsValue(x) && e.args.drop(i + 1).any { Walk.changes(it) }) v(x.size).also { set(it, x) } else x }
+        for ((i, a) in e.args.withIndex()) { val x = if (a.type.big) lea(if (a.type.isCls || a is Num || a is Bin || a is Un || a is Call) place(a) else Mem(slot = alloc(8)).also { m -> copy(m, place(a), 8) }) else value(a, pt?.getOrNull(i)?.let { if (it.big || it.ref) 2 else it.size } ?: a.type.size); args += if (x is V && regs.containsValue(x) && e.args.drop(i + 1).any { Walk.changes(it) }) v(x.size).also { set(it, x) } else x }
         val sizes = (if (ty.big) listOf(2) else emptyList()) + (if (e.self != null) listOf(2) else emptyList()) + e.args.mapIndexed { i, a -> if (a.type.big) 2 else pt?.getOrNull(i)?.let { if (it.big || it.ref) 2 else it.size } ?: a.type.size }
         val target: V? = if (f == null) fp else if (e.virtual) { val vt = load(Mem(base = args[if (ty.big) 1 else 0].let { reg(it, 2) }), 2); load(Mem(base = vt, off = f.slot * 2, flash = true), 2) } else null
         // As many as fit go in registers; the rest, and everything for a function with "...", on the stack.

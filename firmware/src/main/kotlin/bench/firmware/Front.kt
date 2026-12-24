@@ -2,9 +2,8 @@ package bench.firmware
 
 /** Reads declarations and statements. Function bodies are read last, so a sketch may call a function that is written further down. */
 internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) : Expressions(chip, files, problems) {
-    private class Spec { var type: Type = Type.INT; var static = false; var extern = false; var typedef = false; var virtual = false; var explicit = false; var friend = false; var constexpr = false; var flash = false; var noinit = false; var interrupt = false; var nested = false; var naked = false; var inline = false; var none = false; var pos = 0 }
+    private class Spec { var type: Type = Type.INT; var static = false; var extern = false; var typedef = false; var virtual = false; var explicit = false; var friend = false; var constexpr = false; var flash = false; var noinit = false; var kept = false; var interrupt = false; var needs: String? = null; var nested = false; var naked = false; var inline = false; var none = false; var pos = 0 }
     private class Decl(val name: Tok?, val type: Type, val names: List<String?>, val defaults: List<List<Tok>?>, val owner: Cls?, val space: Space?, val dtor: Boolean, val conv: Type?)
-    private val vectors = HashMap<Int, Fn>()
 
     // ---- The whole program ----
     fun program(words: List<Tok>) {
@@ -50,7 +49,7 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
     private fun typeThrough(at: Int): Boolean { var x = find(ahead(at).s); var i = at; while (isOp("::", i + 1)) { val n = ahead(i + 2).s; x = when (x) { is Space -> x.scope.names[n] ?: x.scope.tags[n]; is TypeName -> x.type.cls?.find(n); else -> null }; i += 2; if (x == null || (x !is TypeName && x !is Space && !(x is Template && x.isClass))) return false }; return true }
 
     private fun attributes(s: Spec) {
-        while (isId("__attribute__") || isId("__attribute")) { next(); if (!isOp("(")) return; for (w in bracketed()) when (w.s.trim('_')) { "progmem" -> s.flash = true; "signal" -> s.interrupt = true; "interrupt" -> { s.interrupt = true; s.nested = true }; "naked" -> s.naked = true; "noinit", ".noinit" -> s.noinit = true } }
+        while (isId("__attribute__") || isId("__attribute")) { next(); if (!isOp("(")) return; val l = bracketed(); for ((i, w) in l.withIndex()) when (w.s.trim('_')) { "needs" -> s.needs = l.getOrNull(i + 2)?.s; "progmem" -> s.flash = true; "signal" -> s.interrupt = true; "interrupt" -> { s.interrupt = true; s.nested = true }; "naked" -> s.naked = true; "noinit", ".noinit" -> s.noinit = true; "eeprom", ".eeprom" -> { s.kept = true; s.noinit = true } } }
         while (isOp("[") && isOp("[", 1)) bracketed()
     }
     private fun specs(inClass: Boolean = false): Spec {
@@ -140,7 +139,7 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
 
     private fun member(f: Fields) {
         val c = f.c; if (op(";")) return; val o = tok
-        if (o.k == K.ID) when (o.s) { "public", "private", "protected" -> if (isOp(":", 1)) { p += 2; f.access = Access.valueOf(o.s.uppercase()); return }; "using" -> { if (ahead(1).k == K.ID && isOp("::", 2)) { while (!isOp(";")) { if (tok.k == K.END) break; next() }; op(";"); return }; next(); val n = name("using"); need("="); c.scope[n.s] = TypeName(typeName()); need(";"); return }; "template" -> { template(c, f.access); return }; "static_assert" -> { staticAssert(); return } }
+        if (o.k == K.ID) when (o.s) { "public", "private", "protected" -> if (isOp(":", 1)) { p += 2; f.access = Access.valueOf(o.s.uppercase()); return }; "using" -> { if (ahead(1).k == K.ID && isOp("::", 2)) { next(); while (isOp("::", 1)) p += 2; c.taken += name("using").s; need(";"); return }; next(); val n = name("using"); need("="); c.scope[n.s] = TypeName(typeName()); need(";"); return }; "template" -> { template(c, f.access); return }; "static_assert" -> { staticAssert(); return } }
         val s = specs(true)
         if (s.friend) { if (isOp(";")) { s.type.cls?.let { c.friends += it.name } ?: throw Stop(o.pos, "friend needs a class or a function"); next(); return }; if (s.none && tok.k == K.ID) { c.friends += next().s; need(";"); return }; val d = declarator(s.type); if (d.name == null) throw Stop(o.pos, "friend needs a function"); c.friends += d.name.s; if (isOp("{") || true) { val sc = scope; val outer = c.opened!!.up!!; scope = outer; try { val x = function(s, d, null, Access.PUBLIC); if (isOp("{")) x.scope = sc } finally { scope = sc } }; return }
         if (isOp(";") && s.type.isCls && !s.none) { // an unnamed struct or union: its parts belong to this class
@@ -166,6 +165,7 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
     /** The constructor, copy and destructor that nobody wrote but that have to exist. */
     private fun complete(c: Cls, pos: Int) {
         fun deep(t: Type): Cls? { var u = t; while (u.arr) u = u.of!!; return u.cls }; val b = c.base; val parts = c.fields.mapNotNull { deep(it.type) } + listOfNotNull(b); val me = Type.cls(c)
+        for (n in c.taken) { val l = c.methods[n] ?: continue; for (f in b?.method(n) ?: emptyList()) if (l.none { it.pattern == null && sameParams(it.type, f.type) }) l += f }
         fun made(n: String, ty: Type, f: (Fn) -> S) = Fn(n, ty, pos).also { it.cls = c; it.made = true; it.synth = f; it.scope = c.opened; it.label = "${c.name}::$n(${ty.params.joinToString()})"; it.names = ty.params.map { "o" }; it.defaults = ty.params.map { null } }
         if (c.dtor == null && parts.any { it.dtor?.trivial == false }) c.dtor = made("~${c.name}", Type(TK.FUN, of = Type.VOID)) { Block(emptyList(), pos) }.also { it.isDtor = true; if (b?.dtor?.virtual == true) { it.virtual = true; it.slot = b.dtor!!.slot; c.vtable[it.slot] = it } }
         val rich = !c.flat; val bare = c.ctors.isEmpty(); val need = c.hasV || c.fields.any { it.init != null } || parts.any { it.ctors.any { k -> !(k.made && k.trivial) && !k.copies } }
@@ -189,17 +189,17 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
         val ty = if (isCtor || d.dtor) d.type.copy(of = Type.VOID) else d.type; if (ty.of!!.arr) throw Stop(n.pos, "A function cannot give back an array; give back a pointer, or fill an array that is handed over")
         val nm = if (d.dtor) "~" + n.s else n.s; val into = d.space?.scope ?: scope
         val list: MutableList<Fn> = when { isCtor -> c!!.ctors; d.dtor -> listOfNotNull(c!!.dtor).toMutableList(); c != null -> if (inside) c.methods.getOrPut(nm) { ArrayList() } else c.methods[nm] ?: throw Stop(n.pos, "${c.name} has no function called $nm. Add it to the class first"); else -> @Suppress("UNCHECKED_CAST") when (val x = into.names[nm]) { null -> ArrayList<Fn>().also { put(into, nm, it) }; is List<*> -> x as ArrayList<Fn>; else -> throw Stop(n.pos, "$nm already exists as something else" + ((x as? Var)?.let { " (line ${lineOf(it.pos)})" } ?: "")) } }
-        var f = list.firstOrNull { sameParams(it.type, ty) && (c == null || it.const == const) }
+        var f = list.firstOrNull { it.pattern == null && sameParams(it.type, ty) && (c == null || it.const == const) }
         if (f == null) {
             if (c != null && !inside) throw Stop(n.pos, "${c.name}::$nm(${ty.params.joinToString()}) is not in the class. It has: ${list.joinToString { "$nm(${signature(it)})" + if (it.const) " const" else "" }}")
             f = Fn(nm, ty, n.pos); f.cls = c; f.static = c != null && s.static || nm == "operator new"; f.const = const; f.access = access; f.explicit = s.explicit; f.isCtor = isCtor; f.isDtor = d.dtor; f.names = d.names; f.defaults = d.defaults; f.scope = scope; f.pure = pure; f.deleted = deleted
             f.label = if (c == null && (nm == "main" || nm.startsWith("__"))) nm else "${f.full}(${ty.params.joinToString()})${if (const) " const" else ""}"; if (d.space != null || scope.space != null || s.static && c == null) f.label += "@${serial++}"
             if (d.dtor) c!!.dtor = f else list += f; functions += f; if (c != null) virtual(c, f, s.virtual, n.pos)
         } else { if (!f.ret.same(ty.of) && !isCtor && !d.dtor) throw Stop(n.pos, "$nm is announced on line ${lineOf(f.pos)} as giving back ${f.ret}, but here it is ${ty.of}"); if (f.defaults.all { it == null }) f.defaults = d.defaults; if (d.names.any { it != null }) f.names = d.names }
-        if (s.interrupt) { val v = nm.removePrefix("__vector_").toIntOrNull() ?: throw Stop(n.pos, "The ${chip.title} has no interrupt called $nm"); f.interrupt = v; f.nested = s.nested; f.used = true; vectors[v] = f; instantiated += f }; if (s.naked) f.naked = true
+        if (s.interrupt) { val v = nm.removePrefix("__vector_").substringBefore('_').toIntOrNull() ?: throw Stop(n.pos, "The ${chip.title} has no interrupt called $nm"); f.interrupt = v; f.nested = s.nested; f.needs = s.needs; if (s.needs == null && !f.used) { f.used = true; instantiated += f } }; if (s.naked) f.naked = true
         if (default) { if (d.dtor) { f.trivial = c!!.fields.none { it.type.cls?.dtor?.trivial == false }; f.synth = { Block(emptyList(), n.pos) } } else if (f.copies) { list -= f; functions -= f } else { f.synth = { Block(emptyList(), n.pos) } } }
         if (isOp("{") || isOp(":") || isId("try")) {
-            if (isId("try")) throw Stop(tok.pos, "Exceptions (try) are not supported on a microcontroller"); if (f.defined) throw Stop(n.pos, "$nm(${ty.params.joinToString()}) is written twice; the first is on line ${lineOf(f.bodyPos)}"); f.bodyPos = n.pos; f.names = d.names; f.scope = if (inside) scope else if (c != null) Scope(Scope(scope), cls = c) else if (d.space != null) Scope(scope).also { it.using += d.space } else scope
+            if (isId("try")) throw Stop(tok.pos, "Exceptions (try) are not supported on a microcontroller"); if (f.defined && !(quietly(f.bodyPos) && !quietly(n.pos))) throw Stop(n.pos, "$nm(${ty.params.joinToString()}) is written twice; the first is on line ${lineOf(f.bodyPos)}"); f.bodyPos = n.pos; f.names = d.names; f.scope = if (inside) scope else if (c != null) Scope(Scope(scope), cls = c) else if (d.space != null) Scope(scope).also { it.using += d.space } else scope
             if (op(":")) { if (!isCtor) throw Stop(n.pos, "Only a constructor can have a : list"); val from = p; while (!(isOp("{") && ahead(-1).let { it.k == K.OP && (it.s == ")" || it.s == "}") })) { if (tok.k == K.END) throw Stop(n.pos, "The { of this constructor is missing"); if (isOp("(") || isOp("{")) bracketed() else next() }; f.inits = t.subList(from, p) }
             f.body = bracketed(); if (functions.none { it === f }) functions += f; op(";"); return f
         }
@@ -252,11 +252,13 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
         val pos = next().pos; if (!isOp("<")) throw Stop(pos, "template needs < >"); next(); val l = ArrayList<TParam>()
         while (!isOp(">")) { if (word("typename") || word("class")) { if (isOp("...")) throw Stop(tok.pos, "Templates with … are not supported"); val n = if (tok.k == K.ID) next().s else ""; l += TParam(n, null, if (op("=")) until(",", ">") else null) } else { val s = specs(); val d = declarator(s.type); l += TParam(d.name?.s ?: "", d.type, if (op("=")) until(",", ">") else null) }; if (!op(",")) break }; need(">")
         if (l.isEmpty()) { special(); return }; val from = p; val isClass = (isId("class") || isId("struct") || isId("union")) && run { var i = 1; while (ahead(i).k == K.ID) i++; isOp("{", i) || isOp(":", i) || isOp(";", i) || isOp("<", i) }; val nameAt = if (isClass) ahead(1) else null
-        var fnName: Tok? = null; while (tok.k != K.END) { if (isOp("(") && fnName == null && !isClass) fnName = ahead(-1); if (isOp("{")) { bracketed(); break }; if (isOp(";")) { next(); break }; if (isOp("(")) bracketed() else next() }; if (isClass) op(";"); val body = t.subList(from, p)
+        var fnName: Tok? = null; while (tok.k != K.END) { if (isId("operator") && fnName == null && !isClass) { next(); val o = StringBuilder("operator"); val at = tok.pos; if (isOp("(")) { p += 2; o.append("()") } else while (!isOp("(") && tok.k != K.END) o.append(next().s); fnName = Tok(K.ID, o.toString(), at) }; if (isOp("(") && fnName == null && !isClass) fnName = ahead(-1); if (isOp("{")) { bracketed(); break }; if (isOp(";")) { next(); break }; if (isOp("(")) bracketed() else next() }; if (isClass) op(";"); val body = t.subList(from, p)
         // template<class T> void Ring<T>::push(T x) { … } belongs to the class Ring.
         val owner = body.indices.firstOrNull { body[it].k == K.ID && find(body[it].s).let { x -> x is Template && x.isClass } && body.getOrNull(it + 1)?.s == "<" && run { var i = it + 1; while (i < body.size && body[i].s != ">" && body[i].s != "(") i++; body.getOrNull(i + 1)?.s == "::" } }
         if (owner != null && !isClass) { (find(body[owner].s) as Template).outside += l to body; return }
-        val n = (nameAt ?: fnName ?: throw Stop(pos, "This template has no name")).s; if (body.lastOrNull()?.s == ";" && isClass && body.none { it.s == "{" }) return; val x = Template(n, l, body, scope, isClass, pos); if (c != null) { c.scope[n] = x; c.access[n] = access } else put(scope, n, x)
+        val n = (nameAt ?: fnName ?: throw Stop(pos, "This template has no name")).s; if (body.lastOrNull()?.s == ";" && isClass && body.none { it.s == "{" }) return; val x = Template(n, l, body, scope, isClass, pos)
+        if (isClass) { if (c != null) { c.scope[n] = x; c.access[n] = access } else put(scope, n, x); return }
+        val f = Fn(n, Type(TK.FUN, of = Type.VOID), pos); f.pattern = x; x.fn = f; f.cls = c; f.access = access; if (c != null) c.methods.getOrPut(n) { ArrayList() } += f else @Suppress("UNCHECKED_CAST") ((scope.names[n] as? ArrayList<Fn>) ?: ArrayList<Fn>().also { put(scope, n, it) }).add(f)
     }
     /** template <> class Name<char> { … }: a version of its own for one type. */
     private fun special() {
@@ -285,7 +287,7 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
         args.forEachIndexed { i, a -> head.params.getOrNull(i)?.let { w -> if (a is ListE) return@let; if (w.ref) match(w.of!!, a.type) else match(w, value(a).type.plain) } }
         x.params.forEachIndexed { i, q -> if (found[i] == null && q.default == null) throw Stop(pos, "The type ${q.name} of ${x.name} does not follow from this call: write ${x.name}<…>(…)") }
         val (sc, key) = bound(x, found.toList().let { l -> l.dropLastWhile { it == null } }.map { it!! }, pos)
-        return x.made.getOrPut(key) { val o = x.scope.cls; val f = reading(x.body, sc, null) { val sp = specs(); val d = declarator(sp.type); val cst = word("const"); Fn(d.name!!.s, d.type, d.name.pos).also { f -> f.names = d.names; f.defaults = d.defaults; f.cls = o; f.static = sp.static; f.const = cst; f.scope = sc; f.label = "${o?.let { it.name + "::" } ?: ""}${x.name}<$key>(${d.type.params.joinToString()})"; if (isOp("{")) f.body = bracketed(); f.bodyPos = f.pos; functions += f } }; f } as Fn
+        return x.made.getOrPut(key) { val o = x.scope.cls; val f = reading(x.body, sc, null) { val sp = specs(); val d = declarator(sp.type); val cst = word("const"); Fn(d.name!!.s, d.type, d.name.pos).also { f -> f.names = d.names; f.defaults = d.defaults; f.cls = o; f.static = sp.static; f.const = cst; f.scope = sc; f.recipe = x; f.access = x.fn?.access ?: Access.PUBLIC; f.label = "${o?.let { it.name + "::" } ?: ""}${x.name}<$key>(${d.type.params.joinToString()})"; if (isOp("{")) f.body = bracketed(); f.bodyPos = f.pos; functions += f } }; f } as Fn
     }
 
     // ---- Variables ----
@@ -303,14 +305,14 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
     private fun global(s: Spec, d: Decl, n: Tok) {
         val sc = d.space?.scope ?: scope; val own = d.owner; val old = if (own != null) own.scope[n.s] ?: throw Stop(n.pos, "${own.name} has no static variable called ${n.s}") else sc.names[n.s]
         if (old != null && old !is Var) throw Stop(n.pos, "${n.s} already exists as something else"); if (old is Var && !old.extern && !(s.extern)) throw Stop(n.pos, "${n.s} is made twice; the first is on line ${lineOf(old.pos)}"); if (d.type.void) throw Stop(n.pos, "A variable cannot be void")
-        val v = old as? Var ?: Var(n.s, d.type, n.pos).also { it.label = n.s + if (scope.space != null || s.static) "@${serial++}" else ""; if (sc === root) it.file = 0; put(sc, n.s, it) }; v.global = true; v.flash = v.flash || s.flash; v.noinit = s.noinit; if (d.type.k != TK.ARR || d.type.n >= 0) v.type = d.type
+        val v = old as? Var ?: Var(n.s, d.type, n.pos).also { it.label = n.s + if (scope.space != null || s.static) "@${serial++}" else ""; if (sc === root) it.file = 0; put(sc, n.s, it) }; v.global = true; v.flash = v.flash || s.flash; v.noinit = s.noinit; v.kept = s.kept; if (d.type.k != TK.ARR || d.type.n >= 0) v.type = d.type
         val args = if (isOp("(")) args() else null; val from = if (args != null) null else if (op("=")) { own?.let { scope = Scope(scope, cls = it) }; try { initial() } finally { if (own != null) scope = scope.up!! } } else if (isOp("{")) list() else null
         if (s.extern && args == null && from == null) { if (old == null) v.extern = true; return }; v.extern = false; define(v, from, n.pos, args)
     }
     private fun auto(v: Var, from: E?) { if (v.type.k != TK.AUTO && !(v.type.of?.k == TK.AUTO)) return; if (from == null || from is ListE) throw Stop(v.pos, "auto needs a value to take its type from: write = …"); val x = value(from).type.plain; v.type = when { v.type.ref -> Type.ref(from.type.q(v.type.of!!.const, false)); v.type.ptr -> x; else -> x.q(v.type.const, v.type.vol) } }
     private fun define(v: Var, from: E?, pos: Int, args: List<E>? = null) {
         auto(v, from); v.type = fixed(v.type, from); if (v.type.const && from == null && args == null && !v.type.isCls && !quietly(pos)) problem(pos, "${v.name} is a constant, so it needs a value: = …"); if (from != null && from !is ListE && v.type.isConst && v.type.num) v.value = value(convert(from, v.type.plain)) as? Num
-        if (v.type.size > 32767) throw Stop(pos, "${v.name} would take ${v.type.size} bytes, more than any memory of this chip"); globals += v; val at = VarE(v, if (v.type.ref) v.type else v.type.let { if (it.arr) it else it.plain }, pos); val steps = construct(at, v.type, from, pos, args); val data = Data(v.label, ByteArray(v.type.size), v.flash); if (steps.any { !fill(data, v, it) }) { if (v.flash) throw Stop(pos, "${v.name} is in the flash (PROGMEM), so its values must be known beforehand"); data.bytes.fill(0); data.refs.clear(); startup += steps }; v.data = data
+        if (v.type.size > 32767) throw Stop(pos, "${v.name} would take ${v.type.size} bytes, more than any memory of this chip"); globals += v; val at = VarE(v, if (v.type.ref) v.type else v.type.let { if (it.arr) it else it.plain }, pos); val steps = construct(at, v.type, from, pos, args); val data = Data(v.label, ByteArray(v.type.size), v.flash); if (steps.any { !fill(data, v, it) }) { if (v.flash) throw Stop(pos, "${v.name} is in the flash (PROGMEM), so its values must be known beforehand"); data.bytes.fill(0); data.refs.clear(); for (x in steps) startup += v to x }; v.data = data
     }
     val texts = HashMap<String, Data>()
     fun text(s: String): Data = texts.getOrPut(s) { Data("text.${texts.size}", s.toBytes() + 0, false) }
@@ -321,7 +323,7 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
         val at = when (e) { is Zero -> return address(e.to)?.first == v.label; is Assign -> if (e.op.isEmpty()) address(e.a) else null; is Copy -> address(e.to); else -> null } ?: return false; if (at.first != v.label) return false; val o = at.second
         if (e is Copy) { val s = e.from as? Str ?: return false; s.text.toBytes().copyInto(d.bytes, o, 0, minOf(s.text.length, d.bytes.size - o)); return true }
         e as Assign; val f = (e.a as? MemberE)?.f; val x = e.b; if (x is Num) { if (f != null && f.bits > 0) { val m = ((1L shl f.bits) - 1); val w = (x.v and m) shl f.shift; for (i in 0 until (f.shift + f.bits + 7) / 8) d.bytes[o + i] = (d.bytes[o + i].toInt() or (w shr (8 * i)).toInt()).toByte(); return true }; val b = if (x.type.float) x.f.toFloat().toRawBits().toLong() else x.v; for (i in 0 until e.a.type.size) d.bytes[o + i] = (b shr (8 * i)).toByte(); return true }
-        val q = if (e.a.type.size == 2) pointer(x) else null; if (q == null || q.first.isEmpty()) return false; d.refs += Triple(o, q.first, q.second); return true
+        val q = if (e.a.type.size == 2) pointer(x) else null; if (q == null) return false; if (q.first.isEmpty()) { d.bytes[o] = q.second.toByte(); d.bytes[o + 1] = (q.second shr 8).toByte(); return true }; d.refs += Triple(o, q.first, q.second); return true
     }
 
     // ---- Statements ----
@@ -389,7 +391,7 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
     private fun make(s: Spec, d: Decl, out: MutableList<S>, from: E?, args: List<E>?): Var {
         val n = d.name!!; val old = scope.names[n.s] ?: scope.up?.takeIf { it.fn != null && it.up?.fn == null && scope.fn == null && false }?.names?.get(n.s); if (old != null) throw Stop(n.pos, "${n.s} already exists here" + ((old as? Var)?.let { " (line ${lineOf(it.pos)})" } ?: "")); val v = Var(n.s, d.type, n.pos); if (d.type.void) throw Stop(n.pos, "A variable cannot be void"); if (d.type.isCls && !d.type.cls!!.done) throw Stop(n.pos, "${d.type.cls.name} is announced but not described yet"); auto(v, from); v.type = fixed(v.type, from)
         if (s.extern) { val g = root.names[n.s] as? Var ?: throw Stop(n.pos, "There is no global variable called ${n.s}"); scope.names[n.s] = g; return g }
-        if (s.static || s.flash) { v.static = true; v.label = "${fn!!.name}.${n.s}@${serial++}"; v.global = true; v.flash = s.flash; scope.names[n.s] = v; val k = startup.size; define(v, from, n.pos, args); if (startup.size > k) { val l = startup.subList(k, startup.size).toList(); while (startup.size > k) startup.removeAt(k); val g = Var("(made)", Type.BOOL, n.pos).also { it.global = true; it.used = true; it.label = v.label + ".made"; it.data = Data(it.label, ByteArray(1), false) }; globals += g; out += StaticS(v, g, l, n.pos) }; return v }
+        if (s.static || s.flash) { v.static = true; v.label = "${fn!!.name}.${n.s}@${serial++}"; v.global = true; v.flash = s.flash; scope.names[n.s] = v; val k = startup.size; define(v, from, n.pos, args); if (startup.size > k) { val l = startup.subList(k, startup.size).toList(); while (startup.size > k) startup.removeAt(k); val g = Var("(made)", Type.BOOL, n.pos).also { it.global = true; it.used = true; it.label = v.label + ".made"; it.data = Data(it.label, ByteArray(1), false) }; globals += g; out += StaticS(v, g, l.map { it.second }, n.pos) }; return v }
         if (from != null && from !is ListE && v.type.isConst && v.type.num && !v.type.vol) v.value = value(convert(from, v.type.plain)) as? Num; val at = VarE(v, if (v.type.ref) v.type else if (v.type.arr) v.type else v.type.plain, n.pos); val make = construct(at, v.type, from, n.pos, args); scope.names[n.s] = v; out += DeclS(v, make, n.pos); if (v.type.isCls) destroy(at, v.type); return v
     }
 

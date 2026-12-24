@@ -4,7 +4,7 @@ package bench.firmware
 internal abstract class Meaning(val chip: Chip, val files: Files, val problems: MutableList<Problem>) {
     var t: List<Tok> = emptyList(); var p = 0; var end = Tok(K.END, "the end of the file", 0)
     var scope = Scope(null); val root = scope; var fn: Fn? = null
-    val globals = ArrayList<Var>(); val functions = ArrayList<Fn>(); val startup = ArrayList<E>(); var serial = 0; val instantiated = ArrayList<Fn>()
+    val globals = ArrayList<Var>(); val functions = ArrayList<Fn>(); val startup = ArrayList<Pair<Var?, E>>(); var serial = 0; val instantiated = ArrayList<Fn>()
 
     // ---- Words ----
     val tok: Tok get() = t.getOrNull(p) ?: end
@@ -113,8 +113,11 @@ internal abstract class Meaning(val chip: Chip, val files: Files, val problems: 
     fun truth(e: E): E { val v = value(e); if (v.type.isCls) return convert(v, Type.BOOL, "A condition needs"); if (!v.type.scalar) throw Stop(e.pos, "A condition needs a value that is true or false, but this is ${say(e.type)}"); return if (v.type.k == TK.BOOL) v else cast(v, Type.BOOL) }
 
     // ---- Calls ----
-    fun choose(l: List<Fn>, args: List<E>, pos: Int, name: String, constSelf: Boolean = false): Fn {
-        val all = l.distinctBy { it.label + it.type }; val ok = all.filter { args.size >= it.minArgs && (args.size <= it.type.params.size || it.type.va) && !it.deleted && !(constSelf && it.cls != null && !it.static && !it.const && !it.isCtor && !it.isDtor) }
+    abstract fun deduce(x: Template, given: List<Any>, args: List<E>, pos: Int): Fn
+    /** Templates among [l] replaced by the functions they become for these values. */
+    fun expand(l: List<Fn>, args: List<E>, pos: Int): List<Fn> = if (l.none { it.pattern != null }) l else l.mapNotNull { f -> f.pattern?.let { try { deduce(it, emptyList(), args, pos) } catch (e: Stop) { null } } ?: f.takeIf { it.pattern == null } }
+    fun choose(l0: List<Fn>, args: List<E>, pos: Int, name: String, constSelf: Boolean = false): Fn {
+        val l = expand(l0, args, pos); val all = l.distinctBy { it.label + it.type }; val ok = all.filter { args.size >= it.minArgs && (args.size <= it.type.params.size || it.type.va) && !it.deleted && !(constSelf && it.cls != null && !it.static && !it.const && !it.isCtor && !it.isDtor) }
         val ranks = ok.mapNotNull { f -> args.mapIndexed { i, a -> if (i < f.type.params.size) rank(a, f.type.params[i]) ?: return@mapNotNull null else 9 }.let { f to it } }
         if (ranks.isEmpty()) {
             if (constSelf && all.any { !it.const && it.cls != null }) throw Stop(pos, "$name may change its object, and this object is a constant")
@@ -124,7 +127,7 @@ internal abstract class Meaning(val chip: Chip, val files: Files, val problems: 
             throw Stop(pos, "$name cannot be called with ($given). It takes " + all.take(6).joinToString(" or ") { "(${signature(it)})" })
         }
         val best = ranks.filter { (_, r) -> ranks.all { (_, q) -> r.indices.all { r[it] <= q[it] } } }.let { b -> if (b.size > 1) b.filter { !it.first.type.va }.ifEmpty { b } else b }.let { b -> if (b.size > 1) b.filter { (f, _) -> !f.const || constSelf }.ifEmpty { b } else b }.let { b -> if (b.size > 1) b.filter { it.first.type.params.size == args.size }.ifEmpty { b } else b }
-        if (best.size == 1) return best[0].first; val byRef = best.sortedByDescending { b -> args.indices.count { i -> b.first.type.params.getOrNull(i)?.let { x -> x.ref && !x.of!!.isConst || x.ptr && !x.of!!.isConst } == true } }; if (byRef.isNotEmpty()) return byRef[0].first
+        if (best.size == 1) return best[0].first; best.filter { it.first.recipe == null }.let { if (it.size == 1) return it[0].first }; val byRef = best.sortedByDescending { b -> args.indices.count { i -> b.first.type.params.getOrNull(i)?.let { x -> x.ref && !x.of!!.isConst || x.ptr && !x.of!!.isConst } == true } }; if (byRef.isNotEmpty()) return byRef[0].first
         val sums = ranks.sortedBy { it.second.sum() }; if (sums.size > 1 && sums[0].second.sum() == sums[1].second.sum()) throw Stop(pos, "It is not clear which $name is meant for (${args.joinToString { it.type.toString() }}): " + sums.takeWhile { it.second.sum() == sums[0].second.sum() }.joinToString(" or ") { "(${signature(it.first)})" } + ". Say so with a cast, for example (int)")
         return sums[0].first
     }

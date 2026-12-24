@@ -8,7 +8,7 @@ vector 2
 mul 0
 pc 2
 vectors 15
-digital B0 B1 B2 B3 B4 B5
+digital B0 B1 B2 B3 B4 B5 B5 B2 B4 B3
 analog B5 B2 B4 B3
 led 1
 pin OC0A B0

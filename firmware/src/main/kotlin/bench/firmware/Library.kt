@@ -11,7 +11,9 @@ object Library {
         m["__pin_count"] = c.digital.size.toString(); m["__analog_count"] = c.analog.size.toString(); m["LED_BUILTIN"] = c.led.toString()
         // Which port, bit and timer output belongs to each numbered pin.
         m["__pin_ports"] = c.digital.joinToString(",") { (c.regs["PIN${it[0]}"]!!.first).toString() }; m["__pin_masks"] = c.digital.joinToString(",") { (1 shl (it[1] - '0')).toString() }; m["__pin_timers"] = c.digital.joinToString(",") { p -> c.pins.entries.filter { it.key.startsWith("OC") && it.value == p }.map { it.key }.sortedBy { if (c.id == "atmega2560" && it == "OC1C") 1 else 0 }.firstOrNull()?.let { o -> ((o[2] - '0') * 4 + (o.getOrNull(3)?.minus('A') ?: 0) + 1) }?.toString() ?: "0" }
-        m["__analog_pins"] = c.analog.joinToString(",") { c.digital.indexOf(it).toString() }; m["__analog_channels"] = c.analog.joinToString(",") { p -> c.pins.entries.first { it.key.startsWith("ADC") && it.value == p }.key.drop(3) }; c.analog.forEachIndexed { i, p -> m["A$i"] = c.digital.indexOf(p).toString() }
+        // A0, A1… follow each other; the last ones of an ATmega328P (A6, A7) have no digital side.
+        m["__analog_channels"] = c.analog.joinToString(",") { p -> c.pins.entries.first { it.key.startsWith("ADC") && it.value == p }.key.drop(3) }; val a0 = c.digital.lastIndexOf(c.analog[0]); for (i in c.analog.indices) m["A$i"] = (a0 + i).toString()
+        m["__pin_changes"] = c.digital.joinToString(",") { p -> c.pins.entries.firstOrNull { it.key.startsWith("PCINT") && it.value == p }?.key?.drop(5) ?: "255" }
         for ((n, k) in listOf("MOSI" to "MOSI", "MISO" to "MISO", "SCK" to "SCK", "SS" to "SS", "SDA" to "SDA", "SCL" to "SCL")) c.pins[k]?.let { m["PIN_$n"] = c.digital.indexOf(it).toString(); m[n] = c.digital.indexOf(it).toString() }
         for (i in 0..7) c.pins["INT$i"]?.let { m["__int${i}_pin"] = c.digital.indexOf(it).toString() }; m += t.defines; return m }
 

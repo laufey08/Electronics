@@ -8,7 +8,6 @@ internal abstract class Expressions(chip: Chip, files: Files, problems: MutableL
     abstract fun lambda(): E
     abstract fun templateArgs(): List<Any>
     abstract fun instance(x: Template, args: List<Any>, pos: Int): Any
-    abstract fun deduce(x: Template, given: List<Any>, args: List<E>, pos: Int): Fn
 
     fun expression(): E { var a = assignment(); while (isOp(",")) { next(); a = Comma(a, assignment()) }; return a }
     override fun initial(): E = if (isOp("{")) list() else assignment()
@@ -56,7 +55,7 @@ internal abstract class Expressions(chip: Chip, files: Files, problems: MutableL
         if (o in compares) {
             if (x.type.ptr || y.type.ptr || x.type.k == TK.NULL || y.type.k == TK.NULL) { if (x.type.num && !(x is Num && x.v == 0L) || y.type.num && !(y is Num && y.v == 0L)) throw Stop(pos, "This compares ${say(x.type)} with ${say(y.type)}"); fun text(e: E) = e is Str || e.type.arr && e.type.of!!.k == TK.CHAR
                 fun said(e: E) = text(e) || e.type.ptr && e.type.of!!.k == TK.CHAR
-                if (said(a) && said(b) && (text(a) || text(b)) && (o == "==" || o == "!=")) problem(pos, "This compares where two texts are kept, not what they say. Use strcmp(a, b) == 0, or String", true); return Bin(o, cast(x, Type.UINT), cast(y, Type.UINT), Type.BOOL, pos) }
+                if (!quietly(pos) && said(a) && said(b) && (text(a) || text(b)) && (o == "==" || o == "!=")) problem(pos, "This compares where two texts are kept, not what they say. Use strcmp(a, b) == 0, or String", true); return Bin(o, cast(x, Type.UINT), cast(y, Type.UINT), Type.BOOL, pos) }
             val ty = common(x.type, y.type); if (x.type.signed && !x.type.float && !ty.signed && x !is Num && promote(x.type).size == ty.size && !quietly(pos)) problem(pos, "This compares a signed number with an unsigned one: a negative value counts as a very large one", true)
             val u = cast(x, ty); val v = cast(y, ty); if (u is Num && v is Num) return num(if (test(o, u, v, ty)) 1 else 0, Type.BOOL, pos); return Bin(o, u, v, Type.BOOL, pos)
         }
@@ -89,7 +88,7 @@ internal abstract class Expressions(chip: Chip, files: Files, problems: MutableL
     /** a [o] b where a class says what that means; null if none does. */
     fun operator(a: E, o: String, args: List<E>, pos: Int): E? {
         val n = "operator$o"; val own = a.type.cls?.method(n) ?: emptyList(); val free = if (o == "=" || o == "[]" || o == "()" || o == "->") emptyList() else ((find(n) as? List<*>)?.filterIsInstance<Fn>()?.filter { it.cls == null } ?: emptyList())
-        val all = listOf(a) + args; val okOwn = own.filter { f -> args.size >= f.minArgs && args.size <= f.type.params.size && args.indices.all { rank(args[it], f.type.params[it]) != null } && (f.const || !a.type.isConst) }; val okFree = free.filter { f -> f.type.params.size == all.size && all.indices.all { rank(all[it], f.type.params[it]) != null } }
+        val all = listOf(a) + args; val okOwn = expand(own, args, pos).filter { f -> args.size >= f.minArgs && args.size <= f.type.params.size && args.indices.all { rank(args[it], f.type.params[it]) != null } && (f.const || !a.type.isConst) }; val okFree = expand(free, all, pos).filter { f -> f.type.params.size == all.size && all.indices.all { rank(all[it], f.type.params[it]) != null } }
         if (okFree.isNotEmpty()) { val best = choose(okFree, all, pos, n); val sum = all.indices.sumOf { rank(all[it], best.type.params[it])!! }; if (okOwn.isEmpty() || sum < okOwn.minOf { f -> args.indices.sumOf { rank(args[it], f.type.params[it])!! } }) return invoke(best, null, all, pos) }
         if (okOwn.isNotEmpty()) return method(choose(okOwn, args, pos, n), a, args, pos)
         if (own.isNotEmpty() && (o != "=" || !a.type.cls!!.flat || args[0].type.cls !== a.type.cls)) { if (o == "=" && a.type.cls!!.ctors.any { it.type.params.size == 1 && !it.explicit && rank(args[0], it.type.params[0], false) != null }) { return method(choose(own, listOf(convert(args[0], a.type.plain)), pos, n), a, listOf(convert(args[0], a.type.plain)), pos) }; if (plainOf(a) == null || o == "=") throw Stop(pos, "$o does not work between ${say(a.type)} and ${args.joinToString { say(it.type) }}") }
@@ -164,21 +163,26 @@ internal abstract class Expressions(chip: Chip, files: Files, problems: MutableL
     }
     private fun memberOf(e: E): E {
         val c = e.type.cls!!; if (!c.done && c !== self) throw Stop(tok.pos, "${c.name} is announced but not described yet"); if (op("~")) { val n = next(); args(); return Seq(destroy(e, e.type.plain).ifEmpty { listOf(num(0, Type.INT, n.pos)) }, Cast(num(0, Type.INT, n.pos), Type.VOID)) }
-        var n = name("A . or ->"); if (n.s == "operator") n = operatorName(); var k = c; if (isOp("::")) { next(); (find(n.s) as? TypeName)?.type?.cls?.let { k = it }; n = name("::"); return field(base(e, k), k, n, false) }; if (n.s == "template") n = name("template"); return field(e, k, n, true)
+        var n = if (word("operator")) operatorName() else name("A . or ->"); var k = c; if (isOp("::")) { next(); (find(n.s) as? TypeName)?.type?.cls?.let { k = it }; n = name("::"); return field(base(e, k), k, n, false) }; if (n.s == "template") n = name("template"); return field(e, k, n, true)
     }
     fun field(e: E, c: Cls, n: Tok, virtual: Boolean): E {
         c.field(n.s)?.let { (f, k) -> if (!allowed(k, f.access)) throw Stop(n.pos, "${f.name} is ${f.access.name.lowercase()} in ${k.name}, so it cannot be used from here"); val b = base(e, k); val ty = f.type.let { if (it.ref) it else it.q(e.type.const, e.type.vol) }; return MemberE(b, f, if (ty.ref) Type.ptr(ty.of!!) else ty).let { if (ty.ref) Deref(it, ty.of!!) else it } }
-        c.method(n.s)?.let { return FnE(it, e, n.pos, virtual) }
-        when (val s = c.find(n.s)) { is Var -> return variable(s, n.pos); is Template -> return TemplateE(s, if (isOp("<")) templateArgs() else emptyList(), e, n.pos); is EnumC -> return num(s.value, s.type, n.pos) }
-        val all = ArrayList<String>(); var k: Cls? = c; while (k != null) { all += k.fields.map { it.name }; all += k.methods.keys.filter { !it.startsWith("operator") && it != k!!.name }; k = k.base }
+        c.method(n.s)?.let { return fns(it, e, n.pos, virtual) }
+        when (val s = c.find(n.s)) { is Var -> return variable(s, n.pos); is EnumC -> return num(s.value, s.type, n.pos) }
+        val all = ArrayList<String>(); var k: Cls? = c; while (k != null) { all += k.fields.filter { allowed(k!!, it.access) }.map { it.name }; all += k.methods.filter { (n, l) -> !n.startsWith("operator") && n != k!!.name && l.any { allowed(k!!, it.access) } }.keys; k = k.base }
         throw Stop(n.pos, "${c.name} has nothing called ${n.s}." + (Suggest.near(n.s, all)?.let { " Did you mean $it?" } ?: if (all.isNotEmpty()) " It has: ${all.distinct().filter { !it.startsWith("_") }.take(14).joinToString(", ")}" else ""))
     }
-    class TemplateRef(val x: Template, val given: List<Any>, val self: E?)
+    class TemplateRef(val x: List<Template>, val given: List<Any>, val self: E?)
     val templates = java.util.IdentityHashMap<E, TemplateRef>()
-    private fun TemplateE(x: Template, given: List<Any>, self: E?, pos: Int): E = Place(x, Type.VOID, pos).also { templates[it] = TemplateRef(x, given, self) }
+    /** Functions of one name; name<int> picks the templates among them. */
+    private fun fns(l: List<Fn>, self: E?, pos: Int, virtual: Boolean = true): E {
+        val x = l.mapNotNull { it.pattern }; if (x.isEmpty()) return FnE(l, self, pos, virtual); if (isOp("<") && explicitArgs()) return TemplateE(x, templateArgs(), self, pos)
+        return if (l.size == 1) TemplateE(x, emptyList(), self, pos) else FnE(l, self, pos, virtual)
+    }
+    private fun TemplateE(x: List<Template>, given: List<Any>, self: E?, pos: Int): E = Place(x[0], Type.VOID, pos).also { templates[it] = TemplateRef(x, given, self) }
 
     fun call(f: E, a: List<E>, pos: Int): E {
-        templates[f]?.let { r -> val k = deduce(r.x, r.given, a, pos); return if (r.self != null) method(k, r.self, a, pos) else invoke(k, null, a, pos) }
+        templates[f]?.let { r -> val k = if (r.x.size == 1) deduce(r.x[0], r.given, a, pos) else choose(r.x.mapNotNull { try { deduce(it, r.given, a, pos) } catch (e: Stop) { null } }.ifEmpty { listOf(deduce(r.x[0], r.given, a, pos)) }, a, pos, r.x[0].name); return if (r.self != null) method(k, r.self, a, pos) else invoke(k, null, a, pos) }
         if (f is FnE) {
             if (f.self != null) return f.self.let { s -> method(choose(f.fns, a, pos, f.fns[0].name, s.type.isConst), s, a, pos, f.virtual) }
             val k = choose(f.fns, a, pos, f.fns[0].name); if (k.cls != null && !k.static && !k.isCtor) throw Stop(pos, "${k.name} belongs to an object of ${k.cls!!.name}: write object.${k.name}(…)"); if (k.cls != null && !allowed(k.cls!!, k.access)) throw Stop(pos, "${k.name} is ${k.access.name.lowercase()} in ${k.cls!!.name}, so it cannot be used from here"); builtin(k, a, pos)?.let { return it }; return invoke(k, null, a, pos)
@@ -240,13 +244,13 @@ internal abstract class Expressions(chip: Chip, files: Files, problems: MutableL
     }
 
     /** Type::name: a constant, a variable or a function that belongs to a class. */
-    private fun inType(ty: Type, o: Tok): E { next(); val c = ty.cls ?: ty.en?.names ?: throw Stop(o.pos, "$ty has no :: names"); var n = name("::"); if (n.s == "operator") n = operatorName(); val s = c.scope[n.s]; if (s is EnumC || s is Var || s is Template) return known(s, n); if (c.field(n.s) != null || c.method(n.s) != null) { if (fn?.thisVar != null && self?.isA(c) == true) return field(base(Deref(thisE(n.pos), thisE(n.pos).type.of!!), c), c, n, false); c.method(n.s)?.let { return FnE(it, null, n.pos) } }; c.find(n.s)?.let { return known(it, n) }; throw Stop(n.pos, "${c.name} has nothing called ${n.s}") }
+    private fun inType(ty: Type, o: Tok): E { next(); val c = ty.cls ?: ty.en?.names ?: throw Stop(o.pos, "$ty has no :: names"); var n = name("::"); if (n.s == "operator") n = operatorName(); val s = c.scope[n.s]; if (s is EnumC || s is Var) return known(s, n); if (c.field(n.s) != null || c.method(n.s) != null) { if (fn?.thisVar != null && self?.isA(c) == true) return field(base(Deref(thisE(n.pos), thisE(n.pos).type.of!!), c), c, n, false); c.method(n.s)?.let { return fns(it, null, n.pos) } }; c.find(n.s)?.let { return known(it, n) }; throw Stop(n.pos, "${c.name} has nothing called ${n.s}") }
     fun known(s: Any, n: Tok): E = when (s) {
         is Var -> { if (s.global && s.pos > n.pos && fileOf(s.pos) == fileOf(n.pos) && s.file >= 0) throw Stop(n.pos, "${n.s} is only made on line ${lineOf(s.pos)}. Move that line above this one"); variable(s, n.pos) }
-        is List<*> -> { @Suppress("UNCHECKED_CAST") val l = s as List<Fn>; if (l[0].cls != null && fn?.thisVar != null) FnE(l, Deref(thisE(n.pos), thisE(n.pos).type.of!!), n.pos) else FnE(l, null, n.pos) }
+        is List<*> -> { @Suppress("UNCHECKED_CAST") val l = s as List<Fn>; fns(l, if (l[0].cls != null && fn?.thisVar != null) Deref(thisE(n.pos), thisE(n.pos).type.of!!) else null, n.pos) }
         is EnumC -> Num(s.type, s.value, n.pos)
         is OfObject -> { val c = s.cls; if (fn?.thisVar == null) { c.method(n.s)?.let { l -> if (l.any { it.static }) return FnE(l.filter { it.static }, null, n.pos) }; throw Stop(n.pos, "${n.s} belongs to an object of ${c.name}, and there is none here") }; val o = thisE(n.pos); field(Deref(o, o.type.of!!), o.type.of.cls!!, n, true) }
-        is Template -> { if (s.isClass) throw Stop(n.pos, "${n.s} needs types in < >"); TemplateE(s, if (isOp("<") && explicitArgs()) templateArgs() else emptyList(), if (fn?.thisVar != null && self?.find(n.s) === s) Deref(thisE(n.pos), thisE(n.pos).type.of!!) else null, n.pos) }
+        is Template -> throw Stop(n.pos, "${n.s} needs types in < >")
         is TypeName -> throw Stop(n.pos, "${n.s} is a type; a value is needed here"); is Space -> throw Stop(n.pos, "${n.s} is a group of names: write ${n.s}::name"); else -> throw unknown(n)
     }
     private fun explicitArgs(): Boolean { val s = p; return try { templateArgs(); isOp("(") } catch (e: Stop) { false } finally { p = s } }
