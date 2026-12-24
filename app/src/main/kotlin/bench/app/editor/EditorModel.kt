@@ -23,6 +23,9 @@ class Done(val id: Int, val command: String, val project: Project, val result: S
 /** What a dialog is asking for. */
 sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val old: Label? = null) : Prompt; data class Note(val at: Pt, val old: Directive? = null) : Prompt; data class Rename(val old: String) : Prompt; data object Sheet : Prompt; data class Keep(val part: PartId) : Prompt; data class Edit(val part: PartId, val key: String) : Prompt }
 
+/** The views of the one shared circuit. */
+enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard") }
+
 /** The state of one open project. Every change goes through [edit], so undo, autosave and net names can never be forgotten. */
 @Stable class EditorModel(val s: Services, start: Project, val recovered: Boolean = false) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -34,6 +37,7 @@ sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val o
     var selection by mutableStateOf<Set<Item>>(emptySet())
     var sheet by mutableStateOf(Sheet.ROOT); private set
     var tool by mutableStateOf<Tool>(Tool.Select); private set
+    var face by mutableStateOf(Face.SCHEMATIC)
     var prompt by mutableStateOf<Prompt?>(null)
     var adding by mutableStateOf(false) // tapping adds to the selection
     /** Corners of the wire being drawn. */
@@ -42,7 +46,7 @@ sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val o
     var message by mutableStateOf<String?>(null)
     /** Asks the canvas to bring something into view. */
     var lookAt by mutableStateOf<Box?>(null); var fitRequest by mutableIntStateOf(0)
-    val findings by derivedStateOf { Erc(s.library).check(project) }
+    val findings by derivedStateOf { Erc(s.library).check(project.drawn()) }
     val junctions by derivedStateOf { draw.junctions(project, sheet) }
 
     // ---- Editing ----
@@ -146,7 +150,7 @@ sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val o
             val watch = launch { while (true) { delay(250); progress = withContext(Dispatchers.IO) { s.client?.progress() }?.let { it / 1000f } } }
             try {
                 val t0 = System.nanoTime()
-                val r = s.queue.withLock { withContext(Dispatchers.IO) { s.simulator.simulate(p, c, sp) { i, n -> scope.launch { if (live) running = if (n > 1) "Run $i of $n" else "Simulating" }; !stopped } } }
+                val r = s.queue.withLock { withContext(Dispatchers.IO) { s.simulator.simulate(p.drawn(), c, sp) { i, n -> scope.launch { if (live) running = if (n > 1) "Run $i of $n" else "Simulating" }; !stopped } } }
                 val d = Done(++count, c, p.withNets(s.library), r, (System.nanoTime() - t0) / 1e9)
                 if (stopped && !r.ok) { message = "Stopped"; return@launch }
                 problems = r.problems
@@ -167,7 +171,7 @@ sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val o
         follower = scope.launch { following = true
             try { while (running == null) { val p = project; val old = latest ?: break; if (!old.stale(p) || findings.any { it.error }) break
                 val t0 = System.nanoTime(); val limit = launch { delay(10_000); withContext(Dispatchers.IO) { s.client?.stop() }; message = "This position takes long to work out. Press Run to wait for it." }
-                val r = try { s.queue.withLock { withContext(Dispatchers.IO) { s.simulator.simulate(p, old.command) } } } finally { limit.cancel() }
+                val r = try { s.queue.withLock { withContext(Dispatchers.IO) { s.simulator.simulate(p.drawn(), old.command) } } } finally { limit.cancel() }
                 if (running != null) break // Run was pressed meanwhile; its result is the one to keep
                 problems = r.problems; if (!r.ok) break
                 val d = Done(old.id, old.command, p.withNets(s.library), r, (System.nanoTime() - t0) / 1e9); done[done.lastIndex] = d; if (readings === old) readings = d; if (d.seconds > QUICK) break

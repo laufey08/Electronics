@@ -11,6 +11,9 @@ class Drawn(val thing: Thing, val pieces: List<Piece>)
 
 fun boardPiece(b: Board) = Piece("board-${b.type}-${b.splitRails && b.type == BoardType.FULL}", M4.move(b.x * PITCH, 0f, b.y * PITCH)) { board(b.copy(x = 0, y = 0)) }
 
+/** The table top. Far wider than the camera can see. */
+fun table(rgb: Int) = Piece("table-$rgb") { paint(rgb, 0.85f); val r = 9000f; face(V3(-r, 0f, r), V3(r, 0f, r), V3(r, 0f, -r), V3(-r, 0f, -r)) }
+
 /** Turns the project into meshes and places. Nothing here knows about the graphics library. */
 class Scene(private val project: Project, private val lib: PartSource) {
     private val placer = Placer(project, lib); private val layout = project.breadboard
@@ -19,10 +22,15 @@ class Scene(private val project: Project, private val lib: PartSource) {
     fun parts(live: (PartId) -> Map<String, Float> = { emptyMap() }) = layout.parts.mapNotNull { part(it, live(it.part)) }
     fun path(j: Jumper): List<V3>? { return hang(placer.end(j.a) ?: return null, placer.end(j.b) ?: return null, j.id) }
     fun wires() = layout.jumpers.mapNotNull { j -> path(j)?.let { Drawn(Thing.OfWire(j.id), listOf(wire(it, j.color))) } }
+    /** The corners of everything, for a camera that shows it all. */
+    fun extent(): Pair<V3, V3> { if (layout.boards.isEmpty() && layout.parts.isEmpty()) return V3(0f, 0f, 0f) to V3(160f, 10f, 55f); var y = 14f; val x = ArrayList<Float>(); val z = ArrayList<Float>()
+        for (d in layout.boards) { x += (d.x + d.type.left) * PITCH; x += (d.x + d.type.right) * PITCH; z += (d.y + d.type.back) * PITCH; z += (d.y + d.type.front) * PITCH }
+        for (p in layout.parts) { val s = project.circuit.parts[p.part]?.let(placer::shape)?.takeIf { it.legs is Free } ?: continue; val (w, d) = if (p.rot % 2 == 0) s.size.x to s.size.z else s.size.z to s.size.x; y = max(y, s.size.y); x += p.x * PITCH - w / 2; x += p.x * PITCH + w / 2; z += p.y * PITCH - d / 2; z += p.y * PITCH + d / 2 }
+        return V3(x.min(), 0f, z.min()) to V3(x.max(), y, z.max()) }
     fun all() = boards() + parts() + wires()
 }
 fun wire(path: List<V3>, colour: Int): Piece = Piece("wire-$colour-" + path.first().let { "${it.x},${it.y},${it.z}" } + path.last().let { "-${it.x},${it.y},${it.z}" } + "-${path[path.size / 2].hashCode()}") {
-    val n = path.size; tin(); tube(listOf(path[0] - V3(0f, 3f, 0f), path[1] + V3(0f, 0.2f, 0f)), 0.32f); tube(listOf(path[n - 1] - V3(0f, 3f, 0f), path[n - 2] + V3(0f, 0.2f, 0f)), 0.32f); plastic(WIRES[colour.mod(WIRES.size)].second, 0.38f); tube(path.subList(1, n - 1).let { listOf(it.first() - V3(0f, 1f, 0f)) + it + (it.last() - V3(0f, 1f, 0f)) }, 0.72f, 10) }
+    val n = path.size; tin(); tube(listOf(path[0] - V3(0f, 3f, 0f), path[1] + V3(0f, 0.2f, 0f)), 0.32f); tube(listOf(path[n - 1] - V3(0f, 3f, 0f), path[n - 2] + V3(0f, 0.2f, 0f)), 0.32f); plastic(WIRES[colour.mod(WIRES.size)].second, 0.38f); tube(path.subList(1, n - 1).let { listOf(it.first() - V3(0f, 1f, 0f)) + it + (it.last() - V3(0f, 1f, 0f)) }, 0.62f, 10) }
 
 private fun Mesher.board(b: Board) {
     val t = b.type; val p = PITCH; val ivory = 0xEFEDE4; val rough = 0.55f; val x0 = t.left * p + 0.06f; val x1 = t.right * p - 0.06f; val z0 = t.back * p; val z1 = t.front * p; val e = 0.5f

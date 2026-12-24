@@ -134,6 +134,8 @@ fun Board.strip(h: Hole): String? {
 /** Marks the terminals of a part that lies on the table: they act as holes of their own, so wires can go to them. */
 const val ON_TABLE = "@"
 fun PartId.post(pad: String) = Hole(ON_TABLE + v, pad, 0)
+/** Without these parts, and without the wires that went to their terminals. */
+fun BreadboardLayout.without(gone: Set<PartId>): BreadboardLayout { val posts = gone.mapTo(HashSet()) { ON_TABLE + it.v }; return copy(parts = parts.filter { it.part !in gone }, jumpers = jumpers.filter { it.a.board !in posts && it.b.board !in posts }) }
 
 /** The package a part has on the bench. A part without one, such as an ideal source, gets its terminals in order. */
 fun PartDefinition.physical(part: Part): PackageMap = packages.firstOrNull { it.id == part.pkg } ?: packages.firstOrNull() ?: PackageMap("BLOCK", terminals.mapIndexed { i, t -> "${i + 1}" to t }.toMap())
@@ -151,4 +153,20 @@ fun BreadboardLayout.physicalNets(circuit: Circuit, lib: PartSource): Netlist {
     }
     return Netlist(uf.groups().mapNotNull { g -> g.filterIsInstance<PinRef>().toSet().ifEmpty { null } }
         .sortedBy { s -> s.minOf { it.part.v + it.terminal.v } }.mapIndexed { i, s -> "b%03d".format(i + 1) to s }.toMap())
+}
+
+/** The project as the schematic sees it: without parts that so far exist only on the breadboard. */
+fun Project.drawn(): Project { val sym = schematic.symbols.mapTo(HashSet()) { it.part }; val only = breadboard.parts.mapTo(HashSet()) { it.part } - sym; return if (only.isEmpty()) this else copy(circuit = circuit.copy(parts = circuit.parts - only)) }
+
+/**
+ * The project as it is really wired on the breadboard: only what is plugged in, joined by strips and jumpers.
+ * Nets are called as in the schematic when they share most pins with one there, so the same point has the same name in both views.
+ */
+fun Project.built(lib: PartSource): Project {
+    val placed = breadboard.parts.mapTo(HashSet()) { it.part }; val real = breadboard.physicalNets(circuit, lib); val plan = circuit.nets.values.filter { it.sheet == Sheet.ROOT }
+    val shared = real.nets.flatMap { (r, pins) -> plan.mapNotNull { n -> val k = n.pins.count { it in pins }; if (k == 0) null else Triple(r, n.name, k) } }.sortedWith(compareByDescending<Triple<String, String, Int>> { it.third }.thenBy { it.second }.thenBy { it.first })
+    val name = HashMap<String, String>(); val used = HashSet<String>(); for ((r, n, _) in shared) if (r !in name && used.add(n.lowercase())) name[r] = n
+    for (r in real.nets.keys) if (r !in name) name[r] = generateSequence(r) { it + "x" }.first { used.add(it) }
+    val nets = real.nets.entries.associate { (r, pins) -> val n = name.getValue(r); val id = NetId("${Sheet.ROOT.v}/$n"); id to Net(id, n, Sheet.ROOT, pins) }
+    return copy(circuit = circuit.copy(parts = circuit.parts.filterKeys { it in placed }, nets = nets))
 }

@@ -19,6 +19,8 @@ class PlaceTest {
         assertNotNull(bench(Triple("U1", "NE555", "DIP-8")).spot("U1", 6.5f, 9f).warn, "beside the groove opposite pins share a strip")
     }
 
+    @Test fun `a chip dropped a little off the groove still bridges it`() { for (z in listOf(3.6f, 4.4f, 6.6f, 7.4f)) { val s = bench(Triple("U1", "NE555", "DIP-8")).spot("U1", 6.5f, z); assertTrue(s.ok); assertNull(s.warn, "at $z") } }
+
     @Test fun `a part turned any way can be put down and is drawn where its pins are`() {
         for (r in 0..3) { val p = bench(Triple("U1", "NE555", "DIP-8")).let { q -> if (r % 2 == 0) q.put("U1", 10f, 5.5f, r) else q.put("U1", 10f, 9f, r) }; val b = p.breadboard.parts[0]; val m = Placer(p, lib).pose(b); val legs = shapeOf(lib["NE555"], p.circuit.parts.getValue(PartId("U1"))).legs as Fixed; val bench = Bench(p.breadboard)
             legs.pins.forEachIndexed { i, c -> val want = bench.cell(b.leads.getValue("${i + 1}"))!!.mm(TOP); assertTrue((m.point(c.mm()) - want).length < 0.01f, "rot $r pin ${i + 1}") } }
@@ -43,6 +45,19 @@ class PlaceTest {
         assertTrue(n.nets.values.any { it == setOf(PinRef(PartId("T1"), TerminalId("P1")), PinRef(PartId("R1"), TerminalId("1"))) }, "$n"); assertEquals(1, Scene(p, lib).wires().size)
         java.io.ByteArrayOutputStream().let { o -> ProjectFile.write(p, o); assertEquals(p.breadboard, ProjectFile.read(o.toByteArray().inputStream()).breadboard) }
     }
+
+    @Test fun `picking a part up and putting it back changes nothing`() {
+        for ((d, pkg) in listOf("NE555" to null, "resistor" to null, "2N3904" to null, "transformer" to null)) for (r in 0..3) { val on = d != "transformer"; val p = bench(Triple("A", d, pkg)).put("A", if (on) 12f else 10f, if (!on) 34f else if (d == "NE555" && r % 2 == 0) 5.5f else 9f, r)
+            val b = p.breadboard.parts.single(); val pl = Placer(p, lib); val at = pl.where(b); assertEquals(r, at.rot, "$d turned $r"); assertEquals(b, pl.find(p.circuit.parts.getValue(PartId("A")), at.x, at.z, at.rot, keep = at.leads)!!.part, "$d turned $r") } }
+
+    @Test fun `what is wired is simulated under the names of the schematic`() {
+        val ed = BoardEditor(lib); var p = bench(Triple("R1", "resistor", null), Triple("R2", "resistor", null), Triple("R3", "resistor", null)); fun pin(r: String, t: String) = PinRef(PartId(r), TerminalId(t))
+        fun net(n: String, vararg q: PinRef) = NetId("root/$n") to Net(NetId("root/$n"), n, Sheet.ROOT, q.toSet())
+        val (a, b) = lib.find(PartDefId("resistor"))!!.terminals.map { it.v }
+        p = p.copy(circuit = p.circuit.copy(nets = mapOf(net("in", pin("R1", a)), net("out", pin("R1", b), pin("R2", a)), net("0", pin("R2", b), pin("R3", b)))))
+        p = p.put("R1", 5f, 9f).put("R2", 12f, 9f); val e = p.breadboard.parts; p = ed.wire(p, e[0].leads.values.last().copy(row = "a"), e[1].leads.values.first().copy(row = "a"), 2)!!; val real = p.built(lib)
+        assertEquals(setOf("in", "out", "0"), real.circuit.nets.values.map { it.name }.toSet()); assertEquals(setOf(pin("R1", b), pin("R2", a)), real.circuit.nets.values.first { it.name == "out" }.pins); assertEquals(2, real.circuit.parts.size, "R3 is not plugged in")
+        assertEquals(setOf(PartId("R3")), p.drawn().circuit.parts.keys, "none of them is drawn, and only R3 is not on the board") }
 
     @Test fun `boards join edge to edge and never overlap`() { val a = Board("a", BoardType.FULL, 0, 0); val n = snapBoard(Board("b", BoardType.FULL, 66, 1), listOf(a))!!; assertEquals(65 to 0, n.x to n.y); val f = snapBoard(Board("b", BoardType.HALF, 1, 20), listOf(a))!!; assertEquals(0 to 22, f.x to f.y); assertNull(snapBoard(Board("b", BoardType.HALF, 30, 9), listOf(a))) }
 

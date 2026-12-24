@@ -27,8 +27,12 @@ class BoardEditor(private val lib: PartSource) {
         val id = PartId(fresh("b", p.circuit.parts.keys.mapTo(HashSet()) { it.v })); val part = Part(id, fresh(d.prefix, refs), def, values = values); return p.copy(circuit = p.circuit.copy(parts = p.circuit.parts + (id to part))) to id }
     fun place(p: Project, s: Spot): Project { require(s.ok); return p.bb { l -> l.copy(parts = l.parts.filter { it.part != s.part.part } + s.part) } }
     /** Takes a part off the breadboard. It stays in the project when the schematic has it. */
-    fun lift(p: Project, id: PartId): Project { val q = p.bb { l -> l.copy(parts = l.parts.filter { it.part != id }, jumpers = l.jumpers.filter { ON_TABLE + id.v != it.a.board && ON_TABLE + id.v != it.b.board }) }
+    fun lift(p: Project, id: PartId): Project { val q = p.bb { it.without(setOf(id)) }
         return if (p.schematic.symbols.any { it.part == id }) q else q.copy(circuit = q.circuit.copy(parts = q.circuit.parts - id)) }
+
+    /** Another package has other pins: the part is put down again in the same place, or comes off when it no longer fits. */
+    fun repack(p: Project, id: PartId, pkg: String): Project { val part = p.circuit.parts.getValue(id).copy(pkg = pkg); val q = p.copy(circuit = p.circuit.copy(parts = p.circuit.parts + (id to part))); val b = p.breadboard.parts.firstOrNull { it.part == id } ?: return q; val at = Placer(p, lib).where(b)
+        val s = Placer(q, lib).find(part, at.x, at.z, at.rot) ?: return q; return if (s.ok) q.bb { l -> l.without(setOf(id)).let { it.copy(parts = it.parts + s.part) } } else q.bb { it.without(setOf(id)) } }
 
     /** Lays a wire. Null when both ends are the same hole or one is taken. */
     fun wire(p: Project, a: Hole, b: Hole, colour: Int): Project? { val used = p.breadboard.jumpers.flatMapTo(HashSet()) { listOf(it.a, it.b) } + p.breadboard.parts.flatMap { it.leads.values }; if (a == b || listOf(a, b).any { !it.board.startsWith(ON_TABLE) && it in used }) return null

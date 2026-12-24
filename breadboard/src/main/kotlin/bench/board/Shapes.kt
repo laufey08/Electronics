@@ -162,6 +162,23 @@ private fun squareCap() = Shape(Bent(2, 3), V3(6f, 5f, 6f)) { listOf(Piece("trim
 private fun photo() = standing("bpw", 5.08f, V3(5.4f, 4.6f, 4.3f), 2, 5) { listOf(Piece("bpw") { paint(0xDFE3E6, 0.1f, 0f, 255); box(5.4f, 0f, 3.2f, 4.3f, 0.2f); plastic(0x15161A, 0.15f); box(2.9f, 3.2f, 3.23f, 2.9f) }) }
 private fun irEye() = Shape(inline(3), V3(6f, 10f, 5f), V3(PITCH, 0f, 0f)) { listOf(Piece("vs1838") { pins(List(3) { Cell(it, 0) }, 3f); plastic(0x2B2C30, 0.3f); box(5.8f, 2.8f, 9.6f, 3.6f, 0.3f, x = PITCH); at(M4.move(PITCH, 6.6f, 1.6f) * M4.turnX(PI_F / 2)) { lathe(2.2f to 0f, 2.1f to 0.8f, 1.5f to 1.6f, 0.8f to 2f, 0f to 2.1f) } }) }
 
+private val oneShot = SOURCES - "vsource" + "bi"
+private fun isSource(d: PartDefinition) = d.id.v in SOURCES || d.id.v == "isource" || d.id.v == "bi"
+/** Ideal sources are what stands on the bench: a power supply, or a generator for anything that changes with time. Red is plus. */
+private fun console(def: PartDefinition): Shape { val wave = def.id.v in oneShot; val w = 58f; val posts = listOf(V3(-9f, 15f, 17f), V3(9f, 15f, 17f))
+    return Shape(Free(posts), V3(w, 32f, 46f)) { val v = text("value").orEmpty(); val unit = if (def.id.v == "isource" || def.id.v == "bi") "A" else "V"
+        // "SINE(0 5 1k)" and "PULSE(0 5 0 1n 1n 1m 2m)" carry their size and speed inside.
+        val call = Regex("(?i)^\\s*(sin|sine|pulse|exp|sffm|am|pwl)\\s*\\(([^)]*)").find(v); val a = call?.groupValues?.get(2)?.trim()?.split(Regex("[\\s,]+"))?.map { Units.parse(it)?.value }; val kind = call?.groupValues?.get(1)?.lowercase(); val moving = wave || call != null
+        val high = if (call != null) a!!.getOrNull(1).takeIf { kind != "pwl" } else Units.parse(v)?.value; val f = when { kind == "sin" || kind == "sine" -> a!!.getOrNull(2); kind == "pulse" -> a!!.getOrNull(6)?.takeIf { it > 0 }?.let { 1 / it }; wave -> number("freq") ?: number("fc") ?: number("period")?.takeIf { it > 0 }?.let { 1 / it }; else -> null }
+        val t = high?.let { Units.format(it, unit) } ?: "wave"; val u = f?.let { Units.format(it, "Hz") } ?: if (moving) kind ?: def.name.substringBefore(' ').lowercase() else "DC"
+        listOf(Piece("console-$moving-$t-$u") { val h = w / 2; fun prof(x: Float) = listOf(V3(x, 0f, 22f), V3(x, 11f, 22f), V3(x, 12f, 11f), V3(x, 30f, -13f), V3(x, 30f, -22f), V3(x, 0f, -22f))
+            val l = prof(-h); val r = prof(h)
+            plastic(if (moving) 0x2F5D73 else 0x4A5158, 0.5f); for (k in 0 until 5) if (k != 2) face(l[k], r[k], r[k + 1], l[k + 1]); plastic(0xD9DCDD, 0.5f); face(l[2], r[2], r[3], l[3]); plastic(0x2C3136, 0.5f); face(r[0], r[5], r[3], r[2]); face(r[0], r[2], r[1]); face(r[5], r[4], r[3]); face(l[0], l[3], l[5]); face(l[0], l[2], l[3]); face(l[0], l[1], l[2]); face(l[5], l[3], l[4])
+            for (x in listOf(-22f, 22f)) for (z in listOf(-17f, 17f)) { plastic(0x18191B); at(x, 0f, z) { cylinder(2f, -0.5f, 0.5f, 0f, 10) } }
+            // The sloping front faces the person at the bench.
+            at(M4.move(0f, 21f, -1f) * M4.turnX(atan2(18f, 24f))) { plastic(0x10261F, 0.15f); box(34f, 0f, 0.4f, 17f, 0.2f, x = -9f); plastic(0x7CF0B0, 0.6f); text(t, 6.4f, -9f, 0.42f, -3.4f, 31f); text(u, 4f, -9f, 0.42f, 4.6f, 30f); plastic(0x2C3136); at(18f, 0f, -5f) { cylinder(4.4f, 0f, 5f, 0.6f, 24); plastic(WHITE); box(0.7f, 5f, 5.03f, 3f, z = -2.2f) }; plastic(0x2C3136); at(18f, 0f, 6f) { cylinder(3.2f, 0f, 4f, 0.5f, 24); plastic(WHITE); box(0.6f, 4f, 4.03f, 2.2f, z = -1.5f) } }
+            for ((i, p) in posts.withIndex()) { plastic(if (i == 0) 0xC9281F else 0x1B1C1F, 0.35f); at(p.x, 11f, p.z) { lathe(3.4f to 0f, 3.4f to 1f, 2.6f to 1.4f, 2.6f to 2.6f, 0f to 2.6f) }; post(p, 13f); plastic(WHITE); text(if (i == 0) "+" else "-", 3.4f, p.x + if (i == 0) -7f else 7f, 11.65f, p.z) } }) } }
+
 /** Anything without a body of its own, such as an ideal block: a plain labelled module. */
 private fun block(n: Int): Shape { val even = n + n % 2; val pins = if (n <= 3) List(n) { Cell(it, 0) } else dipPins(even, 3).let { p -> List(n) { p[it] } }
     if (n > 40) return Shape(Free(List(n) { V3((it % (n / 2 + 1) - n / 4f) * PITCH, 4f, if (it <= n / 2) 8f else -8f) }), V3(n / 2 * PITCH + 4, 5f, 20f)) { listOf(Piece("bigblock$n-$label") { plastic(0x40464F); box(n / 2 * PITCH + 4, 0f, 3f, 20f, 0.4f); plastic(WHITE); text(label, 4f, 0f, 3.02f) ; for (p in (shapeOf(def, part).legs as Free).posts) post(p) }) }
@@ -171,7 +188,7 @@ private fun block(n: Int): Shape { val even = n + n % 2; val pins = if (n <= 3) 
 private val dipName = Regex("DIP-(\\d+)(N|W)?"); private val smallOutline = Regex("(SO|TSSOP|SSOP|MSOP|QFN|LQFP|TQFP|DFN|TO-263|TO-252|SMA|SMB|SMC|SOD|LED-5050|SMD|MELF|\\d{4}$).*")
 private val memory = java.util.concurrent.ConcurrentHashMap<String, Shape>()
 /** The body for a package. Sizes come from the usual package outlines, so the pins land exactly on the hole grid where real ones do. */
-fun shapeOf(def: PartDefinition, part: Part): Shape { val k = def.physical(part); return memory.getOrPut("${k.id}/${k.pads.size}/${if (k.id == "DISC-5.08" || k.id.startsWith("BOX")) def.id.v else ""}") { extra(k.id, k.pads.size) ?: make(k.id, k.pads.size, def) } }
+fun shapeOf(def: PartDefinition, part: Part): Shape { val k = def.physical(part); return memory.getOrPut("${k.id}/${k.pads.size}/${if (k.id == "DISC-5.08" || k.id.startsWith("BOX")) def.id.v else if (isSource(def)) "source${def.id.v}" else ""}") { (if (k.id == "BLOCK" && isSource(def)) console(def) else null) ?: extra(k.id, k.pads.size) ?: make(k.id, k.pads.size, def) } }
 
 private fun make(id: String, n: Int, def: PartDefinition): Shape {
     fun state(on: String): (Look) -> Float = { if (it.text("state") == on) 1f else -1f }

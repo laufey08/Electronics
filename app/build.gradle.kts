@@ -66,7 +66,7 @@ val copyLicences by tasks.registering(Copy::class) { into(layout.buildDirectory.
 tasks.named("preBuild") { dependsOn(copyEngine, copyLicences) }
 
 dependencies {
-    implementation(project(":schematic"))
+    implementation(project(":schematic")); implementation(project(":breadboard")); implementation(libs.filament)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui); implementation(libs.compose.foundation)
     implementation(libs.activity.compose); implementation(libs.lifecycle.viewmodel.compose); implementation(libs.coroutines.android)

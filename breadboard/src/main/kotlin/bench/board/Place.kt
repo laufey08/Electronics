@@ -17,9 +17,10 @@ class Placer(private val project: Project, private val lib: PartSource) {
     /** Holes under stiff bodies, which nothing else can reach. */
     private fun hidden(except: PartId?): Set<Cell> = layout.parts.filter { it.part != except }.flatMapTo(HashSet()) { b -> covered(b) }
     private fun covered(b: BbPart): List<Cell> { val s = circuit.parts[b.part]?.let(::shape) ?: return emptyList(); val l = s.legs as? Fixed ?: return emptyList(); val cells = b.leads.values.map { bench.cell(it) ?: return emptyList() }; val r = rotation(l, cells); return s.hides.map { (it - l.pins[0]).turned(r) + cells[0] } }
-    private val every by lazy { hidden(null) }
+    internal val every by lazy { hidden(null) }
 
-    fun find(part: Part, x: Float, z: Float, rot: Int, reach: Int = 2): Spot? {
+    /** [keep] is how far apart the bent leads already are, so that moving a part does not straighten them. */
+    fun find(part: Part, x: Float, z: Float, rot: Int, reach: Int = 2, keep: Cell? = null): Spot? {
         val def = lib.of(circuit, part) ?: return null; val s = shapeOf(def, part); val names = pads(def.physical(part)); val taken = bench.used.filterValues { it != part.id.v }.keys; val hidden = hidden(part.id)
         fun offset(c: V3): Pair<Float, Float> { val q = M4.turnY(rot * PI_F / 2).point(c); return q.x / PITCH to q.z / PITCH }
         when (val l = s.legs) {
@@ -29,15 +30,17 @@ class Placer(private val project: Project, private val lib: PartSource) {
                 val other = layout.parts.firstOrNull { o -> o.part != part.id && o.leads.values.firstOrNull()?.board?.startsWith(ON_TABLE) == true && circuit.parts[o.part]?.let(::shape)?.size?.let { q -> val (ow, od) = if (o.rot % 2 == 0) q.x to q.z else q.z to q.x; hits(o.x.toFloat(), o.y.toFloat(), ow / 2 / PITCH, od / 2 / PITCH) } == true }
                 return Spot(b, if (on) "This part is too big for the breadboard. Put it beside the board and run wires to it" else other?.let { "${circuit.parts[it.part]?.refDes} is in the way" }) }
             is Fixed -> { val (ox, oz) = offset(s.centre); return search(part, names, x - ox, z - oz, reach, taken, hidden) { c -> l.pins.map { (it - l.pins[0]).turned(rot) + c } to s.hides.map { (it - l.pins[0]).turned(rot) + c } } }
-            is Bent -> { val e = Cell(l.span, 0).turned(rot); return search(part, names, x - e.x / 2f, z - e.z / 2f, reach, taken, hidden) { c -> listOf(c, c + e) to emptyList() } }
+            is Bent -> { val e = keep ?: Cell(l.span, 0).turned(rot); return search(part, names, x - e.x / 2f, z - e.z / 2f, reach, taken, hidden) { c -> listOf(c, c + e) to emptyList() } }
         }
     }
     private fun search(part: Part, names: List<String>, x: Float, z: Float, reach: Int, taken: Set<Hole>, hidden: Set<Cell>, at: (Cell) -> Pair<List<Cell>, List<Cell>>): Spot {
         val near = Cell(x.roundToInt(), z.roundToInt()); var best: List<Hole>? = null; var far = Float.MAX_VALUE; var why = "Every pin needs a hole of the breadboard"
         val takenCells = taken.mapNotNullTo(HashSet()) { bench.cell(it) }
-        for (dx in -reach..reach) for (dz in -reach..reach) { val c = near + Cell(dx, dz); val d = hypot(c.x - x, c.z - z); if (d >= far) continue
+        for (dx in -reach..reach) for (dz in -reach..reach) { val c = near + Cell(dx, dz); var d = hypot(c.x - x, c.z - z); if (d >= far) continue
             val (pins, body) = at(c); val holes = pins.map { bench.hole(it) }; if (holes.any { it == null }) continue
             if (holes.any { it in taken } || pins.any { it in hidden } || body.any { it in takenCells || it in hidden }) { why = "Something is already plugged in here"; continue }
+            // A chip dropped a little off the groove is meant to bridge it.
+            if (holes.size > 3 && shorted(part, names.zip(holes.filterNotNull()).toMap()) != null) d += 9f; if (d >= far) continue
             best = holes.filterNotNull(); far = d }
         // With no room the ghost still follows the finger, so it is clear what is being refused.
         val holes = best ?: return Spot(BbPart(part.id, emptyMap(), near.x, near.z), why)
@@ -47,6 +50,13 @@ class Placer(private val project: Project, private val lib: PartSource) {
     fun shorted(part: Part, leads: Map<String, Hole>): String? { val map = lib.of(circuit, part)?.physical(part)?.pads ?: return null
         val same = leads.entries.filter { map[it.key] != null }.groupBy { bench.strip(it.value) }.filter { (k, v) -> k != null && v.map { map[it.key] }.distinct().size > 1 }.values.firstOrNull() ?: return null
         val t = same.map { map[it.key]!!.v }.distinct(); return "The breadboard joins ${part.refDes}'s pins ${t.take(3).joinToString(" and ")} here, because they are in the same strip" }
+
+    /** Where a placed part is: its middle in holes, its quarter turns, and how far apart its bent leads are. */
+    fun where(b: BbPart): At { val s = circuit.parts[b.part]?.let(::shape); val m = pose(b).point(if (s?.legs is Fixed) V3(s.centre.x, 0f, s.centre.z) else V3(0f, 0f, 0f)); val c = b.leads.values.mapNotNull { bench.cell(it) }
+        val l = s?.legs; val e = if (l is Bent && c.size == 2) c[1] - c[0] else null; val rot = when { l is Fixed && c.size == b.leads.size -> rotation(l, c); e != null -> (atan2(e.z.toFloat(), e.x.toFloat()) / (PI_F / 2)).roundToInt().mod(4); else -> b.rot }; return At(m.x / PITCH, m.z / PITCH, rot, e) }
+    class At(val x: Float, val z: Float, val rot: Int, val leads: Cell?)
+    /** The terminals of everything that lies on the table. */
+    fun posts(): List<Pair<Hole, V3>> = layout.parts.flatMap { b -> if (b.leads.values.firstOrNull()?.board?.startsWith(ON_TABLE) != true) emptyList() else b.leads.values.mapNotNull { h -> postAt(b, h)?.let { h to it } } }
 
     /** Moves one lead of a part with bendable leads, or gives the reason why not. */
     fun bend(b: BbPart, pad: String, to: Hole): Spot { val part = circuit.parts.getValue(b.part); val l = shape(part)?.legs as? Bent ?: return Spot(b, "These pins are stiff. Move the whole part instead"); val c = bench.cell(to)
@@ -79,7 +89,7 @@ val WIRES = listOf("Black" to 0x1D1E21, "Red" to 0xD0231C, "Yellow" to 0xF0C21B,
 /** How a wire hangs: up out of the hole, over, and down again. Long wires rise higher and lean a little to one side, each its own way, so that they can be told apart. */
 fun hang(a: V3, b: V3, id: String): List<V3> {
     val flat = V3(b.x - a.x, 0f, b.z - a.z); val l = flat.length; val h = id.hashCode(); val lean = ((h and 255) / 127.5f - 1f) * min(l * 0.09f, 7f); val vary = 1f + (h shr 8 and 255) / 255f * 0.35f
-    val up = (4.5f + l * 0.2f).coerceAtMost(30f) * vary; val side = if (l < 0.1f) V3(1f, 0f, 0f) else V3(-flat.z / l, 0f, flat.x / l); val top = max(a.y, b.y)
+    val up = (2.4f + l * 0.17f).coerceAtMost(30f) * vary; val side = if (l < 0.1f) V3(1f, 0f, 0f) else V3(-flat.z / l, 0f, flat.x / l); val top = max(a.y, b.y)
     val p = V3(a.x, a.y + 2.2f, a.z); val q = V3(b.x, b.y + 2.2f, b.z); fun c(from: V3, k: Float) = V3(from.x + flat.x * k, top + up * 1.33f, from.z + flat.z * k) + side * (lean * 1.33f)
     val c1 = c(p, 0.12f); val c2 = c(q, -0.12f); val n = (8 + l / 8).toInt().coerceIn(10, 26)
     return listOf(a) + (0..n).map { i -> val t = i / n.toFloat(); val u = 1 - t; p * (u * u * u) + c1 * (3 * u * u * t) + c2 * (3 * u * t * t) + q * (t * t * t) } + b

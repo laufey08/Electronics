@@ -296,7 +296,7 @@ class Editor(private val lib: PartSource) {
     fun delete(p: Project, sel: Set<Item>): Project {
         val gone = sel.filterIsInstance<Item.Sym>().mapTo(HashSet()) { it.part }
         val ports = p.schematic.labels.filter { Item.L(it.id) in sel && it.kind == LabelKind.PORT }.map { it.sheet }.toSet()
-        val q = p.copy(circuit = p.circuit.copy(parts = p.circuit.parts - gone), breadboard = p.breadboard.copy(parts = p.breadboard.parts.filter { it.part !in gone }), pcb = p.pcb.copy(parts = p.pcb.parts.filter { it.part !in gone }), firmware = p.firmware.filter { it.part !in gone })
+        val q = p.copy(circuit = p.circuit.copy(parts = p.circuit.parts - gone), breadboard = p.breadboard.without(gone), pcb = p.pcb.copy(parts = p.pcb.parts.filter { it.part !in gone }), firmware = p.firmware.filter { it.part !in gone })
             .sch { copy(symbols = symbols.filter { it.part !in gone }, wires = wires.filter { Item.W(it.id) !in sel }, labels = labels.filter { Item.L(it.id) !in sel }, directives = directives.filter { Item.D(it.id) !in sel }, buses = buses.filter { Item.B(it.id) !in sel }) }
         return ports.fold(p.circuit.sheets.keys.fold(q, ::tidy), ::syncPorts)
     }
