@@ -150,7 +150,7 @@ sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val o
                 val d = Done(++count, c, p.withNets(s.library), r, (System.nanoTime() - t0) / 1e9)
                 if (stopped && !r.ok) { message = "Stopped"; return@launch }
                 problems = r.problems
-                if (r.ok) { done += d; while (done.size > 6) done.removeAt(0); if (r.runs[0].plots.any { it.kind == "op" }) { readings = d; showResults = false; message = "Voltages and currents are shown on the schematic" } else { if (tool == Tool.Select) tool = Tool.Probe; wave.accept(d, suggestions(d)) } }
+                if (r.ok) { done += d; while (done.size > 6) done.removeAt(0); if (r.runs[0].plots.any { it.kind == "op" }) { readings = d; showResults = false; message = "Voltages and currents are shown on the schematic" } else { if (tool == Tool.Select) tool = Tool.Probe; val named = suggestions(d); wave.accept(d, named.ifEmpty { busiest(d) }, named.isEmpty()) } }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { problems = listOf(Problem("The simulation could not be started", null, e.message ?: e.toString())) }
             finally { live = false; watch.cancel(); running = null; progress = null }
         }
@@ -175,6 +175,8 @@ sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val o
     }
     fun stop() { if (running == null) return; stopped = true; s.scope.launch(Dispatchers.IO) { s.client?.stop() } }
 
+    /** With no name to go by, the points where most parts meet: an empty graph helps nobody. */
+    private fun busiest(d: Done) = d.project.circuit.nets.values.filter { it.sheet == Sheet.ROOT && it.name != GROUND && it.pins.size > 1 }.sortedByDescending { it.pins.size }.take(3).map { "V(${it.name})" }.sorted()
     /** Traces worth showing first: what the example suggests, else the named nets. */
     private fun suggestions(d: Done): List<String> { val ex = Examples.all.firstOrNull { it.title == d.project.name }?.traces; val plot = d.result.runs[0].plots.firstOrNull { it.sweep != null } ?: return emptyList(); val sig = Signals(d.project, s.library, plot)
         val names = ex ?: d.project.schematic.labels.filter { it.sheet == Sheet.ROOT && it.kind == LabelKind.NET }.map { "V(${it.name})" }.distinct().take(4)

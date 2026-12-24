@@ -3,6 +3,7 @@ package bench.app
 import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -53,11 +54,17 @@ class ScreensTest {
         w(-20, -12, 20, -12); put("resistor", -10, -11); put("led_blue", 0, -12); put("capacitor", 10, -13, 1)
         put("inductor", -10, 0, 3); put("resistor", 6, 0); w(-20, 0, 20, 0); w(-20, 12, 20, 12); put("74HC00", 0, 13)
         show(Look(ThemeChoice.DARK, haptics = false)) { EditorScreen(EditorModel(s, p.withNets(s.library))) {} }; shot("overlaps") }
-    @Test fun resultsPlaces() { val m = example("filter"); m.go(); show { EditorScreen(m) {} }; fun to(name: String) { rule.onNodeWithContentDescription("Move the results").performClick(); rule.onNodeWithText(name).performClick(); rule.waitForIdle() }
+    @Test fun resultsPlaces() { runBlocking { s.settings.setResultsPlace(Place()) }; val m = example("filter"); m.go(); show { EditorScreen(m) {} }; fun to(name: String) { rule.onNodeWithContentDescription("Move the results").performClick(); rule.onNodeWithText(name).performClick(); rule.waitForIdle() }
         to("On the right"); shot("results-right"); to("On the left"); shot("results-left"); to("In a floating window"); shot("results-float")
         val bar = rule.onNodeWithContentDescription("Move the results window"); val was = bar.getBoundsInRoot().left; bar.performTouchInput { down(center); repeat(6) { moveBy(Offset(-40f, 10f)) }; up() }; rule.waitForIdle(); assertTrue(bar.getBoundsInRoot().left < was)
         val corner = rule.onNodeWithContentDescription("Resize the results window"); val x = bar.getBoundsInRoot(); corner.performTouchInput { down(center); repeat(6) { moveBy(Offset(20f, 10f)) }; up() }; rule.waitForIdle(); val y = bar.getBoundsInRoot(); assertTrue(y.right - y.left > x.right - x.left && kotlin.math.abs((y.left - x.left).value) < 2f, "$x $y")
         rule.waitUntil(5000) { runBlocking { s.settings.resultsPlace.first().let { it.dock == Dock.FLOAT && it.w > 0.45f } } }; to("At the bottom") }
+    /** Held upright, the results must still leave the circuit in view, and go to a side or into a window. */
+    @Test @Config(qualifiers = UPRIGHT) fun resultsUpright() { runBlocking { s.settings.setResultsPlace(Place()) }; val m = example("filter"); m.go(); show { EditorScreen(m) {} }; fun to(name: String) { rule.onNodeWithContentDescription("Move the results").performClick(); rule.onNodeWithText(name).performClick(); rule.waitForIdle() }
+        val grip = rule.onNodeWithContentDescription("Resize results"); val was = grip.getBoundsInRoot().top; assertTrue(was.value > 400f, "the circuit is hidden"); grip.performTouchInput { down(center); repeat(6) { moveBy(Offset(0f, 40f)) }; up() }; rule.waitForIdle(); assertTrue(grip.getBoundsInRoot().top > was + 150.dp); shot("upright-bottom")
+        to("On the right"); shot("upright-right"); to("In a floating window"); shot("upright-float"); to("At the bottom") }
+    @Test @Config(qualifiers = PHONE) fun resultsPhone() { runBlocking { s.settings.setResultsPlace(Place()) }; val m = example("filter"); m.go(); show { EditorScreen(m) {} }; assertTrue(rule.onNodeWithContentDescription("Resize results").getBoundsInRoot().top.value > 300f); rule.onNodeWithContentDescription("Move the results").performClick(); rule.onNodeWithText("On the right").assertDoesNotExist(); rule.onNodeWithText("In a floating window").performClick(); rule.waitForIdle(); shot("phone-float")
+        rule.onNodeWithContentDescription("Close results").performClick(); rule.waitForIdle(); rule.onNodeWithText("Show results").performClick(); rule.waitForIdle(); rule.onNodeWithContentDescription("Close results").assertExists() }
     @Test fun gallery() { show { GalleryScreen {} }; shot("gallery") }
     @Test fun settings() { show(Look(ThemeChoice.DARK, haptics = false)) { SettingsScreen(s, {}) {} }; shot("settings-dark") }
 
@@ -67,8 +74,8 @@ class ScreensTest {
 
     companion object { private val engine by lazy { HostEngine() } }
 }
-/** The Xiaomi Pad 7: 3200 x 2136 pixels, 3:2. Its default scale is taken as 2.5; the user can change it. */
-const val TABLET = "w1280dp-h854dp-land-mdpi"; const val UPRIGHT = "w854dp-h1280dp-port-mdpi"; const val HALF = "w636dp-h854dp-port-mdpi"; const val PHONE = "w393dp-h851dp-port-xhdpi"
+/** The Xiaomi Pad 7: 3200 x 2136 pixels. A picture from the user's tablet shows a scale of about 2.79. */
+const val TABLET = "w1147dp-h766dp-land-mdpi"; const val UPRIGHT = "w766dp-h1147dp-port-mdpi"; const val HALF = "w569dp-h766dp-port-mdpi"; const val PHONE = "w393dp-h851dp-port-xhdpi"
 
 /** The desktop build of the same engine, in this process instead of the app's ":sim" process. */
 class HostEngine : DeckRunner { private val e by lazy { System.loadLibrary("benchsim"); SpiceEngine(File(System.getProperty("bench.codemodels")!!).listFiles()!!.filter { it.name.endsWith(".so") && it.name.startsWith("libcm_") || it.name.endsWith(".cm") }.map { it.path }.sorted()) }

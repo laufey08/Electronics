@@ -33,17 +33,17 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
     LaunchedEffect(m) { runCatching { focus.requestFocus() } }
     BackHandler { when { panel != null -> panel = null; m.path.isNotEmpty() -> m.path = emptyList(); m.tool != Tool.Select -> m.choose(Tool.Select); m.selection.isNotEmpty() -> m.selection = emptySet(); m.sheet != Sheet.ROOT -> m.open(Sheet.ROOT); else -> onBack() } }
     BoxWithConstraints(Modifier.fillMaxSize().background(Bench.c.mat).focusRequester(focus).focusable().onKeyEvent { key(it, m, v, scope) { panel = Panel.SETUP } }) {
-        val wide = maxWidth >= 840.dp; val roomy = maxWidth >= 1160.dp; val height = maxHeight; val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
-        var left by remember(m) { mutableStateOf(m.project.circuit.parts.isEmpty()) }; var right by remember { mutableStateOf(true) }
-        val kept by m.s.settings.resultsPlace.collectAsState(null); var moved by remember { mutableStateOf<Place?>(null) }; val place = moved ?: kept ?: Place(); fun keep() { val p = moved ?: return; scope.launch { m.s.settings.setResultsPlace(p) } }; fun put(p: Place) { moved = p }
-        val out = wide && m.showResults; val low = out && place.dock == Dock.BOTTOM; val side = if (out && (place.dock == Dock.LEFT || place.dock == Dock.RIGHT)) maxWidth * place.side else 0.dp
-        val padL = if (place.dock == Dock.LEFT) side else 0.dp; val padR = if (place.dock == Dock.RIGHT) side else 0.dp
+        val wide = maxWidth >= 720.dp; /* An upright tablet. */ val slim = maxWidth < 840.dp; val roomy = maxWidth >= 1160.dp; val height = maxHeight; val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+        var left by remember(m) { mutableStateOf(m.project.circuit.parts.isEmpty()) }; var right by remember { mutableStateOf(!slim) }
+        val kept by m.s.settings.resultsPlace.collectAsState(null); var moved by remember { mutableStateOf<Place?>(null) }; val chosen = moved ?: kept ?: Place(); /* Beside the circuit needs width; a phone gets the bottom instead. */ val sides = maxWidth >= 600.dp; val full = maxWidth; val place = if (!sides && (chosen.dock == Dock.LEFT || chosen.dock == Dock.RIGHT)) chosen.copy(dock = Dock.BOTTOM) else chosen; fun keep() { val p = moved ?: return; scope.launch { m.s.settings.setResultsPlace(p) } }; fun put(p: Place) { moved = p }
+        val out = m.showResults; val least = (320.dp / maxWidth).coerceIn(0.25f, 0.6f); val low = out && place.dock == Dock.BOTTOM; val side = if (out && (place.dock == Dock.LEFT || place.dock == Dock.RIGHT)) maxWidth * place.side.coerceAtLeast(least) else 0.dp
+        val tight = full - side < 500.dp; val padL = if (place.dock == Dock.LEFT) side else 0.dp; val padR = if (place.dock == Dock.RIGHT) side else 0.dp
         // Results at the side take the place of the panel that stood there, and give it back when they leave.
         LaunchedEffect(side > 0.dp, place.dock) { if (side > 0.dp) { val l = place.dock == Dock.LEFT; val was = if (l) left else right; if (was) { if (l) left = false else right = false; try { awaitCancellation() } finally { if (l) left = true else right = true } } } }
-        val resultsH = if (low) height * place.bottom else 0.dp; val phoneResults = !wide && m.showResults
+        val resultsH = if (low) height * place.bottom else 0.dp
         // Tell the canvas what is hidden behind panels, so "fit" uses the free space.
         val inset = with(dens) { Rect((padL + if (wide && left) 316.dp else 0.dp).toPx(), (top + 68.dp).toPx(), (padR + if (wide && right) 316.dp else 0.dp).toPx(), (if (roomy || m.tool == Tool.Select && m.selection.isEmpty()) 84.dp else 146.dp).toPx()) }; SideEffect { v.inset = inset }
-        LaunchedEffect(m.showResults, wide, place.dock) { if (m.showResults && wide) { delay(16); m.fitRequest++ } }
+        LaunchedEffect(m.showResults, wide, place.dock) { if (m.showResults) { delay(16); m.fitRequest++ } }
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 SchematicCanvas(m, v, { o, i, g -> if (i != null && i !in m.selection) m.selection = setOf(i); menu = Triple(o, i, g) })
@@ -52,13 +52,12 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
                 val under = if (roomy) 12.dp else if (m.tool == Tool.Select && m.selection.isEmpty()) 76.dp else 138.dp
                 Box(Modifier.fillMaxSize().padding(start = padL, end = padR)) {
                 if (wide) { SidePanel(left, true, top + 68.dp, under) { LibraryPanel(m, Modifier.fillMaxSize()) { m.choose(it) } }; SidePanel(right, false, top + 68.dp, under) { Inspector(m, Modifier.fillMaxSize()) } }
-                Tools(m, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).then(if (low) Modifier else Modifier.navigationBarsPadding()), wide, roomy, { panel = Panel.LIBRARY }) { panel = Panel.INSPECTOR }
+                Tools(m, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).then(if (low) Modifier else Modifier.navigationBarsPadding()), wide, roomy, tight, { panel = Panel.LIBRARY }) { panel = Panel.INSPECTOR }
                 }
-                if (out && !low) ResultsCard(m, place, top + 68.dp, ::put, ::keep)
+                if (out && !low) ResultsCard(m, place, top + 68.dp, least, sides, ::put, ::keep)
             }
-            if (low) { val now by rememberUpdatedState(place); Grip(false, ::keep) { d -> put(now.copy(bottom = (now.bottom - with(dens) { d.toDp() } / height).coerceIn(0.2f, 0.8f))) }; Results(m, Modifier.fillMaxWidth().height(resultsH).navigationBarsPadding(), dock = place.dock, onDock = { put(place.copy(dock = it)); keep() }) { m.showResults = false } } }
-        if (phoneResults) Results(m, Modifier.fillMaxSize().padding(top = top + 124.dp).navigationBarsPadding(), onClose = null)
-        TopBar(m, wide, left, right, { left = !left }, { right = !right }, onBack, { panel = Panel.CHECKS }, { panel = Panel.SETUP }, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)))
+            if (low) { val now by rememberUpdatedState(place); Grip(false, ::keep) { d -> put(now.copy(bottom = (now.bottom - with(dens) { d.toDp() } / height).coerceIn(0.2f, 0.85f))) }; Results(m, Modifier.fillMaxWidth().height(resultsH).navigationBarsPadding(), dock = place.dock, sides = sides, onDock = { put(place.copy(dock = it)); keep() }) { m.showResults = false } } }
+        TopBar(m, wide, slim, left, right, { left = !left }, { right = !right }, onBack, { panel = Panel.CHECKS }, { panel = Panel.SETUP }, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)))
         if (roomy) Box(Modifier.align(Alignment.TopCenter).padding(top = top + 8.dp)) { Hint(m, true) {} }
         Sheet(panel == Panel.SETUP, "Analysis", { panel = null }, 0.88f) { AnalysisSetup(m) { panel = null; m.run() } }
         Sheet(panel == Panel.CHECKS, "Wiring checks", { panel = null }, 0.6f) { Checks(m) { panel = null } }
@@ -77,20 +76,20 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
         Box((if (upright) Modifier.size(5.dp, 38.dp) else Modifier.size(38.dp, 5.dp)).clip(CircleShape).background(Bench.c.line)) } }
 
 /** The results beside the circuit, or in a window that is moved by its top bar and resized by its corner. */
-@Composable private fun BoxScope.ResultsCard(m: EditorModel, place: Place, top: Dp, put: (Place) -> Unit, keep: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = top, bottom = 12.dp).navigationBarsPadding()) {
+@Composable private fun BoxScope.ResultsCard(m: EditorModel, place: Place, top: Dp, least: Float, sides: Boolean, put: (Place) -> Unit, keep: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = top, bottom = 12.dp).navigationBarsPadding()) {
     val now by rememberUpdatedState(place); val room = constraints; val float = place.dock == Dock.FLOAT; val shape = RoundedCornerShape(Round.bar); val w0 = maxWidth; val h0 = maxHeight
     val small = 320.dp / w0; val low = 240.dp / h0; val w = w0 * place.w.coerceIn(small.coerceAtMost(1f), 1f); val h = h0 * place.h.coerceIn(low.coerceAtMost(1f), 1f)
     // Swallows touches, so that a tap beside a button does not reach the circuit behind.
     val card = Modifier.shadow(10.dp, shape).clip(shape).background(Bench.c.surface).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
     fun dock(d: Dock) { put(now.copy(dock = d)); keep() }
-    if (!float) Row(Modifier.align(if (place.dock == Dock.LEFT) Alignment.CenterStart else Alignment.CenterEnd).width(w0 * place.side).fillMaxHeight().then(card)) {
-        val edge = @Composable { Grip(true, keep) { d -> put(now.copy(side = (now.side + (if (now.dock == Dock.LEFT) d else -d) / room.maxWidth).coerceIn(0.25f, 0.7f))) } }
+    if (!float) Row(Modifier.align(if (place.dock == Dock.LEFT) Alignment.CenterStart else Alignment.CenterEnd).width(w0 * place.side.coerceAtLeast(least)).fillMaxHeight().then(card)) {
+        val edge = @Composable { Grip(true, keep) { d -> put(now.copy(side = (now.side.coerceAtLeast(least) + (if (now.dock == Dock.LEFT) d else -d) / room.maxWidth).coerceIn(least, 0.75f))) } }
         if (place.dock == Dock.RIGHT) edge(); Results(m, Modifier.weight(1f).fillMaxHeight(), dock = place.dock, onDock = ::dock) { m.showResults = false }; if (place.dock == Dock.LEFT) edge() }
     else { val dens = LocalDensity.current; val freeX = with(dens) { (w0 - w).toPx() }.coerceAtLeast(1f); val freeY = with(dens) { (h0 - h).toPx() }.coerceAtLeast(1f); val fx by rememberUpdatedState(freeX); val fy by rememberUpdatedState(freeY)
         Box(Modifier.offset { IntOffset((now.x * fx).toInt(), (now.y * fy).toInt()) }.size(w, h).then(card)) {
             val bar = Modifier.pointerInput(Unit) { detectDragGestures(onDragEnd = { keep() }) { c, d -> c.consume(); put(now.copy(x = (now.x + d.x / fx).coerceIn(0f, 1f), y = (now.y + d.y / fy).coerceIn(0f, 1f))) } }
             Column { Box(bar.fillMaxWidth().height(18.dp).semantics { contentDescription = "Move the results window" }, Alignment.Center) { Box(Modifier.size(38.dp, 5.dp).clip(CircleShape).background(Bench.c.line)) }
-                Results(m, Modifier.weight(1f).fillMaxWidth().padding(bottom = 16.dp), bar, place.dock, ::dock) { m.showResults = false } }
+                Results(m, Modifier.weight(1f).fillMaxWidth().padding(bottom = 16.dp), bar, place.dock, sides, ::dock) { m.showResults = false } }
             val line = Bench.c.ink2
             // The opposite corner stays where it is while this one follows the finger.
             Canvas(Modifier.align(Alignment.BottomEnd).size(44.dp).semantics { contentDescription = "Resize the results window" }.pointerInput(Unit) { detectDragGestures(onDragEnd = { keep() }) { c, d -> c.consume(); val p = now
@@ -98,18 +97,18 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
                 put(p.copy(w = nw / W, h = nh / H, x = if (W - nw < 1f) 0f else (x / (W - nw)).coerceIn(0f, 1f), y = if (H - nh < 1f) 0f else (y / (H - nh)).coerceIn(0f, 1f))) } }) {
                 for (k in 1..3) { val q = k * 5.dp.toPx(); val e = 9.dp.toPx(); drawLine(line, androidx.compose.ui.geometry.Offset(size.width - e - q, size.height - e), androidx.compose.ui.geometry.Offset(size.width - e, size.height - e - q), 1.5.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round) } } } } }
 
-@Composable private fun TopBar(m: EditorModel, wide: Boolean, left: Boolean, right: Boolean, onLeft: () -> Unit, onRight: () -> Unit, onBack: () -> Unit, onChecks: () -> Unit, onSetup: () -> Unit, modifier: Modifier) {
+@Composable private fun TopBar(m: EditorModel, wide: Boolean, slim: Boolean, left: Boolean, right: Boolean, onLeft: () -> Unit, onRight: () -> Unit, onBack: () -> Unit, onChecks: () -> Unit, onSetup: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current; var menu by remember { mutableStateOf<IntOffset?>(null) }; val f = m.findings; val errors = f.count { it.error }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) { Row(Modifier.fillMaxWidth().padding(horizontal = if (wide) 12.dp else 6.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         FloatBar { IconBtn(Glyph.CHEVRON_LEFT, "Back to projects", onClick = onBack); if (wide) IconBtn(Glyph.LIBRARY, if (left) "Hide library" else "Show library", on = left, onClick = onLeft)
-            Box { Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(Round.group)).clickable(onClickLabel = "Project menu") { menu = IntOffset(0, (52 * context.resources.displayMetrics.density).toInt()) }.padding(horizontal = 10.dp).widthIn(max = if (wide) 260.dp else 130.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { Column(Modifier.weight(1f, false)) { Txt(m.project.name, Bench.t.head, max = 1); if (m.sheet != Sheet.ROOT) Txt(m.project.circuit.sheets[m.sheet]?.name ?: "", Bench.t.small, Bench.c.ink2, max = 1) }; GlyphIcon(Glyph.CHEVRON_DOWN, Bench.c.ink2, 16.dp) }; ProjectMenu(m, menu) { menu = null } } }
+            Box { Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(Round.group)).clickable(onClickLabel = "Project menu") { menu = IntOffset(0, (52 * context.resources.displayMetrics.density).toInt()) }.padding(horizontal = 10.dp).widthIn(max = if (slim) 130.dp else 260.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { Column(Modifier.weight(1f, false)) { Txt(m.project.name, Bench.t.head, max = 1); if (m.sheet != Sheet.ROOT) Txt(m.project.circuit.sheets[m.sheet]?.name ?: "", Bench.t.small, Bench.c.ink2, max = 1) }; GlyphIcon(Glyph.CHEVRON_DOWN, Bench.c.ink2, 16.dp) }; ProjectMenu(m, menu) { menu = null } } }
         Spacer(Modifier.weight(1f))
         FloatBar { if (wide) { IconBtn(Glyph.UNDO_2, m.undoLabel?.let { "Undo $it" } ?: "Undo", enabled = m.undoLabel != null) { m.undo() }; IconBtn(Glyph.REDO_2, m.redoLabel?.let { "Redo $it" } ?: "Redo", enabled = m.redoLabel != null) { m.redo() }; BarGap() }
             if (f.isNotEmpty()) Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(Round.group)).clickable(onClickLabel = "Show wiring checks", onClick = onChecks).padding(horizontal = 10.dp).semantics { contentDescription = "${f.size} wiring notes, $errors serious" }, Arrangement.spacedBy(5.dp), Alignment.CenterVertically) { GlyphIcon(if (errors > 0) Glyph.CIRCLE_X else Glyph.TRIANGLE_EXCLAMATION_POINT, if (errors > 0) Bench.c.danger else Bench.c.warn, 20.dp); Txt("${f.size}", Bench.t.smallStrong) }
             IconBtn(Glyph.SLIDERS_HORIZONTAL, "Analysis setup", onClick = onSetup)
-            if (m.running != null) { if (wide) Txt(m.running!! + (m.progress?.let { " ${(it * 100).toInt()}%" } ?: ""), Bench.t.numberSmall, Bench.c.ink2, Modifier.padding(horizontal = 6.dp)); IconBtn(Glyph.SQUARE, "Stop", tint = Bench.c.danger, fill = true) { m.stop() } } else IconBtn(Glyph.PLAY, "Run ${m.command}", tint = Bench.c.accent, fill = true) { m.run() }
+            if (m.running != null) { if (!slim) Txt(m.running!! + (m.progress?.let { " ${(it * 100).toInt()}%" } ?: ""), Bench.t.numberSmall, Bench.c.ink2, Modifier.padding(horizontal = 6.dp)); IconBtn(Glyph.SQUARE, "Stop", tint = Bench.c.danger, fill = true) { m.stop() } } else IconBtn(Glyph.PLAY, "Run ${m.command}", tint = Bench.c.accent, fill = true) { m.run() }
             if (wide) { BarGap(); IconBtn(Glyph.ACTIVITY, if (m.showResults) "Hide results" else "Show results", on = m.showResults) { m.showResults = !m.showResults }; IconBtn(Glyph.PANEL_RIGHT, if (right) "Hide inspector" else "Show inspector", on = right, onClick = onRight) } } }
-        if (!wide && (m.done.isNotEmpty() || m.showResults)) FloatBar { Segmented(listOf(false to "Circuit", true to "Results"), m.showResults, Modifier.width(240.dp)) { m.showResults = it } } }
+        if (!wide && m.done.isNotEmpty() && !m.showResults) FloatBar { Button("Show results", kind = Btn.PLAIN, glyph = Glyph.ACTIVITY) { m.showResults = true } } }
 }
 
 @Composable private fun ProjectMenu(m: EditorModel, at: IntOffset?, onClose: () -> Unit) { val c = LocalContext.current; val scope = rememberCoroutineScope(); val p = m.project; val n = p.name; val empty = m.draw.extents(p, m.sheet) == null
@@ -129,8 +128,8 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR }
             m.selectedParts.singleOrNull()?.let { p -> m.lib.of(m.project.circuit, p)?.fields?.firstOrNull { it.key == "value" && it.unit != "text" && it.choices.isEmpty() }?.let { f -> if (p.model == null) IconBtn(Glyph.KEYBOARD, "Change value of ${p.refDes}") { m.prompt = Prompt.Edit(p.id, f.key) } } }; if (!wide) IconBtn(Glyph.SLIDERS_HORIZONTAL, "Inspector", onClick = onInspector) } } }
 }
 
-@Composable private fun Tools(m: EditorModel, modifier: Modifier, wide: Boolean, hintOnTop: Boolean, onLibrary: () -> Unit, onInspector: () -> Unit) = Column(modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-    val t = m.tool; if (!hintOnTop) Hint(m, wide, onInspector)
+@Composable private fun Tools(m: EditorModel, modifier: Modifier, wide: Boolean, hintOnTop: Boolean, tight: Boolean, onLibrary: () -> Unit, onInspector: () -> Unit) = Column(modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+    val t = m.tool; if (!hintOnTop) Hint(m, wide && !tight, onInspector)
     FloatBar { Row(Modifier.horizontalScroll(rememberScrollState())) {
         if (!wide) { IconBtn(Glyph.PLUS, "Add a part", tint = Bench.c.accent, onClick = onLibrary); IconBtn(Glyph.UNDO_2, "Undo", enabled = m.undoLabel != null) { m.undo() }; IconBtn(Glyph.REDO_2, "Redo", enabled = m.redoLabel != null) { m.redo() } }
         @Composable fun b(g: Glyph, l: String, x: Tool) = IconBtn(g, l, on = t == x) { m.choose(if (t == x && x != Tool.Select) Tool.Select else x) }

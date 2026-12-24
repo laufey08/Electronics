@@ -27,7 +27,7 @@ import kotlin.math.*
 private val docks = mapOf(Dock.BOTTOM to ("At the bottom" to Glyph.PANEL_BOTTOM), Dock.LEFT to ("On the left" to Glyph.PANEL_LEFT), Dock.RIGHT to ("On the right" to Glyph.PANEL_RIGHT), Dock.FLOAT to ("In a floating window" to Glyph.PICTURE_IN_PICTURE_2))
 
 /** Everything a run produced: plots, tables, problems and the engine's own log. */
-@Composable fun Results(m: EditorModel, modifier: Modifier = Modifier, bar: Modifier = Modifier, dock: Dock? = null, onDock: (Dock) -> Unit = {}, onClose: (() -> Unit)?) {
+@Composable fun Results(m: EditorModel, modifier: Modifier = Modifier, bar: Modifier = Modifier, dock: Dock? = null, sides: Boolean = true, onDock: (Dock) -> Unit = {}, onClose: (() -> Unit)?) {
     val w = m.wave; val d = m.latest; val plot = d?.result?.runs?.firstOrNull()?.plots?.firstOrNull { it.sweep != null }; val time = plot?.sweepName == "time"
     var adding by remember { mutableStateOf(false) }; var more by remember { mutableStateOf<IntOffset?>(null) }; val context = LocalContext.current; val dens = LocalDensity.current.density
     val shown = w.all.toList(); val compare = m.done.filter { it.id in w.compare && it !== d }
@@ -36,7 +36,7 @@ private val docks = mapOf(Dock.BOTTOM to ("At the bottom" to Glyph.PANEL_BOTTOM)
         val views = View.entries.filter { it != View.SPECTRUM && it != View.XY || time }.filter { plot != null || it == View.TABLE || it == View.LOG }
         if (narrow && d != null) Segmented(views.map { it to it.label }, if (w.view in views) w.view else views.first(), Modifier.fillMaxWidth().padding(horizontal = Space.s, vertical = 4.dp)) { w.view = it }
         Row(bar.fillMaxWidth().padding(horizontal = Space.s, vertical = if (narrow) 0.dp else 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-            if (d != null && !narrow) Box(Modifier.weight(1f, false)) { Segmented(views.map { it to it.label }, if (w.view in views) w.view else views.first(), Modifier.widthIn(max = 460.dp)) { w.view = it } } else Txt(if (d == null) "Results" else "Run ${d.id}", Bench.t.head, modifier = Modifier.weight(1f).padding(start = Space.m))
+            if (d != null && !narrow) Box(Modifier.weight(1f, false)) { Segmented(views.map { it to it.label }, if (w.view in views) w.view else views.first(), Modifier.widthIn(max = 460.dp)) { w.view = it } } else Txt(if (d == null) "Results" else "Run ${d.id}", Bench.t.head, modifier = Modifier.weight(1f).padding(start = Space.m), max = 1)
             Spacer(Modifier.weight(0.01f)); if (plot != null) { IconBtn(Glyph.PLUS, "Add a trace") { adding = true }; if (w.x0 != null || w.panes.any { it.lo != null }) IconBtn(Glyph.MAXIMIZE, "Show everything") { w.reset() } }
             Box { var at by remember { mutableStateOf<IntOffset?>(null) }; if (d != null) IconBtn(Glyph.ELLIPSIS, "More") { at = IntOffset(0, 40) }
                 fun img(p: Palette) = android.graphics.Bitmap.createBitmap(1600, 1000, android.graphics.Bitmap.Config.ARGB_8888).let { b -> val c = android.graphics.Canvas(b); c.drawColor(0xFFFFFFFF.toInt()); drawAll(CanvasInk(c, Export.face(context)), 1600f, 1000f, 1.5f, w, curves, p, plot?.sweepName ?: ""); java.io.ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray() }
@@ -45,7 +45,7 @@ private val docks = mapOf(Dock.BOTTOM to ("At the bottom" to Glyph.PANEL_BOTTOM)
                     if (w.panes.size > 1) add(MenuItem("Put all traces in one pane", Glyph.LAYERS) { w.merge() }); add(MenuItem(if (w.logX) "Linear horizontal axis" else "Logarithmic horizontal axis", Glyph.RULER) { w.logX = !w.logX; w.reset() })
                     for (o in m.done.filter { it !== d }.takeLast(5)) { val on = o.id in w.compare; val same = o.result.runs[0].plots.firstOrNull { it.sweep != null }?.sweepName == plot.sweepName; if (same) add(MenuItem((if (on) "Hide run " else "Compare with run ") + o.id, Glyph.REPEAT) { if (on) w.compare.remove(o.id) else w.compare.add(o.id) }) } } }) { at = null } }
             if (dock != null) Box { var at by remember { mutableStateOf<IntOffset?>(null) }; IconBtn(docks.getValue(dock).second, "Move the results") { at = IntOffset(0, 40) }
-                ContextMenu(at, Dock.entries.map { k -> val (n, g) = docks.getValue(k); MenuItem(if (k == dock) "$n, now" else n, g, enabled = k != dock) { onDock(k) } }, "Show results") { at = null } }
+                ContextMenu(at, Dock.entries.filter { sides || it == Dock.BOTTOM || it == Dock.FLOAT }.map { k -> val (n, g) = docks.getValue(k); MenuItem(if (k == dock) "$n, now" else n, g, enabled = k != dock) { onDock(k) } }, "Show results") { at = null } }
             if (onClose != null) IconBtn(Glyph.X, "Close results", onClick = onClose)
         }
         Notices(m)
@@ -85,12 +85,12 @@ private val docks = mapOf(Dock.BOTTOM to ("At the bottom" to Glyph.PANEL_BOTTOM)
     androidx.compose.ui.window.Dialog(onClose) { Column(Modifier.widthIn(max = 420.dp).heightIn(max = 560.dp).clip(RoundedCornerShape(Round.sheet)).background(Bench.c.surface).padding(top = Space.l)) { Txt("Add a trace", Bench.t.title, modifier = Modifier.padding(horizontal = 20.dp)); Item("Type an expression", glyph = Glyph.SIGMA, onClick = { own = true })
         LazyColumn { items(nets.map { "V($it)" } + parts.flatMap { listOf("I($it)", "P($it)") }) { t -> val on = m.wave.all.any { it.text.equals(t, true) || it.text.equals("dB($t)", true) }; Item(t, trailing = { if (on) GlyphIcon(Glyph.CHECK, Bench.c.accent) }, onClick = { m.addTrace(t) }) } } } } }
 
-private fun fullX(c: List<Curve>, log: Boolean): Pair<Double, Double> { var lo = Double.MAX_VALUE; var hi = -Double.MAX_VALUE; for (k in c) if (k.x.isNotEmpty()) { lo = min(lo, if (log) k.x.firstOrNull { it > 0 } ?: 1.0 else k.x.min()); hi = max(hi, k.x.max()) }; return if (lo < hi) lo to hi else if (log) 1.0 to 10.0 else 0.0 to 1.0 }
+private fun fullX(c: List<Curve>, log: Boolean, span: Pair<Double, Double>?): Pair<Double, Double> { var lo = Double.MAX_VALUE; var hi = -Double.MAX_VALUE; for (k in c) if (k.x.isNotEmpty()) { lo = min(lo, if (log) k.x.firstOrNull { it > 0 } ?: 1.0 else k.x.min()); hi = max(hi, k.x.max()) }; return if (lo < hi) lo to hi else span?.takeIf { it.first < it.second && (!log || it.first > 0) } ?: if (log) 1.0 to 10.0 else 0.0 to 1.0 }
 private fun unitX(n: String) = when (n) { "time" -> "s"; "frequency" -> "Hz"; "v-sweep" -> "V"; "i-sweep" -> "A"; "temp-sweep" -> "°C"; "res-sweep" -> "Ω"; else -> "" }
 
 /** Lays the panes under each other with one shared horizontal axis. */
 private fun frames(width: Float, height: Float, d: Float, w: WaveState, curves: List<Curve>): List<Pair<Pane, PaneFrame>> {
-    val (f0, f1) = fullX(curves, w.logX); val x0 = w.x0 ?: f0; val x1 = w.x1 ?: f1; val foot = 24 * d; val gap = 10 * d; val h = (height - foot - 8 * d - gap * (w.panes.size - 1)) / w.panes.size
+    val (f0, f1) = fullX(curves, w.logX, w.span); val x0 = w.x0 ?: f0; val x1 = w.x1 ?: f1; val foot = 24 * d; val gap = 10 * d; val h = (height - foot - 8 * d - gap * (w.panes.size - 1)) / w.panes.size
     return w.panes.mapIndexed { i, p -> val mine = curves.filter { c -> p.traces.any { it.text == c.text && it.visible } }; val (a, b) = PlotDraw.range(mine, x0, x1, p.logY); val top = 8 * d + i * (h + gap); p to PaneFrame(64 * d, top, width - 14 * d, top + h.coerceAtLeast(8f), x0, x1, p.lo ?: a, p.hi ?: b, w.logX, p.logY) } }
 private fun drawAll(ink: Ink2, width: Float, height: Float, d: Float, w: WaveState, curves: List<Curve>, p: Palette, xName: String) { val f = frames(width, height, d, w, curves); f.forEachIndexed { i, (pane, fr) -> PlotDraw.pane(ink, fr, curves.filter { c -> pane.traces.any { it.text == c.text && it.visible } }, p, d, unitX(xName), pane.traces.firstOrNull()?.let { WaveState.unitOf(it.text) } ?: "", i == f.lastIndex, w.a, w.b) } }
 
@@ -99,7 +99,7 @@ private fun drawAll(ink: Ink2, width: Float, height: Float, d: Float, w: WaveSta
     Canvas(modifier.fillMaxWidth().onSizeChanged { size = it }.semantics { contentDescription = "Plot of ${w.all.joinToString { it.text }}. Cursor values are listed below it." }.pointerInput(w, plot) { awaitPointerEventScope { while (true) {
         val e = awaitPointerEvent(); val first = e.changes.first(); fun fr() = frames(size.width.toFloat(), size.height.toFloat(), d, w, live)
         fun zoom(z: Float, at: Offset, pan: Offset, vertical: Boolean) { val f = fr(); if (f.isEmpty()) return; val (p, k) = f.minBy { abs((it.second.top + it.second.bottom) / 2 - at.y) }
-            val wide = k.right - k.left; val a0 = k.ax(k.x0); val a1 = k.ax(k.x1); val span = (a1 - a0) / z; val mid = a0 + (at.x - k.left) / wide * (a1 - a0); var n0 = mid - (mid - a0) / z - pan.x / wide * span; val (x0, x1) = fullX(live, w.logX); val lo = k.ax(x0); val hi = k.ax(x1)
+            val wide = k.right - k.left; val a0 = k.ax(k.x0); val a1 = k.ax(k.x1); val span = (a1 - a0) / z; val mid = a0 + (at.x - k.left) / wide * (a1 - a0); var n0 = mid - (mid - a0) / z - pan.x / wide * span; val (x0, x1) = fullX(live, w.logX, w.span); val lo = k.ax(x0); val hi = k.ax(x1)
             if (span >= hi - lo) { w.x0 = null; w.x1 = null } else if (span > (hi - lo) * 1e-7) { n0 = n0.coerceIn(lo, hi - span); fun out(v: Double) = if (w.logX) 10.0.pow(v) else v
                 w.x0 = out(n0); w.x1 = out(n0 + span) }
             if (vertical) { val tall = k.bottom - k.top; val b0 = k.ay(k.y0); val b1 = k.ay(k.y1); val s = b1 - b0; val m = b0 + (k.bottom - at.y) / tall * s; val y0 = m - (m - b0) / z + pan.y / tall * s / z; fun out(v: Double) = if (p.logY) 10.0.pow(v) else v

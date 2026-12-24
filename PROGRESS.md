@@ -9,6 +9,8 @@ Knobs and switches on the schematic, the library as an icon grid, a results pane
 
 **0.1.2:** wires and parts never lie on top of each other (DECISIONS.md 15). Known blemish: a wire led around a part can cross its name or value.
 
+**0.1.3:** the results panel also docks, resizes and floats when the tablet is upright, and on phones. Upright tablets now get the tablet layout with side panels.
+
 ## Seen working
 - Unit and circuit tests on the laptop build of the engine: `./gradlew test`.
 - On an Android 11 emulator without graphics: start, open an example, run it in the separate `:sim` process, results, share sheet with a valid PDF, and recovery after the `:sim` process was ended by force.

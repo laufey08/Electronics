@@ -33,10 +33,12 @@ Choices made while building, in the order they came up. Each says why, and what 
 21. **After a run the probe tool is chosen**, since measuring is what comes next.
 22. **The Schematic | Breadboard | PCB switch is hidden** until the other two views exist.
 23. **Custom colours:** you choose hue, strength and canvas brightness. BENCH works out the lightness so that text always has a contrast of at least 4.5 to 1. Exports always use the light palette, because they are printed.
-24. **Made for the Xiaomi Pad 7:** pictures are checked at its 3:2 screen in landscape, upright and split screen, assuming its usual scale of 2.5. The app asks for the fastest refresh rate the screen has. Phones and other tablets still work.
+24. **Made for the Xiaomi Pad 7:** pictures are checked at its 3:2 screen in landscape, upright and split screen, at a scale of 2.79, measured from a picture the user sent. The app asks for the fastest refresh rate the screen has. Phones and other tablets still work.
 
 25. **The library shows symbols in a grid, by category and group.** Chips all look like boxes, so their categories have a picture of the job instead.
-26. **The results panel can be docked on three sides or float.** Phones keep it full screen, because there is no room beside it.
+26. **The results panel can be docked on three sides or float.** It never hides the whole circuit. Phones offer the bottom and the window, because there is no room beside it.
+
+    When no net has a name, a first run plots the busiest nets, so the graph is never empty. The first wire or part you tap replaces them.
 
 ## Building and testing
 27. **This project lives in the public repository `laufey08/electronics`**, as asked. The signing key and personal data are never in it.

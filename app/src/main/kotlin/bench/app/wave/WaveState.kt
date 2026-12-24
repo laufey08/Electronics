@@ -13,22 +13,24 @@ enum class View(val label: String) { PLOT("Plot"), SPECTRUM("Spectrum"), XY("X-Y
 @Stable class WaveState {
     val panes = mutableStateListOf(Pane()); var view by mutableStateOf(View.PLOT)
     var x0 by mutableStateOf<Double?>(null); var x1 by mutableStateOf<Double?>(null)
-    var logX by mutableStateOf(false); var a by mutableStateOf<Double?>(null); var b by mutableStateOf<Double?>(null)
+    /** How far the latest run reached, for the axis while no trace is shown. */ var span by mutableStateOf<Pair<Double, Double>?>(null); var logX by mutableStateOf(false); var a by mutableStateOf<Double?>(null); var b by mutableStateOf<Double?>(null)
     var window by mutableStateOf(Fourier.Window.HANN); var xy by mutableStateOf<String?>(null)
     /** Ids of earlier runs drawn faintly behind the latest. */
     val compare = mutableStateListOf<Int>()
+    /** The traces are only a first guess, so the first one that the user picks takes their place. */ private var guessed = false
     private var kind = ""; private var next = 0
 
     val all get() = panes.flatMap { it.traces }
     /** Keeps the user's traces when the same kind of analysis runs again; starts afresh when the axis means something else. */
-    fun accept(d: Done, suggested: List<String>) { val k = d.result.runs[0].plots.firstOrNull { it.sweep != null }?.let { it.kind + it.sweepName } ?: return
-        view = View.PLOT
-        if (k != kind || all.isEmpty()) { kind = k; panes.clear(); panes += Pane(); next = 0; reset(); a = null; b = null; xy = null; logX = d.result.runs[0].plots.any { it.sweepName == "frequency" } && " lin " !in d.command; suggested.forEach { toggle(it, d) } }
+    fun accept(d: Done, suggested: List<String>, guess: Boolean = false) { val k = d.result.runs[0].plots.firstOrNull { it.sweep != null }?.let { it.kind + it.sweepName } ?: return
+        view = View.PLOT; span = d.result.runs[0].plots.first { it.sweep != null }.sweep!!.let { it.min() to it.max() }
+        if (k != kind || all.isEmpty()) { kind = k; panes.clear(); panes += Pane(); next = 0; reset(); a = null; b = null; xy = null; logX = d.result.runs[0].plots.any { it.sweepName == "frequency" } && " lin " !in d.command; guessed = false; suggested.forEach { toggle(it, d) }; guessed = guess }
         else { reset(); val plot = d.result.runs[0].plots.first { it.sweep != null }; plot.sweep?.let { x -> a = a?.coerceIn(x.first(), x.last()); b = b?.coerceIn(x.first(), x.last()) } } }
     fun reset() { x0 = null; x1 = null; panes.forEach { it.lo = null; it.hi = null } }
 
     /** Adds a signal, or removes it when it is already there. Frequency results get a dB pane with a phase pane below. */
     fun toggle(text: String, d: Done) {
+        if (guessed) { guessed = false; panes.clear(); panes += Pane(); next = 0 }
         val ac = d.result.runs[0].plots.firstOrNull { it.sweep != null }?.let { p -> p.sweepName == "frequency" && p.kind == "ac" } == true
         val want = if (ac && !Regex("(?i)^(db|ph|gd|re|im|mag|abs)\\(.*").matches(text)) listOf("dB($text)", "ph($text)") else listOf(text)
         if (want.any { w -> all.any { it.text.equals(w, true) } }) { panes.forEach { p -> p.traces.removeAll { t -> want.any { it.equals(t.text, true) } } }; tidy(); return }

@@ -37,7 +37,7 @@ The form writes the SPICE command for you, and you can edit the command directly
 If a run fails, BENCH says what happened, which part or node it probably is, and what to try. The *Log* tab keeps the simulator's own words.
 
 ## Measure
-The results can stand at the bottom, left, right, or in a floating window: use the panel button in their top bar. Drag the window by its bar and resize it by its corner. BENCH remembers the place.
+The results can stand at the bottom, left, right, or in a floating window: use the panel button in their top bar. Drag the edge between the circuit and the results to share the space. Drag the window by its bar and resize it by its corner. BENCH remembers the place.
 
 After a run the probe is chosen. Tap a wire for its voltage, a part for its current, hold a part for its power. In the plot:
 
