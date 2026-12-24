@@ -29,6 +29,11 @@ grep -q '^SUBDIRS = .*verilog' "$SRC/src/xspice/Makefile.in" && { echo "GPL adap
 # A real engine crash should simply end the :sim process, so leave the handler alone.
 sed -i '/signal(SIGSEGV, /d' "$SRC/src/sharedspice.c"
 
+cat "$HERE/bench_live.c" >> "$SRC/src/sharedspice.c"
+# ngspice never forgets ".save none", so after a live run every later analysis would keep only its last point.
+sed -i 's/^        numsaves = ft_getSaves(&saves);/        savenone = FALSE;\n\0/' "$SRC/src/frontend/outitf.c"
+grep -q '^        savenone = FALSE;' "$SRC/src/frontend/outitf.c"
+
 # Safety: project files can come from strangers, so the engine must not be able to start a program or read other files.
 # Every call that starts one becomes a function that only reports failure, and the models that open files are left out.
 cat > "$SRC/src/include/ngspice/bench_no_exec.h" <<'EOF'

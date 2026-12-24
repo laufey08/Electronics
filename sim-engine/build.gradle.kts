@@ -22,6 +22,7 @@ val hostBridge by tasks.registering(Exec::class) {
     commandLine("sh", "-c", "cmake -S '${native.dir("benchsim").asFile}' -B '$out' -DCMAKE_BUILD_TYPE=Release && cmake --build '$out'")
 }
 tasks.test {
+    inputs.dir(rootProject.file("native/out/linux/lib")) // a rebuilt engine must be tested again
     dependsOn(hostBridge)
     systemProperty("java.library.path", layout.buildDirectory.dir("host").get().asFile.path)
     systemProperty("bench.codemodels", native.dir("out/linux/lib").asFile.path)

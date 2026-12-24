@@ -11,6 +11,12 @@ object NativeSpice {
     external fun takeLog(): String
     external fun progress(): Int
     external fun dead(): Boolean
+    external fun liveOpen(memory: java.nio.ByteBuffer, names: Array<String>)
+    /** The only call that may come from another thread: makes the live run stop at its next step. */
+    external fun liveNudge()
+    external fun livePaused(): Boolean
+    external fun liveRefresh(step: Double): Int
+    external fun liveClose()
 }
 
 /** Numbers for one signal. [im] is present for AC results. */
@@ -74,6 +80,28 @@ class SpiceEngine(private val codeModels: List<String>) {
         }
     }
 
+    /**
+     * Runs a circuit until [orders] says [END]. Each other order is one or more lines of "alter", carried out between two steps of the same run.
+     * Every start is tried in turn until the circuit moves; the state and any message go into the shared [memory].
+     */
+    fun live(job: LiveJob, memory: java.nio.ByteBuffer, orders: java.util.concurrent.BlockingQueue<String>) {
+        open(); val head = LiveMemory(memory); head.state = LiveMemory.STARTING; val log = StringBuilder()
+        fun cmd(c: String) { NativeSpice.command(c); log.append(NativeSpice.takeLog()); if (log.length > 20_000) log.delete(0, 10_000); if (NativeSpice.dead()) { head.message = log.toString(); head.state = LiveMemory.FAILED; throw EngineDiedException(log.toString()) } }
+        try {
+            for (start in job.starts) {
+                log.clear(); cmd(if (job.ltspice) "set ngbehavior=ltpsa" else "unset ngbehavior"); NativeSpice.liveOpen(memory, job.wanted.toTypedArray())
+                val bad = NativeSpice.circuit((job.lines.dropLast(1) + start.extra + ".save none" + job.lines.last()).toTypedArray()) != 0; log.append(NativeSpice.takeLog()); if (NativeSpice.dead()) throw EngineDiedException(log.toString())
+                if (!bad) { cmd(start.command)
+                    while (NativeSpice.livePaused()) { val todo = generateSequence { orders.poll() }.toList(); if (END in todo) { head.state = LiveMemory.ENDED; return }
+                        todo.flatMap { it.lines() }.filter { it.isNotBlank() }.let { l -> if (l.isNotEmpty()) { l.forEach(::cmd); NativeSpice.liveRefresh(1e-9) } }; cmd("resume") } }
+                val got = head.time; NativeSpice.liveClose(); NativeSpice.command("destroy all"); NativeSpice.command("remcirc")
+                // A circuit that ran for a while and then got stuck has a problem that another way of starting would only repeat.
+                if (got > start.enough || END in orders) break
+            }
+            head.message = log.toString(); head.state = LiveMemory.FAILED
+        } finally { NativeSpice.liveClose(); if (!NativeSpice.dead()) { NativeSpice.command("destroy all"); NativeSpice.command("remcirc"); NativeSpice.takeLog() } }
+    }
+
     private fun read(name: String): Vec? {
         val cx = BooleanArray(1)
         val d = NativeSpice.vector(name, cx) ?: return null
@@ -84,6 +112,7 @@ class SpiceEngine(private val codeModels: List<String>) {
         NativeSpice.vectors(plot).mapNotNull { v -> read("$plot.$v")?.let { v.lowercase() to it } }.toMap())
 
     companion object {
+        const val END = "end"
         /** Messages after which there are no usable results. "Singular matrix" is not one: ngspice often recovers by itself, and says "aborted" when it does not. */
         val FATAL = Regex("""(?im)simulation\(s\) aborted|no such vector|circuit not parsed|^stderr error|there aren't any circuits loaded|run simulation\(s\) aborted""")
     }

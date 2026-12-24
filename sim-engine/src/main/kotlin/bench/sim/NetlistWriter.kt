@@ -18,6 +18,8 @@ object Names {
     fun node(net: String) = if (net == GROUND) "0" else net.lowercase().replace("+", "_p").replace("-", "_n").replace(Regex("[^a-z0-9_.#]"), "_")
     fun element(ref: String) = ref.lowercase().replace(Regex("[^a-z0-9_]"), "_")
     fun sense(ref: String, t: TerminalId) = "v_i_${element(ref)}_${node(t.v)}"
+    /** The point between that ammeter and the part. */
+    fun inner(ref: String, t: TerminalId) = "i_${element(ref)}_${node(t.v)}"
     /** The vector holding the current flowing *into* terminal [t] of the part. */
     fun current(ref: String, t: TerminalId) = sense(ref, t) + "#branch"
 }
@@ -95,7 +97,7 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
             if (!sub && def.spice == null && part.model == null) { problems += "${part.refDes}: ${def.name} has no simulation model"; continue }
             val inner = HashMap(raw)
             if (currents) terms.dropLast(1).forEach { t ->
-                inner[t] = "i_${Names.element(part.refDes)}_${Names.node(t.v)}"
+                inner[t] = Names.inner(part.refDes, t)
                 out += "${Names.sense(part.refDes, t)} ${raw[t]} ${inner[t]} 0"
             }
             if (sub) {

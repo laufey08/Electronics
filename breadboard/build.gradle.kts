@@ -11,6 +11,7 @@ dependencies {
     testImplementation(libs.kotlin.test)
 }
 tasks.test {
+    inputs.dir(rootProject.file("native/out/linux/lib")) // a rebuilt engine must be tested again
     dependsOn(":sim-engine:hostBridge")
     systemProperty("java.library.path", project(":sim-engine").layout.buildDirectory.dir("host").get().asFile.path)
     systemProperty("bench.codemodels", rootProject.file("native/out/linux/lib").path)
