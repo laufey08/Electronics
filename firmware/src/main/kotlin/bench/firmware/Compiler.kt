@@ -5,7 +5,15 @@ class Source(val name: String, val text: String)
 class Target(val chip: Chip, val hz: Int, val defines: Map<String, String> = emptyMap())
 class Symbol(val name: String, val type: String, val address: Int, val size: Int)
 /** A finished program. [lines] says which line of which file starts at which word of the flash. */
-class Image(val chip: String, val hz: Int, val flash: ByteArray, val ram: Int, val lines: List<Triple<Int, String, Int>>, val globals: List<Symbol>, val routines: List<Pair<Int, String>>) { val hex: String by lazy { IntelHex.write(flash) } }
+class Image(val chip: String, val hz: Int, val flash: ByteArray, val ram: Int, val lines: List<Triple<Int, String, Int>>, val globals: List<Symbol>, val routines: List<Pair<Int, String>>) {
+    val hex: String by lazy { IntelHex.write(flash) }
+    /** Where a new line of the program begins; the places at which one can stop. */
+    val stops: List<Triple<Int, String, Int>> by lazy { lines.filterIndexed { i, l -> i == 0 || lines[i - 1].let { it.second != l.second || it.third != l.third } } }
+    /** The first place at this line, or at the next line that does something. */
+    fun stop(file: String, line: Int) = stops.filter { it.second == file && it.third >= line }.minWithOrNull(compareBy({ it.third }, { it.first }))
+    /** The line that is about to run when the chip stands at [pc]. */
+    fun where(pc: Int): Pair<String, Int>? = lines.lastOrNull { it.first <= pc }?.let { it.second to it.third }
+}
 class Build(val image: Image?, val problems: List<Problem>)
 
 object Compiler {

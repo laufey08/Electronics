@@ -29,7 +29,8 @@ object Names {
  * Turns the circuit into SPICE. Values are always written as plain numbers, so ngspice never has to interpret "4k7" or "M".
  * Every part gets a 0 V source in series with all pins but the last. That is SPICE's ammeter: it adds no resistance.
  */
-class NetlistWriter(private val project: Project, private val lib: PartSource, private val nets: Map<NetId, Net> = project.circuit.nets) {
+class NetlistWriter(private val project: Project, private val lib: PartSource, private val nets: Map<NetId, Net> = project.circuit.nets,
+    /** Pins of microcontrollers that are connected to nothing and are left out of the calculation. */ private val loose: Set<PinRef> = emptySet()) {
     private val circuit = project.circuit
     private val problems = ArrayList<String>()
     private val notes = ArrayList<String>()
@@ -97,14 +98,14 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
             val sub = part.definition.v.startsWith(Sheet.PREFIX)
             if (!sub && def.spice == null && part.model == null) { problems += "${part.refDes}: ${def.name} has no simulation model"; continue }
             val inner = HashMap(raw)
-            if (currents) terms.dropLast(1).forEach { t ->
+            if (currents) terms.dropLast(1).filter { PinRef(part.id, it) !in loose }.forEach { t ->
                 inner[t] = Names.inner(part.refDes, t)
                 out += "${Names.sense(part.refDes, t)} ${raw[t]} ${inner[t]} 0"
             }
             if (sub) {
                 val s = circuit.sheets.getValue(SheetId(part.definition.v.removePrefix(Sheet.PREFIX)))
                 out += "x_${Names.element(part.refDes)} ${s.ports.filter { it.isNotEmpty() }.joinToString(" ") { inner.getValue(TerminalId(it)) }} ${sheetName(s)}"
-            } else element(part, def, inner, scope, v).forEach { l -> if (l.startsWith(Chips.CHIP)) { if (id == Sheet.ROOT) out += chip(l, part) else problems += "${part.refDes}: a microcontroller can only be simulated on the main sheet" } else out += l }
+            } else element(part, def, inner.mapValues { (t, n) -> if (PinRef(part.id, t) in loose) Chips.LOOSE + n else n }, scope, v).forEach { l -> if (l.startsWith(Chips.CHIP)) { if (id == Sheet.ROOT) out += chip(l, part) else problems += "${part.refDes}: a microcontroller can only be simulated on the main sheet" } else out += l }
         }
         return out
     }
@@ -112,9 +113,9 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
     /** A microcontroller lives outside ngspice (native/chips/world.h). Here it leaves two resistors for every pin, one for its supply current, and its program. */
     private fun chip(line: String, part: Part): List<String> {
         val c = Chips.Use.of(line); val ref = Names.element(part.refDes); val out = arrayListOf(line)
-        for ((pin, node) in c.pins) { val n = pin.lowercase(); out += "rh_${ref}_$n ${c.vcc} $node 1e8"; out += "rl_${ref}_$n $node ${c.gnd} 1e8" }
+        for ((pin, node) in c.pins) if (!node.startsWith(Chips.LOOSE)) { val n = pin.lowercase(); out += "rh_${ref}_$n ${c.vcc} $node 1e8"; out += "rl_${ref}_$n $node ${c.gnd} 1e8" }
         out += "rcc_$ref ${c.vcc} ${c.gnd} 1e8"; if (c.reset != null) out += "rr_$ref ${c.vcc} ${c.reset} 45k"
-        val f = project.firmware.firstOrNull { it.part == part.id }; if (f == null) notes += "${part.refDes} has no program yet, so it does nothing"
+        val f = project.firmware.firstOrNull { it.part == part.id && it.hex.isNotBlank() }; if (f == null) notes += "${part.refDes} has no program yet, so it does nothing"
         val code = try { f?.let { IntelHex.read(it.hex, c.chip.flash) } } catch (e: IllegalArgumentException) { problems += "${part.refDes}: ${e.message}"; null }
         out += "${Chips.FLASH}$ref ${code?.joinToString("") { "%02x".format(it) }.orEmpty()}"; return out
     }
@@ -150,8 +151,9 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
         val known by lazy { nets.values.mapTo(HashSet()) { Names.node(it.name) } + "0" }
         for (f in def.fields) if (f.unit == TEXT) Regex("(?i)\\bv\\(([^()]+)\\)").findAll(values.getValue(f.key)).flatMap { it.groupValues[1].split(',') }
             .map { it.trim() }.filter { Names.node(it) !in known }.forEach { problems += "${part.refDes}: its formula uses V($it), but no net is called $it" }
-        // "?limit " in front of a line keeps it only when that field is not zero, "!limit " only when it is.
-        val lines = s.lines.mapNotNull { l -> val m = only.find(l) ?: return@mapNotNull l; l.substring(m.value.length).takeIf { (number(m.groupValues[2]) != 0.0) == (m.groupValues[1] == "?") } }
+        // "?limit " in front of a line keeps it only when that field is not zero, "!limit " only when it is. "?<VIN> " and "!<VIN> " ask whether anything is connected to that pin.
+        fun wired(t: String) = nets.values.any { n -> PinRef(part.id, TerminalId(t)) in n.pins && n.pins.size > 1 }
+        val lines = s.lines.mapNotNull { l -> val m = only.find(l) ?: return@mapNotNull l; l.substring(m.value.length).takeIf { (if (m.groupValues[3].isNotEmpty()) wired(m.groupValues[3]) else number(m.groupValues[2]) != 0.0) == (m.groupValues[1] == "?") } }
         return lines.map { l -> fill(powers(tables(l, part, values), part, values), ref, node, values, ::number) }
     }
 
@@ -186,7 +188,7 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
         val PLAIN = setOf("hex", "part")
         private val table = Regex("""\{bits (\w+) (\d+) (\d+)\}""")
         private val power = Regex("""\{power (\w+)\}""")
-        private val only = Regex("""^([?!])(\w+) """)
+        private val only = Regex("""^([?!])(?:(\w+)|<([^>]+)>) """)
         private val token = Regex("""<([^>]+)>|\{(\w+)\}|\{=([^}]*)\}|\b([a-z])@|@""")
 
         /**

@@ -1,7 +1,8 @@
 package bench.sim
 
 import bench.firmware.Chip
-import bench.model.PartDefinition
+import bench.firmware.Target
+import bench.model.*
 import java.nio.ByteBuffer
 
 /** What a microcontroller sent over its serial port in a finished run, and what there is to say about it. */
@@ -10,6 +11,11 @@ class ChipOutput(val ref: String, val said: String, val remarks: List<String>)
 /** Microcontrollers in the deck. Their lines begin with *! and are read by us, not by ngspice, for which they are comments. */
 object Chips {
     const val CHIP = "*!chip "; const val FLASH = "*!flash "; const val KEEP = "*!keep"; private const val MARK = "*!"
+    /** Marks the node of a pin that takes no part in the calculation: the chip itself says what voltage it has. */
+    const val LOOSE = "~"
+    /** A board has many pins, and most are not used. Without them a live run is much faster. [watched] are pins that a probe touches; an edge there must be seen exactly. */
+    fun loose(p: Project, lib: PartSource, watched: Set<PinRef>): Set<PinRef> { val joined = p.circuit.nets.values.filter { it.pins.size > 1 }.flatMapTo(HashSet()) { it.pins }
+        return p.circuit.parts.values.filter { it.sheet == Sheet.ROOT }.flatMap { x -> lib.of(p.circuit, x)?.let { inside(it) }?.pins?.filterKeys { it[0] != 'Z' }?.values.orEmpty().map { PinRef(x.id, TerminalId(it)) } }.filterTo(HashSet()) { it !in joined && it !in watched && !it.terminal.v.contains("RESET") } }
 
     /** The line `*!chip ref chip hertz name=node…`, see world.h for the names. */
     class Use(val ref: String, val chip: Chip, val hz: Double, val spec: String, private val nodes: Map<String, String>) {
@@ -22,11 +28,17 @@ object Chips {
     class Inside(val chip: Chip, val pins: Map<String, String>)
     fun inside(d: PartDefinition): Inside? { val l = d.spice?.lines?.firstOrNull { it.startsWith(CHIP) } ?: return null; val w = l.removePrefix(CHIP).split(' '); return Inside(Chip.of(w[1]), w.drop(3).filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=').trim('<', '>') }) }
 
+    /** What a program for this part has to be made for; null when the part has no chip that runs programs. */
+    fun target(d: PartDefinition, part: Part): Target? { val i = inside(d) ?: return null; val w = d.spice!!.lines.first { it.startsWith(CHIP) }.removePrefix(CHIP).split(' ')[2]
+        val hz = if (w.startsWith("{")) w.trim('{', '}').let { k -> part.values[k]?.let { Units.parse(it)?.value } ?: Units.parse(d.fields.first { it.key == k }.default)!!.value } else w.toDouble()
+        return Target(i.chip, hz.toInt().coerceIn(1000, 40_000_000), boards[d.id.v]?.let { mapOf(it to "1") }.orEmpty()) }
+    private val boards = mapOf("arduino_uno" to "ARDUINO_AVR_UNO", "arduino_nano" to "ARDUINO_AVR_NANO", "arduino_mega" to "ARDUINO_AVR_MEGA2560")
     internal fun mine(line: String) = line.startsWith(MARK)
     internal fun load(lines: List<String>) {
         val own = lines.filter(::mine); NativeSpice.chipsClear(own.any { it == KEEP }); if (own.isEmpty()) return
         val flash = own.filter { it.startsWith(FLASH) }.associate { l -> l.removePrefix(FLASH).split(' ', limit = 2).let { it[0] to bytes(it[1]) } }
         for (l in own) if (l.startsWith(CHIP)) { val c = Use.of(l); NativeSpice.chip(c.ref, Chip.text(c.chip.id), c.hz, c.spec, flash[c.ref] ?: ByteArray(0)) }
+        own.filter { it.startsWith("${MARK}breaks ") }.forEach(::order)
     }
     internal fun output(): List<ChipOutput> = generateSequence(0) { it + 1 }.map { NativeSpice.chipSaid(it) }.takeWhile { it != null }.map { b -> val s = String(b!!, Charsets.ISO_8859_1); val (ref, rest) = s.split('\n', limit = 2); ChipOutput(ref, rest.substringAfter('\u0000'), rest.substringBefore('\u0000').lines().filter { it.isNotEmpty() }) }.toList()
     /** An order for one chip while it runs: *!type u1 48690a, *!reset u1, *!go u1. */

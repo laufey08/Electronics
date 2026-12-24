@@ -35,3 +35,11 @@ IMPEXP void *bench_resistor(const char *name)
 }
 IMPEXP void bench_set(void *r, double ohms) { RESinstance *i = (RESinstance *) r; i->RESresist = ohms; i->RESconduct = i->RESm / ohms; i->RESacResist = ohms; i->RESacConduct = i->RESconduct; }
 IMPEXP void bench_first_order(void) { CKTcircuit *c = bench_ckt(); if (c) c->CKTorder = 1; }
+
+/* What sharedsync() does when nobody outside takes part. */
+int bench_no_sync(double *time, double *delta, double olddelta, double finalt, double delmin, int redostep, int *rejected, int loc)
+{
+    (void) delta; (void) finalt; (void) delmin; (void) loc;
+    if (!redostep) return 0;
+    *time -= olddelta; (*rejected)++; return 1;
+}

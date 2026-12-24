@@ -35,6 +35,15 @@ cat "$HERE/bench_live.c" >> "$SRC/src/sharedspice.c"
 # A step that BENCH asks for again (see native/chips/world.h) must also take back the events of the logic models, as ngspice does for its own repeats.
 sed -i '/olddelta_for_shared_sync, ckt->CKTfinalTime/,/goto nextTime/ s@goto nextTime; .*@&\n        if (!redostep) { ckt->CKTorder = 1; if (ckt->evt->counts.num_insts > 0) EVTbackup(ckt, ckt->CKTtime + ckt->CKTdelta); }@' "$SRC/src/spicelib/analysis/dctran.c"
 grep -q 'if (!redostep) { ckt->CKTorder = 1;' "$SRC/src/spicelib/analysis/dctran.c"
+# The search for the starting voltages is no passing of time: nobody outside may steer it, and chips must not run in it.
+sed -i 's/^extern int sharedsync(/#define sharedsync bench_no_sync\n&/' "$SRC/src/spicelib/analysis/optran.c"
+grep -q '^#define sharedsync' "$SRC/src/spicelib/analysis/optran.c"
+# Only circuits with a microcontroller are steered; every other run is exactly ngspice's own.
+sed -i 's/^static bool wantsync = FALSE;/&\nIMPEXP int bench_steered = 0;/; s/^    if (!wantsync) {$/    if (!wantsync || !bench_steered) {/' "$SRC/src/sharedspice.c"
+grep -q '!wantsync || !bench_steered' "$SRC/src/sharedspice.c"; grep -q '^IMPEXP int bench_steered' "$SRC/src/sharedspice.c"
+# Steered from outside, the last step before the end could shrink to nothing, and the run never arrived.
+sed -i 's/^                if (newdelta <= 0.0)$/                if (newdelta <= delmin)/' "$SRC/src/sharedspice.c"
+grep -q 'if (newdelta <= delmin)' "$SRC/src/sharedspice.c"
 # ngspice never forgets ".save none", so after a live run every later analysis would keep only its last point.
 sed -i 's/^        numsaves = ft_getSaves(&saves);/        savenone = FALSE;\n\0/' "$SRC/src/frontend/outitf.c"
 grep -q '^        savenone = FALSE;' "$SRC/src/frontend/outitf.c"

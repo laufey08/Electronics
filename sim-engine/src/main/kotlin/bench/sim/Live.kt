@@ -66,18 +66,19 @@ class LiveReader(memory: ByteBuffer, names: List<String>, /** Pairs of signals t
 }
 
 /** What to simulate for a circuit that is plugged together, and how to change it while it runs. [project] is `Project.built`. */
-class LivePlan(val project: Project, private val lib: PartSource, /** Shorter steps than needed (below 1) show more, longer ones run faster. */ private val fineness: Double = 1.0) {
+class LivePlan(val project: Project, private val lib: PartSource, /** Shorter steps than needed (below 1) show more, longer ones run faster. */ private val fineness: Double = 1.0, /** Pins that a probe touches. */ watched: Set<PinRef> = emptySet()) {
+    private val loose = Chips.loose(project, lib, watched)
     private val deck = write(project)
     /** No supply on a bench gives endless current. Without a limit of its own it stops at [BENCH_AMPS], so a short circuit is a warning and not a circuit without a solution. */
     private fun limited(p: Project) = p.copy(circuit = p.circuit.copy(parts = p.circuit.parts.mapValues { (_, x) -> if (x.definition.v !in SOURCES || lib.of(p.circuit, x)?.fields?.none { it.key == "limit" } != false || Units.parse(x.values["limit"] ?: "0")?.value != 0.0) x else x.copy(values = x.values + ("limit" to "$BENCH_AMPS")) }))
-    private fun write(q: Project) = limited(q).let { p -> NetlistWriter(p, lib).write(DirectiveParser.parse(p.schematic.directives.map { it.text }.filter { !it.trim().startsWith(".ic", true) })) }
+    private fun write(q: Project) = limited(q).let { p -> NetlistWriter(p, lib, loose = loose).write(DirectiveParser.parse(p.schematic.directives.map { it.text }.filter { !it.trim().startsWith(".ic", true) })) }
     val problems get() = deck.problems; val notes get() = deck.notes; val lines get() = deck.lines
     private val nets = project.circuit.nets.values.filter { it.sheet == Sheet.ROOT }; private val netOf = nets.flatMap { n -> n.pins.map { it to Names.node(n.name) } }.toMap()
-    val wanted: List<String> = (nets.map { Names.node(it.name) }.filter { it != "0" } + project.circuit.parts.values.filter { it.sheet == Sheet.ROOT }.flatMap { p -> pins(p).dropLast(1).map { Names.current(p.refDes, it) } }).distinct()
+    val wanted: List<String> = (nets.map { Names.node(it.name) }.filter { it != "0" } + project.circuit.parts.values.filter { it.sheet == Sheet.ROOT }.flatMap { p -> pins(p).dropLast(1).filter { PinRef(p.id, it) !in loose }.map { Names.current(p.refDes, it) } }).distinct()
     private fun pins(p: Part) = lib.of(project.circuit, p)?.terminals?.toList().orEmpty()
     fun node(pin: PinRef): String? = netOf[pin]
     /** The current into a pin is one signal, or for the last pin the sum of the others turned round. */
-    fun current(pin: PinRef): Pair<List<String>, Int>? { val p = project.circuit.parts[pin.part] ?: return null; val t = pins(p); if (pin.terminal !in t) return null; return if (pin.terminal != t.last()) listOf(Names.current(p.refDes, pin.terminal)) to 1 else t.dropLast(1).map { Names.current(p.refDes, it) } to -1 }
+    fun current(pin: PinRef): Pair<List<String>, Int>? { val p = project.circuit.parts[pin.part] ?: return null; val t = pins(p); if (pin.terminal !in t || pin in loose) return null; return if (pin.terminal != t.last()) listOf(Names.current(p.refDes, pin.terminal)) to 1 else t.dropLast(1).filter { PinRef(p.id, it) !in loose }.map { Names.current(p.refDes, it) } to -1 }
 
     /** Steps short enough to draw the fastest source properly. Everything else ngspice finds out by itself. */
     val step: Double get() { val f = lines.mapNotNull { l -> val w = l.lowercase(); val a = wave.find(w)?.let { m -> m.groupValues[2].trim().split(Regex("[\\s,]+")).map { it.toDoubleOrNull() ?: 0.0 } } ?: return@mapNotNull if (w[0] == 'b' && "time" in w) 2000.0 else null
@@ -85,12 +86,13 @@ class LivePlan(val project: Project, private val lib: PartSource, /** Shorter st
         return min(1e-3, if (f > 0) 1 / (50 * f) else 1.0) * fineness }
 
     /** Power is switched on at time 0, or the run goes on from the voltages in [from], for instance after a part was added. */
-    fun job(from: Map<String, Double> = emptyMap(), /** Begin as if the power had been on for a long time. */ settled: Boolean = false): LiveJob { val s = step; val t = "tran $s 1e7 0 $s"; val known = from.filter { (k, v) -> k in wanted && v.isFinite() && '#' !in k }
+    fun job(from: Map<String, Double> = emptyMap(), /** Begin as if the power had been on for a long time. */ settled: Boolean = false, /** Breakpoints, as orders to the chips. */ first: List<String> = emptyList()): LiveJob { val s = step; val t = "tran $s 1e7 0 $s"; val known = from.filter { (k, v) -> k in wanted && v.isFinite() && '#' !in k }
         // Every pin but the last has a meter in front of it, so the part itself hangs on a point of its own.
         val inner = project.circuit.parts.values.filter { it.sheet == Sheet.ROOT }.flatMap { p -> pins(p).dropLast(1).mapNotNull { t -> known[node(PinRef(p.id, t))]?.let { Names.inner(p.refDes, t) to it } } }
         val ic = (known.toList() + inner).chunked(20).map { c -> ".ic " + c.joinToString(" ") { (n, v) -> "v($n)=$v" } }
         val ways = listOf(LiveStart("$t uic", ic), LiveStart(t), LiveStart("$t uic", ic + ".options method=gear itl1=500 itl4=200"), LiveStart(t, listOf(".options method=gear reltol=0.01 abstol=1n vntol=10u itl1=1000 itl4=300")))
-        return LiveJob(if (from.isEmpty()) lines else write(charged(from)).lines.let { listOf(it[0], Chips.KEEP) + it.drop(1) }, wanted, if (settled && from.isEmpty()) listOf(ways[1], ways[3], ways[0], ways[2]) else ways) }
+        val deck = if (from.isEmpty()) lines else write(charged(from)).lines.let { listOf(it[0], Chips.KEEP) + it.drop(1) }
+        return LiveJob(deck.take(1) + first + deck.drop(1), wanted, if (settled && from.isEmpty()) listOf(ways[1], ways[3], ways[0], ways[2]) else ways) }
 
     /** Capacitors keep their voltage and coils their current. */
     private fun charged(from: Map<String, Double>): Project = project.copy(circuit = project.circuit.copy(parts = project.circuit.parts.mapValues { (_, p) -> val t = pins(p); if (t.size != 2 || lib.of(project.circuit, p)?.fields?.none { it.key == "ic" } != false) return@mapValues p

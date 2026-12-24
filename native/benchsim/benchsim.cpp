@@ -14,7 +14,7 @@
 #include "ngspice/sharedspice.h"
 #include "../chips/world.h"
 
-extern "C" { void bench_pause(void); int bench_refresh(double step); }   // from native/bench_live.c
+extern "C" { void bench_pause(void); int bench_refresh(double step); extern int bench_steered; }   // from native/bench_live.c
 
 namespace {
 std::mutex logLock;
@@ -43,6 +43,7 @@ bench::World world; char* views = nullptr; double shown = 0;
 Head* live = nullptr;
 std::vector<std::string> wanted;
 std::vector<int> slotOf;                 // for each vector of ngspice, where it goes, or -1
+std::vector<int> looseSlot;              // the same for the pins of chips that are not in the circuit
 std::atomic<bool> nudge{false};          // the app has an order waiting
 bool paused = false;                     // the run stopped because of the nudge, not because it failed
 double paceSim = 0, paceWall = 0, paceRate = -1;
@@ -72,11 +73,13 @@ int onData(pvecvaluesall d, int, int, void*) {
         slotOf.assign(d->veccount, -1);
         for (int i = 0; i < d->veccount; i++) { std::string n(d->vecsa[i]->name); if (n.size() > 3 && (n[0] == 'V' || n[0] == 'v') && n[1] == '(') n = n.substr(2, n.size() - 3);   // names that begin with a digit
             if (n == "time") slotOf[i] = -2; else if (auto f = at.find(n); f != at.end()) slotOf[i] = f->second; }
+        looseSlot.clear(); world.loose([&](const std::string& n, double) { auto f = at.find(n); looseSlot.push_back(f == at.end() ? -1 : f->second); });
     }
     char* rec = reinterpret_cast<char*>(live) + kHead + static_cast<size_t>(live->written % live->capacity) * live->record;
     auto* v = reinterpret_cast<float*>(rec + 8); double t = 0;
     for (int i = 0; i < live->slots; i++) v[i] = NAN;
     for (int i = 0; i < d->veccount; i++) { const int s = slotOf[i]; if (s >= 0) v[s] = static_cast<float>(d->vecsa[i]->creal); else if (s == -2) t = d->vecsa[i]->creal; }
+    if (!looseSlot.empty()) { size_t k = 0; world.loose([&](const std::string&, double x) { if (const int s = looseSlot[k++]; s >= 0) v[s] = static_cast<float>(x); }); }
     memcpy(rec, &t, 8); live->time = t; live->state = 1;
     __atomic_store_n(&live->written, live->written + 1, __ATOMIC_RELEASE);
     show(false); pace(t);
@@ -158,8 +161,8 @@ FN(void, liveClose)(JNIEnv*, jobject) { live = nullptr; views = nullptr; }
 
 // Microcontrollers. All from the thread that runs ngspice, while it is not running.
 static std::vector<uint8_t> bytes(JNIEnv* e, jbyteArray a) { std::vector<uint8_t> b(static_cast<size_t>(e->GetArrayLength(a))); e->GetByteArrayRegion(a, 0, static_cast<jsize>(b.size()), reinterpret_cast<jbyte*>(b.data())); return b; }
-FN(void, chipsClear)(JNIEnv*, jobject, jboolean keep) { world.clear(keep); }
-FN(void, chip)(JNIEnv* e, jobject, jstring ref, jstring info, jdouble hz, jstring spec, jbyteArray flash) { world.add(str(e, ref), str(e, info), hz, str(e, spec), bytes(e, flash)); }
+FN(void, chipsClear)(JNIEnv*, jobject, jboolean keep) { world.clear(keep); bench_steered = 0; }
+FN(void, chip)(JNIEnv* e, jobject, jstring ref, jstring info, jdouble hz, jstring spec, jbyteArray flash) { world.add(str(e, ref), str(e, info), hz, str(e, spec), bytes(e, flash)); bench_steered = 1; }
 FN(void, chipOrder)(JNIEnv* e, jobject, jstring ref, jstring what, jbyteArray data) { world.order(str(e, ref), str(e, what), bytes(e, data)); show(true); }
 /** After a run: what a chip has sent, or null when there is no such chip. */
 FN(jbyteArray, chipSaid)(JNIEnv* e, jobject, jint i) { const std::string r = world.refOf(static_cast<size_t>(i)); if (r.empty()) return nullptr; const std::string s = r + "\n" + world.remarks(static_cast<size_t>(i)) + std::string(1, '\0') + world.said(static_cast<size_t>(i)); jbyteArray a = e->NewByteArray(static_cast<jsize>(s.size())); e->SetByteArrayRegion(a, 0, static_cast<jsize>(s.size()), reinterpret_cast<const jbyte*>(s.data())); return a; }

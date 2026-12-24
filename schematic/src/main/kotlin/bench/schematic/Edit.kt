@@ -324,7 +324,7 @@ class Editor(private val lib: PartSource) {
     fun copy(p: Project, sel: Set<Item>): Project {
         val ids = sel.filterIsInstance<Item.Sym>().mapTo(HashSet()) { it.part }; val words = sel.mapNotNull { (it as? Item.L)?.id ?: (it as? Item.D)?.id }.toSet()
         return Project("clip", "Clipboard", Circuit(p.circuit.parts.filterKeys { it in ids }, sheets = p.circuit.sheets, params = p.circuit.params, groups = p.circuit.groups.filter { ids.containsAll(it.parts) }.map { it.copy(labels = it.labels.intersect(words)) }, marks = p.circuit.marks.filterKeys { it in ids }), SchematicLayout(p.schematic.symbols.filter { it.part in ids }, p.schematic.wires.filter { Item.W(it.id) in sel },
-            p.schematic.labels.filter { Item.L(it.id) in sel }, p.schematic.directives.filter { Item.D(it.id) in sel }, p.schematic.buses.filter { Item.B(it.id) in sel }), p.breadboard.only(ids), models = p.models)
+            p.schematic.labels.filter { Item.L(it.id) in sel }, p.schematic.directives.filter { Item.D(it.id) in sel }, p.schematic.buses.filter { Item.B(it.id) in sel }), p.breadboard.only(ids), models = p.models, firmware = p.firmware.filter { it.part in ids })
     }
     /** Takes copies of parts into a project, with their models and highlights, but without a place in any view. Gives the new name of each. */
     fun adopt(p: Project, clip: Project, only: Set<PartId>, sheet: SheetId): Pair<Project, Map<PartId, PartId>> { var q = p; val ids = LinkedHashMap<PartId, PartId>()
@@ -332,7 +332,7 @@ class Editor(private val lib: PartSource) {
             val own = part.definition.v.removePrefix(Sheet.PREFIX)
             if (part.definition.v.startsWith(Sheet.PREFIX) && (SheetId(own) !in p.circuit.sheets || p.id != clip.id && own == sheet.v)) continue // the sheet it uses is not in this project
             val id = freePart(q); ids[part.id] = id
-            q = q.copy(circuit = q.circuit.copy(parts = q.circuit.parts + (id to part.copy(id = id, sheet = sheet, refDes = freeRef(q, part.refDes.trimEnd { it.isDigit() }.ifEmpty { "X" }))), marks = q.circuit.marks + (clip.circuit.marks[part.id]?.let { mapOf(id to it) } ?: emptyMap())))
+            q = q.copy(circuit = q.circuit.copy(parts = q.circuit.parts + (id to part.copy(id = id, sheet = sheet, refDes = freeRef(q, part.refDes.trimEnd { it.isDigit() }.ifEmpty { "X" }))), marks = q.circuit.marks + (clip.circuit.marks[part.id]?.let { mapOf(id to it) } ?: emptyMap())), firmware = q.firmware + clip.firmware.filter { it.part == part.id }.map { it.copy(part = id) })
         }
         val have = p.models.map { it.file }.toSet(); return q.copy(models = q.models + clip.models.filter { it.file !in have && it !in p.models }) to ids }
     /** Copies of groups are groups as well. [words] are the new names of labels and notes. */

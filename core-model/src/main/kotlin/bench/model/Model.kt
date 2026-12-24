@@ -124,7 +124,13 @@ import kotlinx.serialization.Serializable
 // ---- Project ----
 
 @Serializable data class ImportedModel(val file: String, val text: String)
-@Serializable data class Firmware(val part: PartId, val name: String, val hex: String, val source: String? = null)
+@Serializable data class CodeFile(val name: String, val text: String)
+/** The program of a microcontroller. [hex] is what it runs, empty before the first upload. [source] is the sketch, null for a program that came as a HEX file, and [more] are its other files. [made] says from which text the hex was made. */
+@Serializable data class Firmware(val part: PartId, val name: String, val hex: String, val source: String? = null, val more: List<CodeFile> = emptyList(), val made: Int? = null) {
+    val files get() = listOfNotNull(source?.let { CodeFile(name, it) }) + more
+    /** Written, but not uploaded since. */ val stale get() = source != null && made != files.hashCode()
+    companion object { const val MOST = 40; const val LONGEST = 500_000; val NAME = Regex("[A-Za-z_][A-Za-z0-9_-]{0,40}\\.(ino|h|hpp|cpp|c)") }
+}
 
 /** An analysis is stored as the SPICE text the user sees, plus whether it is switched on. */
 @Serializable data class Analysis(val command: String, val enabled: Boolean = true)

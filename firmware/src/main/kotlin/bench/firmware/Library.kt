@@ -20,3 +20,13 @@ object Library {
     private val routines: Map<String, List<String>> by lazy { val m = HashMap<String, List<String>>(); var l = ArrayList<String>(); for (x in (Chip.resource("firmware/runtime.txt") ?: "").lines()) { val s = x.substringBefore(';').trimEnd(); if (s.isBlank()) continue; if (s[0] == '#') { l = ArrayList(); m[s.drop(1)] = l } else l += s.trim() }; m }
     internal fun routine(n: String, c: Chip): List<String>? = (if (!c.mul) routines["$n small"] else null) ?: routines[n]
 }
+
+/** A program to start from. */
+class Sample(val id: String, val title: String, val about: String, private val not: Set<String>) {
+    val text by lazy { Chip.resource("examples/$id.ino")!! }
+    companion object {
+        /** What an empty editor starts with. */ const val EMPTY = "void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n"
+        private val every by lazy { Chip.resource("examples/index.txt")!!.lines().filter { it.isNotBlank() }.map { l -> val w = l.split('|'); Sample(w[0], w[1], w[2], w.getOrElse(3) { "" }.split(' ').toSet()) } }
+        fun forChip(chip: String) = every.filter { chip !in it.not }
+    }
+}

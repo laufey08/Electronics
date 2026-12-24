@@ -31,6 +31,8 @@ public:
     void before(double t, double* delta);                // ngspice is about to take a step
     int after(double t, double* delta, bool redo);       // it has solved it; 1 asks for that step again, with *delta
     bool held() const { for (auto& c : chips) if (c->avr->atBreak && !c->avr->goOn && c->on) return true; return false; }
+    /** Pins that are not in the circuit, by the name of their net. */
+    template <class F> void loose(F&& f) const { for (auto& c : chips) for (auto& p : c->pins) if (p.quiet) f(p.node, p.v0 - c->gnd_.v0); }
     void publish(char* memory, int slots, bool all);
     std::string said(size_t i) const { return i < chips.size() ? chips[i]->said : ""; } std::string remarks(size_t i) const { return i < chips.size() ? chips[i]->notes() : ""; } std::string refOf(size_t i) const { return i < chips.size() ? chips[i]->ref : ""; }
 
@@ -43,12 +45,12 @@ private:
         explicit Chip(World& w) : w(w) { index.fill(-1); }
         void drive(int pin, Drive d) override; double volts(int pin) override; double vcc() override; void sent(int usart, uint8_t b) override;
         double at(const Rail& r) const { return r.at < 0 ? 0 : r.v0 + (r.v1 - r.v0) * w.part(avr->time(avr->now)); }
-        void begin(); void read(bool first); void accept(double t); void advance(double t); void apply(bool quiet); void remark(const std::string& s); std::string notes() const;
+        void begin(); void read(bool first); void accept(double t); void advance(double t); void apply(); void remark(const std::string& s); std::string notes() const;
     };
     friend struct Chip;
     double part(double t) const { return t2 <= t1 ? 1 : t <= t1 ? 0 : t >= t2 ? 1 : (t - t1) / (t2 - t1); }
     void begin(); void accept(double t); void apply();
-    std::vector<std::unique_ptr<Chip>> chips, old; bool keeping = false, running = false, small = false; double t1 = 0, t2 = 0, ran = 0, due = NONE; std::map<std::string, std::vector<uint8_t>> eeproms;
+    std::vector<std::unique_ptr<Chip>> chips, old; bool keeping = false, running = false, small = false; double t1 = 0, t2 = 0, edge = 0, first = 0, ran = 0, due = NONE; std::map<std::string, std::vector<uint8_t>> eeproms;
     static constexpr double NONE = 1e300;
 };
 }  // namespace bench

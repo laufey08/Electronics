@@ -64,4 +64,13 @@ class ReviewedFaultsTest {
     @Test fun `an imported MOSFET model runs`() { val c = C(); c.p = c.p.copy(models = listOf(ImportedModel("m.lib", ".model MYN NMOS(LEVEL=1 VTO=1 KP=1m)"))); val e = ModelIndex.entries(c.p.models[0].text)[0]
         c.part("V1", "vsource", "+=vdd -=0", "5").part("R1", "resistor", "1=vdd 2=d").part("M1", "nmos_l1", "D=d G=vdd S=0", model = ModelRef(e.name, e.pins.map(::TerminalId))); assertTrue(v(c.p, "d") in 0.8..1.4) }
     @Test fun `absurd numbers are refused, not fatal`() { for (x in listOf("1e99999999999", "1e2147483647", "1e999999k")) assertNull(Units.parse(x)) }
+
+    @Test fun `a program belongs to its chip, copied, deleted and saved`() { val (a, u) = ed.place(Project("t", "t"), PartDefId("arduino_uno"), Placement(Pt(0, 0))); val p = a.copy(firmware = listOf(Firmware(u, "blink.ino", ":00000001FF", "void loop() { }", listOf(CodeFile("more.h", "int x;"))))); assertTrue(p.firmware[0].stale)
+        val sel = setOf<Item>(Item.Sym(u, 0)); val (q, new) = ed.paste(p, ed.copy(p, sel), Pt(40, 40), Sheet.ROOT); val id = (new.first() as Item.Sym).part; assertNotEquals(u, id); assertEquals(p.firmware[0].copy(part = id), q.firmware.single { it.part == id })
+        assertEquals(listOf(id), ed.delete(q, sel).firmware.map { it.part }); val out = java.io.ByteArrayOutputStream().also { ProjectFile.write(q, it) }; assertEquals(q.firmware, ProjectFile.read(out.toByteArray().inputStream()).firmware)
+        for (bad in listOf(p.firmware + p.firmware, listOf(p.firmware[0].copy(more = listOf(CodeFile("../x", "")))), listOf(p.firmware[0].copy(source = "x".repeat(600_000))))) assertFailsWith<BadProjectException> { ProjectFile.read(java.io.ByteArrayOutputStream().also { ProjectFile.write(p.copy(firmware = bad), it) }.toByteArray().inputStream()) } }
+
+    @Test fun `a board alone on the sheet runs on its USB cable`() { val (a, u) = ed.place(Project("t", "t"), PartDefId("arduino_uno"), Placement(Pt(0, 0))); val d = lib.find(PartDefId("arduino_uno"))!!; val t = Chips.target(d, a.circuit.parts.getValue(u))!!; assertEquals(16_000_000, t.hz)
+        val hex = bench.firmware.Compiler.build(t, listOf(bench.firmware.Source("a.ino", "void setup() { Serial.begin(9600); Serial.print(\"hi\"); }\nvoid loop() { }"))).image!!.hex; val r = run(a.copy(firmware = listOf(Firmware(u, "a.ino", hex, "")))
+            .drawn().withNets(lib), ".tran 5m"); assertTrue(r.ok, "${r.problems} ${r.log.takeLast(300)}"); assertEquals("hi", r.chips.single().said) }
 }

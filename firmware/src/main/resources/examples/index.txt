@@ -1,0 +1,16 @@
+blink|Blink|The light on the board goes on and off every second.
+button|Button|A button between pin 2 and GND switches the light.
+fade|Fade|A LED on pin 9 gets slowly brighter and darker.
+knob|Knob to serial|Reads a potentiometer on A0 and sends its voltage.|attiny85
+notwait|Two things at once|Blinks and watches a button without delay().
+count|Count presses|Every press counts once, although the contact bounces.|attiny85
+traffic|Traffic light|Red, yellow and green on pins 10, 9 and 8.|attiny85
+melody|Melody|Plays a tune on a small speaker at pin 8.|attiny85
+echo|Answer the computer|Reads words from the serial monitor and obeys them.|attiny85
+interrupt|Interrupt|Pin 2 interrupts the program at any moment.|attiny85
+servo|Servo|Turns a servo on pin 9 from side to side.|attiny85
+shift|Shift register|Counts in binary on eight LEDs behind a 74HC595.|attiny85
+lcd|LCD text|Writes on a 16 by 2 display.|attiny85
+scan|Find I²C devices|Asks every address on the I²C bus whether somebody is there.|attiny85
+remember|Remember|Counts how often it was started, in the EEPROM.|attiny85
+timer|Timer by hand|Sets timer 1 itself, through its registers.|attiny85 atmega32a

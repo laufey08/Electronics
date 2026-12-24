@@ -105,6 +105,7 @@ object ProjectFile {
         need(p.breadboard.notes.size <= 500 && p.breadboard.notes.all { it.text.length <= 1000 && it.x in -9_999..9_999 && it.y in -9_999..9_999 && (it.part == null || it.part in placed) }, "notes")
         need(p.breadboard.probes.size <= 40 && p.breadboard.probes.all { there(it.at) }, "probes")
         need(p.schematic.probes.size <= 40 && p.schematic.probes.all { it.at.x in -9_999_999..9_999_999 && it.at.y in -9_999_999..9_999_999 }, "schematic probes")
+        need(p.firmware.map { it.part }.distinct().size == p.firmware.size && p.firmware.all { f -> f.part in c.parts && f.hex.length <= 1_500_000 && f.name.length <= 100 && f.more.size <= Firmware.MOST && f.more.all { it.name.matches(Firmware.NAME) } && f.files.sumOf { it.text.length } <= Firmware.LONGEST }, "program")
         p.pcb.parts.forEach { need(it.part in c.parts, "PCB part") }
     }
 }
