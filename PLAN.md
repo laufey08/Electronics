@@ -490,9 +490,9 @@ Added on request:
 - [x] 2.19 Bode plotter
 
 **2D. Staying in sync**
-- [ ] 2.20 Differences screen: exact pins, fix either side
+- [x] 2.20 Differences screen: exact pins, fix either side
 - [x] 2.21 Build from schematic, one part at a time
-- [ ] 2.22 Make schematic from breadboard
+- [x] 2.22 Make schematic from breadboard
 - [x] 2.23 Acceptance test: schematic and breadboard results match
 
 **2E. Microcontroller**

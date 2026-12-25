@@ -98,6 +98,7 @@ private val LOUPE = 168.dp
             b.frame?.let { r -> drawRect(c.select.copy(alpha = 0.12f), r.topLeft, r.size); drawRect(c.select, r.topLeft, r.size, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))) }
             // Names beside the probes, because colours alone do not tell everybody which is which.
             for ((id, a) in b.picker.tips) dot(a, 0.5f, Color(0xFF000000.toInt() or (PROBES[id] ?: 0)))
+            b.m.compare.marks?.let { (odd, rest) -> for (q in b.project.breadboard.parts) { val part = b.project.circuit.parts[q.part] ?: continue; val pads = b.m.lib.of(b.project.circuit, part)?.physical(part)?.pads ?: continue; for ((pad, h) in q.leads) { val pin = PinRef(q.part, pads[pad] ?: continue); val ink = if (pin in odd) c.danger else if (pin in rest) c.select else continue; b.placer.end(h)?.let { dot(it, 1f, ink); dot(it, 1.3f, ink, true) } } } }
             b.jumper?.takeIf { b.held == null }?.let { j -> for (h in listOf(j.a, j.b)) b.placer.end(h)?.let { dot(it, 0.7f, c.select, true) } }
  }
         // The finger hides exactly what matters, so the spot under it is shown enlarged in the corner it is not in.

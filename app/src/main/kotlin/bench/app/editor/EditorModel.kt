@@ -62,6 +62,7 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
 
     // ---- Editing ----
 
+    val compare = Compare(this)
     fun edit(label: String, group: Any? = null, f: (Project) -> Project) { val next = f(project); if (next == project) return; history.apply(label, next.withNets(s.library).pruned(), group); sync(); autosave() }
     private fun sync() { project = history.now; undoLabel = history.undoLabel; redoLabel = history.redoLabel
         val parts = project.circuit.parts; if (sheet !in project.circuit.sheets) sheet = Sheet.ROOT

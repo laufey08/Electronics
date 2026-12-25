@@ -24,6 +24,10 @@ class Builder(private val lib: PartSource) {
         // Big chips first, then what stands on stiff legs, then what can bend to reach them, and last what lies on the table.
         val part = w.minWithOrNull(compareBy({ order(state.placer.shape(it)) }, { p.circuit.parts.keys.indexOf(it.id) })) ?: return null
         state.place(part)?.let { return it }; return board(p, BoardType.HALF, " There is no good place left for ${part.refDes}.") }
+    /** Plugs in one part, or adds a board when there is no good place for it. */
+    fun place(p: Project, id: PartId): Step? { val part = p.circuit.parts[id] ?: return null; return (if (p.breadboard.boards.isEmpty()) null else State(p).place(part)) ?: board(p, BoardType.HALF) }
+    /** The next wire that one of these nets still needs. */
+    fun wire(p: Project, nets: Set<String>): Step? = State(p).wire(nets)
     /** Everything at once. */
     fun all(start: Project): Project { var p = start; repeat(2000) { p = next(p)?.project ?: return p }; return p }
     private fun board(p: Project, t: BoardType, why: String = ""): Step? { if (p.breadboard.boards.size >= 8) return null; val q = ed.addBoard(p, t); return Step("Lay a ${if (t == BoardType.HALF) "half-size" else "full-size"} breadboard on the table.$why", Thing.OfBoard(q.breadboard.boards.last().id), q) }
@@ -47,6 +51,8 @@ class Builder(private val lib: PartSource) {
         val allPins = p.breadboard.parts.flatMap(::pins)
         /** Nets on each joined piece of metal. More than one means that something is wired differently from the schematic. */
         val nets = HashMap<Any, HashSet<String>>().also { m -> allPins.forEach { (pin, _) -> m.getOrPut(uf.find(pin)) { HashSet() } += net(pin) } }
+        /** The nets on a piece of metal. Pads that lead nowhere inside the part do no harm there. */
+        fun real(root: Any) = nets[root].orEmpty().filterTo(HashSet()) { !it.substringAfterLast('.').startsWith("nc") }
         val room = HashMap<Any, Int>().also { m -> boards.forEach { b -> b.type.rows.forEach { r -> for (c in 1..b.type.columns) { val h = Hole(b.id, r, c); val s = b.strip(h) ?: continue; if (free(h)) m.merge(s, 1, Int::plus) } } } }
         fun free(h: Hole) = h !in bench.used && bench.cell(h) !in placer.every
         fun allowed(h: Hole, net: String): Boolean { val on = nets[uf.find(strip(h))]; if (on != null) return on.size == 1 && net in on; val r = if (h.row.length == 2) rail(h.row) else return true; return r == net }
@@ -84,11 +90,11 @@ class Builder(private val lib: PartSource) {
         private fun table(part: Part): Step? = placer.table(part)?.let { Step("Put ${name(part)} on the table behind the board.", Thing.OfPart(part.id), ed.place(p, it)) }
 
         /** The shortest wire that joins two pieces of metal that belong together. */
-        fun wire(): Step? { val holes = HashMap<Any, MutableList<Hole>>(); boards.forEach { b -> b.type.rows.forEach { r -> for (c in 1..b.type.columns) { val h = Hole(b.id, r, c); if (b.strip(h) != null && free(h)) holes.getOrPut(uf.find(strip(h))) { ArrayList() } += h } } }
+        fun wire(only: Set<String>? = null): Step? { val holes = HashMap<Any, MutableList<Hole>>(); boards.forEach { b -> b.type.rows.forEach { r -> for (c in 1..b.type.columns) { val h = Hole(b.id, r, c); if (b.strip(h) != null && free(h)) holes.getOrPut(uf.find(strip(h))) { ArrayList() } += h } } }
             p.breadboard.parts.forEach { b -> pins(b).forEach { (pin, h) -> if (h.board.startsWith(ON_TABLE)) holes.getOrPut(uf.find(pin)) { ArrayList() } += h } }
             val names = p.circuit.nets.values.filter { it.sheet == Sheet.ROOT }.map { it.name }
-            for (n in names.sortedBy { if (it == ground) 0 else if (it == supply) 1 else 2 }) { val groups = allPins.filter { net(it.first) == n }.map { uf.find(it.first) }.distinct().filter { nets[it]!!.size == 1 }; if (groups.size < 2) continue
-                val rails = railStrips.filterValues { h -> rail(h[0].row) == n }.keys.map { uf.find(it) }.distinct().filter { nets[it] == null || nets[it] == setOf(n) }; val off = groups.filter { it !in rails }
+            for (n in names.filter { only == null || it in only }.sortedBy { if (it == ground) 0 else if (it == supply) 1 else 2 }) { val groups = allPins.filter { net(it.first) == n }.map { uf.find(it.first) }.distinct().filter { real(it) == setOf(n) }; if (groups.size < 2) continue
+                val rails = railStrips.filterValues { h -> rail(h[0].row) == n }.keys.map { uf.find(it) }.distinct().filter { real(it).let { r -> r.isEmpty() || r == setOf(n) } }; val off = groups.filter { it !in rails }
                 // With a rail everything goes there; without one the nearest two are joined.
                 val pairs = if (rails.isNotEmpty() && off.isNotEmpty()) off.flatMap { a -> rails.map { a to it } } else groups.flatMapIndexed { i, a -> groups.drop(i + 1).map { a to it } }
                 var best: Pair<Hole, Hole>? = null; var far = Float.MAX_VALUE
