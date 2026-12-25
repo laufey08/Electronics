@@ -52,7 +52,7 @@ class Sketch(private val lib: PartSource) {
     /** Joins pins that are drawn but apart: with a wire, or with a sign where the way is too long or the net has one already. */
     fun connect(p: Project, pins: Set<PinRef>): Project { var q = p; repeat(pins.size + 1) { val f = Field(q); val groups = pins.mapNotNull(f::net).distinct(); if (groups.size < 2) return q; val sign = f.named(groups.toSet()).minByOrNull { it.kind != LabelKind.GROUND && it.kind != LabelKind.POWER }
             if (sign != null && (sign.kind == LabelKind.GROUND || sign.kind == LabelKind.POWER)) return signs(q, pins, sign.name, sign.kind)
-            val from = groups.minBy { n -> f.nets.getValue(n).pins.size }; val rest = groups.toSet() - from; val goals = f.points(rest); val path = f.way(f.points(setOf(from)), groups.toSet(), FAR) { a, _ -> if (a in goals) 0 else null }
+            val from = groups.minBy { n -> f.nets.getValue(n).pins.size }; val rest = groups.toSet() - from; val goals = f.points(rest); /* Where two wires only cross they are not joined, so that is no place to start. */ val path = f.way(f.points(setOf(from)) - goals, groups.toSet(), FAR) { a, _ -> if (a in goals) 0 else null }
             q = if (path != null) lay(q, path) else return signs(q, pins, sign?.name ?: free(q, "N"), sign?.kind?.takeIf { it != LabelKind.PORT } ?: LabelKind.NET) }; return q }
     private fun free(p: Project, stem: String): String { val used = p.schematic.labels.mapTo(HashSet()) { it.name.lowercase() } + p.circuit.nets.values.map { it.name.lowercase() }; return generateSequence(1) { it + 1 }.map { "$stem$it" }.first { it.lowercase() !in used } }
     /** Gives every separate piece of a net a sign with the same name, or a short wire to one nearby. */
@@ -60,7 +60,7 @@ class Sketch(private val lib: PartSource) {
         for (pin in pins) { val f = Field(q); val n = f.net(pin) ?: continue; val net = NetId("${root.v}/$name"); if (n == net) continue; val own = setOf(n, net); val there = f.points(setOf(net)); val rots = if (kind == LabelKind.NET) listOf(0, 2) else listOf(0)
             fun box(at: Pt, rot: Int) = drawing.labelBox(Label("", root, at, name, kind, rot)).let { b -> when (kind) { LabelKind.GROUND -> Box(b.x0, at.y + 0.2, b.x1, b.y1); LabelKind.POWER -> Box(b.x0, b.y0, b.x1, at.y - 0.2); else -> Box(b.x0, b.y0, b.x1, at.y - 0.1) } }
             fun turn(at: Pt) = rots.firstOrNull { f.room(box(at, it), own) }
-            val path = f.way(f.points(setOf(n)), own, 60) { a, d -> /* Not back over the wire that leads to it. */ if (a in there) 0 else if (!(kind == LabelKind.GROUND && d == 3 || kind == LabelKind.POWER && d == 1) && turn(a) != null) 6 else null }; val end = path?.lastOrNull() ?: f.where.getValue(pin).first(); if (path != null) q = lay(q, path)
+            val path = f.way(f.points(setOf(n)) - there, own, 60) { a, d -> /* Not back over the wire that leads to it. */ if (a in there) 0 else if (!(kind == LabelKind.GROUND && d == 3 || kind == LabelKind.POWER && d == 1) && turn(a) != null) 6 else null }; val end = path?.lastOrNull() ?: f.where.getValue(pin).first(); if (path != null) q = lay(q, path)
             if (end !in there) q = q.sch { copy(labels = labels + Label(q.fresh("l"), root, end, name, kind, turn(end) ?: 0)) } }
         return q }
 

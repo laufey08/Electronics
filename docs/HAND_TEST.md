@@ -57,4 +57,15 @@ These are the things a computer without a screen, pen or graphics chip cannot ju
 40. **Build the same circuit on the breadboard** and run it there. Tell me the pace shown in the bar (such as *0.8x*). It is the one number I cannot measure here.
 41. **Wires beside a capacitor, the legs of push buttons and potentiometers, and probes between tall parts:** these were wrong before. Nothing should float or go through a part.
 
+**New in 0.4.0**
+
+Please run *Settings, Check this device* once more. It now also moves a breadboard with 100 parts, and I need those numbers.
+
+42. **Open a display example** and press the play button. The text should be readable in both views.
+43. **Move the slider of a sensor** while the circuit runs. The circuit should not start again.
+44. **Build a circuit, then take one wire out of the breadboard.** A number appears beside *Schematic | Breadboard*. Tap it, look at the marked pins, and mend it from either side.
+45. **Start an empty project on the breadboard,** put in a few parts and wires, then the blocks button, *Draw what is here in the schematic*. Is the drawing readable?
+46. **Buzzer:** an active buzzer on 5 V, or the Arduino example *Melody* with a passive one. Can you hear it, and does it stop when you pause?
+47. **Logic analyser:** clips on the two data wires of the display. Does it show the address and the text?
+
 If something is wrong, a screenshot and the step number are enough.

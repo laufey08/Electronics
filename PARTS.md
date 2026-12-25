@@ -7,7 +7,7 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 - **Test**: what was measured automatically. "runs" means only that the model simulates without an error.
 - **3D**: the part has a body for the breadboard. **Footprint** comes with the board editor, so that column is still empty.
 
-740 parts: 740 simulate, 281 of them have a measured test, 510 have a pinout that is second-sourced or has only two pins, 154 pinouts are unchecked.
+740 parts: 740 simulate, 553 of them have a measured test, 510 have a pinout that is second-sourced or has only two pins, 154 pinouts are unchecked.
 
 55 listed items are still open; each says why.
 
@@ -115,24 +115,24 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 |  | g_xnor | yes | functional | – |  | – | runs |
 |  | g_not | yes | functional | – |  | – | runs |
 | Tri-state buffer | g_tri | yes | functional | – |  | – | runs |
-| Latches | g_sr | yes | functional | – |  | – | runs |
+| Latches | g_sr | yes | functional | – |  | – | logic blocks count, toggle and store |
 |  | g_dl | yes | functional | – |  | – | runs |
 | D flip-flop | g_dff | yes | functional | – |  | – | runs |
 | JK flip-flop | g_jk | yes | functional | – |  | – | runs |
-| T flip-flop | g_t | yes | functional | – |  | – | runs |
+| T flip-flop | g_t | yes | functional | – |  | – | logic blocks count, toggle and store |
 | SR flip-flop | g_srff | yes | functional | – |  | – | runs |
-| Counter | g_cnt4 | yes | functional | – |  | – | runs |
+| Counter | g_cnt4 | yes | functional | – |  | – | logic blocks count, toggle and store |
 | Register | g_reg4 | yes | functional | – |  | – | runs |
 | RAM | g_ram | yes | functional | – |  | – | runs |
-| ROM | rom | yes | functional | – |  | – | runs |
-| State machine | fsm | yes | functional | – |  | – | runs |
-| Setup and hold checks | setup_hold | yes | functional | – |  | – | runs |
+| ROM | rom | yes | functional | – |  | – | ROM reads back its table |
+| State machine | fsm | yes | functional | – |  | – | state machine follows its tables |
+| Setup and hold checks | setup_hold | yes | functional | – |  | – | setup and hold violations are caught |
 | **Mixed-signal bridges** | | | | | | | |
-| TTL | br_ttl | yes | functional | – |  | – | runs |
-| 5 V CMOS | br_cmos5 | yes | functional | – |  | – | runs |
-| 3.3 V CMOS | br_cmos3 | yes | functional | – |  | – | runs |
+| TTL | br_ttl | yes | functional | – |  | – | level bridges use the right thresholds |
+| 5 V CMOS | br_cmos5 | yes | functional | – |  | – | level bridges use the right thresholds |
+| 3.3 V CMOS | br_cmos3 | yes | functional | – |  | – | level bridges use the right thresholds |
 | **Thermal** | | | | | | | |
-| Junction temperature | thermal | yes | functional | – |  | – | runs |
+| Junction temperature | thermal | yes | functional | – |  | – | junction temperature follows the power lost |
 
 ## 10.3 Passive components
 
@@ -314,7 +314,7 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | Bicolour | led_bi | yes | generic | yes |  | unchecked | runs |
 | RGB common anode | led_rgb_ca | yes | generic | yes |  | unchecked | runs |
 | RGB common cathode | led_rgb_cc | yes | generic | yes |  | unchecked | runs |
-| WS2812B | WS2812B | yes | functional | yes |  | yes (2nd source) | runs |
+| WS2812B | WS2812B | yes | functional | yes |  | yes (2nd source) | coloured lights |
 | **NPN** | | | | | | | |
 | 2N2222A | 2N2222A | yes | generic | yes |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
 | 2N3904 | 2N3904 | yes | generic | yes |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
@@ -431,15 +431,15 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | LM386 | LM386 | yes | functional | yes |  | yes (2nd source) | runs |
 | TDA2003 | TDA2003 | yes | generic | yes |  | yes (2nd source) | runs |
 | TDA2030 | TDA2030 | yes | generic | yes |  | yes (2nd source) | runs |
-| PAM8403 | PAM8403 | yes | functional | yes |  | yes (2nd source) | runs |
+| PAM8403 | PAM8403 | yes | functional | yes |  | yes (2nd source) | PAM8403 gain |
 | **Timers and oscillators** | | | | | | | |
-| NE555 | NE555 | yes | generic | yes |  | yes (2nd source) | 555 family frequency |
+| NE555 | NE555 | yes | generic | yes |  | yes (2nd source) | 555 astable; 555 family frequency |
 | NE556 | NE556 | yes | generic | yes |  | yes (2nd source) | runs |
 | TLC555 | TLC555 | yes | generic | yes |  | yes (2nd source) | 555 family frequency |
-| ICL8038 | ICL8038 | yes | functional | yes |  | unchecked | runs |
-| XR2206 | XR2206 | yes | functional | yes |  | unchecked | runs |
-| CD4046 | CD4046 | yes | functional | yes |  | yes (2nd source) | runs |
-| LM567 | LM567 | yes | functional | yes |  | unchecked | runs |
+| ICL8038 | ICL8038 | yes | functional | yes |  | unchecked | ICL8038 frequency and shapes |
+| XR2206 | XR2206 | yes | functional | yes |  | unchecked | XR2206 frequency and FSK |
+| CD4046 | CD4046 | yes | functional | yes |  | yes (2nd source) | CD4046 oscillates and locks |
+| LM567 | LM567 | yes | functional | yes |  | unchecked | LM567 hears only its own tone |
 | **Linear regulators** | | | | | | | |
 | 7805 | 7805 | yes | generic | yes |  | yes (2nd source) | regulator output and dropout |
 | 7806 | 7806 | yes | generic | yes |  | yes (2nd source) | regulator output and dropout |
@@ -456,270 +456,270 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 |  | AMS1117-5.0 | yes | generic | yes |  | yes (2nd source) | regulator output and dropout |
 |  | AMS1117-ADJ | yes | generic | yes |  | yes (2nd source) | regulator output and dropout |
 | **Switching** | | | | | | | |
-| LM2596 | LM2596-3.3 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | LM2596-5.0 | yes | functional | yes |  | yes (2nd source) | runs |
+| LM2596 | LM2596-3.3 | yes | functional | yes |  | yes (2nd source) | LM2596 steps down |
+|  | LM2596-5.0 | yes | functional | yes |  | yes (2nd source) | LM2596 limits its current and switches off; LM2596 steps down |
 |  | LM2596-12 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | LM2596-ADJ | yes | functional | yes |  | yes (2nd source) | runs |
-| LM2577 | LM2577-ADJ | yes | functional | yes |  | unchecked | runs |
-| MC34063 | MC34063 | yes | functional | yes |  | yes (2nd source) | runs |
-| TL494 | TL494 | yes | functional | yes |  | yes (2nd source) | runs |
-| UC3842 | UC3842 | yes | functional | yes |  | yes (2nd source) | runs |
-| SG3525 | SG3525 | yes | functional | yes |  | yes (2nd source) | runs |
-| MT3608 | MT3608 | yes | functional | yes |  | yes (2nd source) | runs |
+|  | LM2596-ADJ | yes | functional | yes |  | yes (2nd source) | LM2596 steps down |
+| LM2577 | LM2577-ADJ | yes | functional | yes |  | unchecked | LM2577 steps up |
+| MC34063 | MC34063 | yes | functional | yes |  | yes (2nd source) | MC34063 steps down and up |
+| TL494 | TL494 | yes | functional | yes |  | yes (2nd source) | TL494 frequency, duty and push-pull |
+| UC3842 | UC3842 | yes | functional | yes |  | yes (2nd source) | UC3842 clock, reference and current limit |
+| SG3525 | SG3525 | yes | functional | yes |  | yes (2nd source) | SG3525 frequency and soft start |
+| MT3608 | MT3608 | yes | functional | yes |  | yes (2nd source) | MT3608 steps up |
 | **References and charging** | | | | | | | |
 | TL431 | TL431 | yes | generic | yes |  | yes (2nd source) | runs |
 | LM4040 | LM4040-2.5 | yes | generic | yes |  | yes (2nd source) | runs |
-| TP4056 | TP4056 | yes | functional | yes |  | yes (2nd source) | runs |
+| TP4056 | TP4056 | yes | functional | yes |  | yes (2nd source) | TP4056 charges a cell |
 | **Data converters** | | | | | | | |
-| ADC0804 | ADC0804 | yes | functional | yes |  | unchecked | runs |
-| DAC0808 | DAC0808 | yes | functional | yes |  | unchecked | runs |
-| MCP3008 | MCP3008 | yes | functional | yes |  | yes (2nd source) | runs |
-| MCP4725 | MCP4725 | yes | functional | yes |  | yes (2nd source) | runs |
-| ADS1115 | ADS1115 | yes | functional | yes |  | yes (2nd source) | runs |
-| PCF8591 | PCF8591 | yes | functional | yes |  | yes (2nd source) | runs |
+| ADC0804 | ADC0804 | yes | functional | yes |  | unchecked | ADC0804 converts |
+| DAC0808 | DAC0808 | yes | functional | yes |  | unchecked | DAC0808 current follows the code |
+| MCP3008 | MCP3008 | yes | functional | yes |  | yes (2nd source) | eight voltages over three wires |
+| MCP4725 | MCP4725 | yes | functional | yes |  | yes (2nd source) | numbers become voltages |
+| ADS1115 | ADS1115 | yes | functional | yes |  | yes (2nd source) | sixteen bits on two wires |
+| PCF8591 | PCF8591 | yes | functional | yes |  | yes (2nd source) | numbers become voltages |
 | **Drivers** | | | | | | | |
 | ULN2003 | ULN2003 | yes | generic | yes |  | yes (2nd source) | runs |
 | ULN2803 | ULN2803 | yes | generic | yes |  | yes (2nd source) | runs |
 | L293D | L293D | yes | generic | yes |  | yes (2nd source) | runs |
 | L298N | L298N | yes | generic | yes |  | yes (2nd source) | runs |
-| TB6612FNG | TB6612FNG | yes | functional | yes |  | yes (2nd source) | runs |
-| A4988 | A4988 | yes | functional | yes |  | yes (2nd source) | runs |
-| IR2110 | IR2110 | yes | functional | yes |  | yes (2nd source) | runs |
+| TB6612FNG | TB6612FNG | yes | functional | yes |  | yes (2nd source) | TB6612FNG turns the motor both ways |
+| A4988 | A4988 | yes | functional | yes |  | yes (2nd source) | A4988 steps the coils |
+| IR2110 | IR2110 | yes | functional | yes |  | yes (2nd source) | IR2110 lifts the high side |
 
 ## 10.6 Digital ICs
 
 | Item | Part | Symbol | Model | 3D | Footprint | Pinout | Test |
 |---|---|---|---|---|---|---|---|
 | **Gates** | | | | | | | |
-| 7400 | 74HC00 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT00 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS00 | yes | functional | yes |  | yes (2nd source) | runs |
-| 7402 | 74HC02 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT02 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS02 | yes | functional | yes |  | yes (2nd source) | runs |
-| 7404 | 74HC04 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT04 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS04 | yes | functional | yes |  | yes (2nd source) | runs |
-| 7408 | 74HC08 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT08 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS08 | yes | functional | yes |  | yes (2nd source) | runs |
-| 7410 | 74HC10 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT10 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS10 | yes | functional | yes |  | yes (2nd source) | runs |
-| 7411 | 74HC11 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT11 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS11 | yes | functional | yes |  | yes (2nd source) | runs |
-| 7414 | 74HC14 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT14 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS14 | yes | functional | yes |  | yes (2nd source) | runs |
-| 7420 | 74HC20 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT20 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS20 | yes | functional | yes |  | yes (2nd source) | runs |
-| 7427 | 74HC27 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT27 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS27 | yes | functional | yes |  | yes (2nd source) | runs |
-| 7430 | 74HC30 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT30 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS30 | yes | functional | yes |  | yes (2nd source) | runs |
-| 7432 | 74HC32 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT32 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS32 | yes | functional | yes |  | yes (2nd source) | runs |
-| 7486 | 74HC86 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT86 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS86 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74125 | 74HC125 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT125 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS125 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74126 | 74HC126 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT126 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS126 | yes | functional | yes |  | yes (2nd source) | runs |
+| 7400 | 74HC00 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT00 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS00 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 7402 | 74HC02 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT02 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS02 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 7404 | 74HC04 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT04 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS04 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 7408 | 74HC08 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT08 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS08 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 7410 | 74HC10 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT10 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS10 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 7411 | 74HC11 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT11 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS11 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 7414 | 74HC14 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT14 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS14 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 7420 | 74HC20 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT20 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS20 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 7427 | 74HC27 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT27 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS27 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 7430 | 74HC30 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT30 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS30 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 7432 | 74HC32 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT32 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS32 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 7486 | 74HC86 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT86 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS86 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74125 | 74HC125 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT125 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS125 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74126 | 74HC126 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT126 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS126 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
 | **Flip-flops and latches** | | | | | | | |
-| 7473 | 74HC73 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT73 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS73 | yes | functional | yes |  | yes (2nd source) | runs |
-| 7474 | 74HC74 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT74 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS74 | yes | functional | yes |  | yes (2nd source) | runs |
-| 7475 | 74HC75 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT75 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS75 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74107 | 74HC107 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT107 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS107 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74109 | 74HC109 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT109 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS109 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74112 | 74HC112 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT112 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS112 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74173 | 74HC173 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT173 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS173 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74174 | 74HC174 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT174 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS174 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74175 | 74HC175 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT175 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS175 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74273 | 74HC273 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT273 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS273 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74373 | 74HC373 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT373 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS373 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74374 | 74HC374 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT374 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS374 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74573 | 74HC573 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT573 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS573 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74574 | 74HC574 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT574 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS574 | yes | functional | yes |  | yes (2nd source) | runs |
+| 7473 | 74HC73 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT73 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS73 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 7474 | 74HC74 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT74 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS74 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 7475 | 74HC75 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT75 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS75 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74107 | 74HC107 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT107 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS107 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74109 | 74HC109 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT109 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS109 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74112 | 74HC112 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT112 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS112 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74173 | 74HC173 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT173 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS173 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74174 | 74HC174 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT174 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS174 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74175 | 74HC175 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT175 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS175 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74273 | 74HC273 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT273 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS273 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74373 | 74HC373 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT373 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS373 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74374 | 74HC374 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT374 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS374 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74573 | 74HC573 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT573 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS573 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74574 | 74HC574 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT574 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS574 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
 | **Counters** | | | | | | | |
-| 7490 | 74LS90 | yes | functional | yes |  | yes (2nd source) | runs |
-| 7493 | 74HC93 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT93 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS93 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74160 | 74HC160 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT160 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS160 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74161 | 74HC161 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT161 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS161 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74163 | 74HC163 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT163 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS163 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74190 | 74HC190 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT190 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS190 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74191 | 74HC191 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT191 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS191 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74192 | 74HC192 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT192 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS192 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74193 | 74HC193 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT193 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS193 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74390 | 74HC390 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT390 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS390 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74393 | 74HC393 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT393 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS393 | yes | functional | yes |  | yes (2nd source) | runs |
+| 7490 | 74LS90 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 7493 | 74HC93 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT93 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS93 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74160 | 74HC160 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT160 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS160 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74161 | 74HC161 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT161 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS161 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74163 | 74HC163 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT163 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS163 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74190 | 74HC190 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT190 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS190 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74191 | 74HC191 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT191 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS191 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74192 | 74HC192 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT192 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS192 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74193 | 74HC193 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT193 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS193 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74390 | 74HC390 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT390 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS390 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74393 | 74HC393 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT393 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS393 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
 | **Shift registers** | | | | | | | |
-| 74164 | 74HC164 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT164 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS164 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74165 | 74HC165 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT165 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS165 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74194 | 74HC194 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT194 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS194 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74595 | 74HC595 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT595 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS595 | yes | functional | yes |  | yes (2nd source) | runs |
+| 74164 | 74HC164 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT164 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS164 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74165 | 74HC165 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT165 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS165 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74194 | 74HC194 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT194 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS194 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74595 | 74HC595 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT595 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS595 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
 | **Decoders, encoders, multiplexers** | | | | | | | |
-| 7447 | 74LS47 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74138 | 74HC138 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT138 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS138 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74139 | 74HC139 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT139 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS139 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74147 | 74HC147 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT147 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS147 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74148 | 74HC148 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS148 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74151 | 74HC151 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT151 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS151 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74153 | 74HC153 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT153 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS153 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74154 | 74HC154 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT154 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS154 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74157 | 74HC157 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT157 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS157 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74257 | 74HC257 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT257 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS257 | yes | functional | yes |  | yes (2nd source) | runs |
+| 7447 | 74LS47 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74138 | 74HC138 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT138 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS138 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74139 | 74HC139 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT139 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS139 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74147 | 74HC147 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT147 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS147 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74148 | 74HC148 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS148 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74151 | 74HC151 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT151 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS151 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74153 | 74HC153 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT153 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS153 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74154 | 74HC154 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT154 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS154 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74157 | 74HC157 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT157 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS157 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74257 | 74HC257 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT257 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS257 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
 | **Arithmetic** | | | | | | | |
-| 7483 | 74LS83 | yes | functional | yes |  | yes (2nd source) | runs |
-| 7485 | 74HC85 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT85 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS85 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74181 | 74HC181 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT181 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS181 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74283 | 74HC283 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT283 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS283 | yes | functional | yes |  | yes (2nd source) | runs |
+| 7483 | 74LS83 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 7485 | 74HC85 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT85 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS85 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74181 | 74HC181 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT181 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS181 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74283 | 74HC283 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT283 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS283 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
 | **Buffers** | | | | | | | |
-| 74240 | 74HC240 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT240 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS240 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74244 | 74HC244 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT244 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS244 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74245 | 74HC245 | yes | functional | yes |  | yes (2nd source) | runs |
+| 74240 | 74HC240 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT240 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS240 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74244 | 74HC244 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT244 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS244 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| 74245 | 74HC245 | yes | functional | yes |  | yes (2nd source) | analog switches, transceiver and memory |
 |  | 74HCT245 | yes | functional | yes |  | yes (2nd source) | runs |
 |  | 74LS245 | yes | functional | yes |  | yes (2nd source) | runs |
-| 74541 | 74HC541 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74HCT541 | yes | functional | yes |  | yes (2nd source) | runs |
-|  | 74LS541 | yes | functional | yes |  | yes (2nd source) | runs |
+| 74541 | 74HC541 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74HCT541 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+|  | 74LS541 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
 | **CD4000** | | | | | | | |
-| CD4001 | CD4001 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4011 | CD4011 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4013 | CD4013 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4015 | CD4015 | yes | functional | yes |  | unchecked | runs |
+| CD4001 | CD4001 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4011 | CD4011 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4013 | CD4013 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4015 | CD4015 | yes | functional | yes |  | unchecked | every logic chip follows its reference model |
 | CD4016 | CD4016 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4017 | CD4017 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4020 | CD4020 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4021 | CD4021 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4026 | CD4026 | yes | functional | yes |  | unchecked | runs |
-| CD4027 | CD4027 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4029 | CD4029 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4040 | CD4040 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4043 | CD4043 | yes | functional | yes |  | unchecked | runs |
-| CD4047 | CD4047 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4049 | CD4049 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4050 | CD4050 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4051 | CD4051 | yes | functional | yes |  | yes (2nd source) | runs |
+| CD4017 | CD4017 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4020 | CD4020 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4021 | CD4021 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4026 | CD4026 | yes | functional | yes |  | unchecked | every logic chip follows its reference model |
+| CD4027 | CD4027 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4029 | CD4029 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4040 | CD4040 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4043 | CD4043 | yes | functional | yes |  | unchecked | every logic chip follows its reference model |
+| CD4047 | CD4047 | yes | functional | yes |  | yes (2nd source) | CD4047 astable and one-shot |
+| CD4049 | CD4049 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4050 | CD4050 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4051 | CD4051 | yes | functional | yes |  | yes (2nd source) | analog switches, transceiver and memory |
 | CD4052 | CD4052 | yes | functional | yes |  | yes (2nd source) | runs |
 | CD4053 | CD4053 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4060 | CD4060 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4066 | CD4066 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4069 | CD4069 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4070 | CD4070 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4071 | CD4071 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4073 | CD4073 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4081 | CD4081 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4093 | CD4093 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4094 | CD4094 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4511 | CD4511 | yes | functional | yes |  | unchecked | runs |
-| CD4518 | CD4518 | yes | functional | yes |  | yes (2nd source) | runs |
-| CD4538 | CD4538 | yes | functional | yes |  | yes (2nd source) | runs |
+| CD4060 | CD4060 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4066 | CD4066 | yes | functional | yes |  | yes (2nd source) | analog switches, transceiver and memory |
+| CD4069 | CD4069 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4070 | CD4070 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4071 | CD4071 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4073 | CD4073 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4081 | CD4081 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4093 | CD4093 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4094 | CD4094 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4511 | CD4511 | yes | functional | yes |  | unchecked | every logic chip follows its reference model |
+| CD4518 | CD4518 | yes | functional | yes |  | yes (2nd source) | every logic chip follows its reference model |
+| CD4538 | CD4538 | yes | functional | yes |  | yes (2nd source) | CD4538 pulse width |
 | **Memory** | | | | | | | |
-| 74LS189 | 74LS189 | yes | functional | yes |  | unchecked | runs |
+| 74LS189 | 74LS189 | yes | functional | yes |  | unchecked | analog switches, transceiver and memory |
 | 6116 | 6116 | yes | functional | yes |  | unchecked | runs |
 | 62256 | 62256 | yes | functional | yes |  | yes (2nd source) | runs |
-| 28C16 | 28C16 | yes | functional | yes |  | unchecked | runs |
+| 28C16 | 28C16 | yes | functional | yes |  | unchecked | parallel memory |
 | 28C256 | 28C256 | yes | functional | yes |  | yes (2nd source) | runs |
-| 24C02 | 24C02 | yes | functional | yes |  | yes (2nd source) | runs |
-| 24C256 | 24C256 | yes | functional | yes |  | yes (2nd source) | runs |
-| 93C46 | 93C46 | yes | functional | yes |  | yes (2nd source) | runs |
+| 24C02 | 24C02 | yes | functional | yes |  | yes (2nd source) | memories with few wires |
+| 24C256 | 24C256 | yes | functional | yes |  | yes (2nd source) | memories with few wires |
+| 93C46 | 93C46 | yes | functional | yes |  | yes (2nd source) | memories with few wires |
 | **Programmable** | | | | | | | |
 | ATmega328P | ATmega328P | yes | functional | yes |  | yes (2nd source) | runs |
-| ATmega32A | ATmega32A | yes | functional | yes |  | yes (2nd source) | runs |
-| ATtiny85 | ATtiny85 | yes | functional | yes |  | yes (2nd source) | runs |
-| Arduino Mega | arduino_mega | yes | functional | yes |  | unchecked | runs |
-| Arduino Uno | arduino_uno | yes | functional | yes |  | yes (2nd source) | runs |
+| ATmega32A | ATmega32A | yes | functional | yes |  | yes (2nd source) | a Mega talks over its second serial port and an ATmega32A blinks |
+| ATtiny85 | ATtiny85 | yes | functional | yes |  | yes (2nd source) | an ATtiny85 blinks on a battery and stops when it is flat |
+| Arduino Mega | arduino_mega | yes | functional | yes |  | unchecked | a Mega talks over its second serial port and an ATmega32A blinks |
+| Arduino Uno | arduino_uno | yes | functional | yes |  | yes (2nd source) | LiquidCrystal sends what a text display understands; OLED display; PWM of an Uno has the frequency and the duty of the real one; SPI fills a 74HC595 and reads back what comes in; a button with the internal pull-up lights an LED; a phone and a circuit talk; air pressure and motion on I2C; card reader; clock display; clocks with a battery; coloured lights; distance by sound; eight voltages over three wires; files on an SD card; four matrices in one part and larger sets of coloured lights; load cell amplifier; memories with few wires; numbers become voltages; parallel memory; shiftOut fills a 74HC595; sixteen bits on two wires; stepper, pulse length, interrupts and EEPROM work together; temperature and humidity on one wire; text display on six wires; text display with four lines on I2C; text display with four lines on six wires; the converter reads a divider; the older clock keeps bytes and counts seconds; two LED matrices in a row; two boards talk over I2C with real pull-up resistors; two radio modules; two thermometers share a wire; without a program nothing happens and that is said |
 | Arduino Nano | arduino_nano | yes | functional | yes |  | yes (2nd source) | runs |
 
 ## 10.7 Input, output, sensors, modules
@@ -740,7 +740,7 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | limit | switch_limit | yes | generic | yes |  | unchecked | switches join the pins they should |
 | reed | switch_reed | yes | generic | yes |  | two pins | switches join the pins they should |
 | 4x4 keypad | keypad_4x4 | yes | generic | yes |  | unchecked | switches join the pins they should |
-| rotary encoder | encoder_module | yes | functional | yes |  | unchecked | runs |
+| rotary encoder | encoder_module | yes | functional | yes |  | unchecked | a knob without end counts both ways |
 | joystick | joystick | yes | generic | yes |  | unchecked | runs |
 | **Displays** | | | | | | | |
 | 7-segment, common cathode | seg7_1_cc | yes | generic | yes |  | unchecked | displays drop their forward voltage in every segment |
@@ -752,15 +752,15 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | bargraph | bargraph | yes | generic | yes |  | unchecked | displays drop their forward voltage in every segment |
 | 8x8 matrix | matrix_8x8_cc | yes | generic | yes |  | unchecked | displays drop their forward voltage in every segment |
 |  | matrix_8x8_ca | yes | generic | yes |  | unchecked | displays drop their forward voltage in every segment |
-| 16x2 and 20x4 LCD | lcd_16x2 | yes | functional | yes |  | unchecked | runs |
-|  | lcd_20x4 | yes | functional | yes |  | unchecked | runs |
+| 16x2 and 20x4 LCD | lcd_16x2 | yes | functional | yes |  | unchecked | text display on six wires |
+|  | lcd_20x4 | yes | functional | yes |  | unchecked | text display with four lines on six wires |
 | I2C LCD backpack | lcd_16x2_i2c | yes | functional | yes |  | unchecked | runs |
-|  | lcd_20x4_i2c | yes | functional | yes |  | unchecked | runs |
-| SSD1306 OLED | oled_ssd1306 | yes | functional | yes |  | unchecked | runs |
-| MAX7219 | max7219_matrix | yes | functional | yes |  | unchecked | runs |
-|  | max7219_matrix4 | yes | functional | yes |  | unchecked | runs |
-|  | max7219_digits | yes | functional | yes |  | unchecked | runs |
-| TM1637 | tm1637_clock | yes | functional | yes |  | unchecked | runs |
+|  | lcd_20x4_i2c | yes | functional | yes |  | unchecked | text display with four lines on I2C |
+| SSD1306 OLED | oled_ssd1306 | yes | functional | yes |  | unchecked | OLED display |
+| MAX7219 | max7219_matrix | yes | functional | yes |  | unchecked | two LED matrices in a row |
+|  | max7219_matrix4 | yes | functional | yes |  | unchecked | four matrices in one part and larger sets of coloured lights |
+|  | max7219_digits | yes | functional | yes |  | unchecked | two LED matrices in a row |
+| TM1637 | tm1637_clock | yes | functional | yes |  | unchecked | clock display |
 | **Sound** | | | | | | | |
 | active and passive buzzer | buzzer_active | yes | functional | yes |  | two pins | buzzers and speakers |
 |  | buzzer_passive | yes | generic | yes |  | two pins | buzzers and speakers |
@@ -785,13 +785,13 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | **Sensors** | | | | | | | |
 | LM35 | LM35 | yes | generic | yes |  | unchecked | temperature as a voltage |
 | TMP36 | TMP36 | yes | generic | yes |  | unchecked | temperature as a voltage |
-| DS18B20 | ds18b20 | yes | functional | yes |  | unchecked | runs |
-| DHT11 | dht11 | yes | functional | yes |  | unchecked | runs |
-| DHT22 | dht22 | yes | functional | yes |  | unchecked | runs |
-| BMP280 | bmp280 | yes | functional | yes |  | unchecked | runs |
-| HC-SR04 | hc_sr04 | yes | functional | yes |  | unchecked | runs |
-| PIR | pir_sr501 | yes | functional | yes |  | unchecked | runs |
-| MPU6050 | mpu6050 | yes | functional | yes |  | unchecked | runs |
+| DS18B20 | ds18b20 | yes | functional | yes |  | unchecked | two thermometers share a wire |
+| DHT11 | dht11 | yes | functional | yes |  | unchecked | temperature and humidity on one wire |
+| DHT22 | dht22 | yes | functional | yes |  | unchecked | temperature and humidity on one wire |
+| BMP280 | bmp280 | yes | functional | yes |  | unchecked | air pressure and motion on I2C |
+| HC-SR04 | hc_sr04 | yes | functional | yes |  | unchecked | distance by sound |
+| PIR | pir_sr501 | yes | functional | yes |  | unchecked | somebody walks past and it gets warmer |
+| MPU6050 | mpu6050 | yes | functional | yes |  | unchecked | air pressure and motion on I2C |
 | A3144 Hall | A3144 | yes | functional | yes |  | unchecked | Hall switch comes and goes with the magnet |
 | ACS712 | ACS712_5A | yes | generic | yes |  | unchecked | current sensor |
 |  | ACS712_20A | yes | generic | yes |  | unchecked | current sensor |
@@ -801,14 +801,14 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | sound | sound_sensor | yes | functional | yes |  | unchecked | runs |
 | TCRT5000 | TCRT5000 | yes | generic | yes |  | unchecked | light that comes back |
 | load cell with HX711 | load_cell | yes | generic | yes |  | unchecked | load cell |
-|  | hx711 | yes | functional | yes |  | unchecked | runs |
+|  | hx711 | yes | functional | yes |  | unchecked | load cell amplifier |
 | **Modules** | | | | | | | |
-| DS3231 | ds3231 | yes | functional | yes |  | unchecked | runs |
-| DS1307 | ds1307 | yes | functional | yes |  | unchecked | runs |
-| SD card | sd_module | yes | functional | yes |  | unchecked | runs |
-| HC-05 | hc05 | yes | functional | yes |  | unchecked | runs |
-| nRF24L01 | nrf24l01 | yes | functional | yes |  | unchecked | runs |
-| RC522 | rc522 | yes | functional | yes |  | unchecked | runs |
+| DS3231 | ds3231 | yes | functional | yes |  | unchecked | clocks with a battery |
+| DS1307 | ds1307 | yes | functional | yes |  | unchecked | the older clock keeps bytes and counts seconds |
+| SD card | sd_module | yes | functional | yes |  | unchecked | files on an SD card |
+| HC-05 | hc05 | yes | functional | yes |  | unchecked | a phone and a circuit talk |
+| nRF24L01 | nrf24l01 | yes | functional | yes |  | unchecked | two radio modules |
+| RC522 | rc522 | yes | functional | yes |  | unchecked | card reader |
 | logic level shifter | level_shifter | yes | generic | yes |  | unchecked | level shifter both ways |
 
 ## 10.8 Power, wiring, mechanical
@@ -956,6 +956,6 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 |  | seg7_1_ca_blue | yes | generic | yes |  | unchecked | displays drop their forward voltage in every segment |
 |  | bargraph_green | yes | generic | yes |  | unchecked | displays drop their forward voltage in every segment |
 |  | lamp | yes | generic | yes |  | two pins | a lamp takes its rated power, and ten times as much when cold |
-|  | ws2812_stick | yes | functional | yes |  | unchecked | runs |
-|  | ws2812_ring | yes | functional | yes |  | unchecked | runs |
-|  | ws2812_matrix | yes | functional | yes |  | unchecked | runs |
+|  | ws2812_stick | yes | functional | yes |  | unchecked | coloured lights |
+|  | ws2812_ring | yes | functional | yes |  | unchecked | four matrices in one part and larger sets of coloured lights |
+|  | ws2812_matrix | yes | functional | yes |  | unchecked | four matrices in one part and larger sets of coloured lights |

@@ -59,6 +59,8 @@ class Alive(private val project: Project, private val lib: PartSource, private v
             if (chip != null && up >= 0 && low >= 0 && v[up] != -2 && v[low] != -2) add(Limit("supply", chip, "V", true) { mean(up) - mean(low) }) } }
     private lateinit var reader: LiveReader; private lateinit var slow: LiveReader
     private val all = project.circuit.parts.values.filter { it.sheet == Sheet.ROOT }.mapNotNull { p -> lib.of(project.circuit, p)?.let { One(p, it) } }; private val byId = all.associateBy { it.part.id }
+    /** Everything that makes a noise, with the slot whose swing is its pitch, or -1 for a buzzer with a tone of its own. */
+    val voices: List<Pair<PartId, Int>> = all.mapNotNull { o -> o.shows["sound"]?.let { s -> if (s.kind != "sound") o.part.id to -1 else slot[s.plus]?.let { o.part.id to it } } }
     /** The reader that belongs to this circuit. */
     fun reader(memory: java.nio.ByteBuffer) = LiveReader(memory, plan.wanted, pairs).also { reader = it; slow = LiveReader(memory, plan.wanted, pairs) }
     /** Numbers for people are averages over a longer time, or nobody could read them. Call this a few times a second. */

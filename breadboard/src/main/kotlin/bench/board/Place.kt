@@ -17,18 +17,24 @@ internal fun rotation(legs: Fixed, cells: List<Cell>): Int = (0..3).firstOrNull 
 private fun pads(k: PackageMap) = k.pads.keys.toList()
 
 /** Finds the place nearest to a point on the bench where a part really fits: every pin over a free hole, nothing in the way. Points are in holes and may be fractions. */
-class Placer(private val project: Project, private val lib: PartSource) {
+class Placer(private val project: Project, private val lib: PartSource, /** Another bench with maybe the same parts in the same places. */ before: Placer? = null) {
     private val layout = project.breadboard; private val bench = Bench(layout); private val circuit = project.circuit
     fun shape(p: Part) = lib.of(circuit, p)?.let { shapeOf(it, p) }
     /** Holes under stiff bodies, which nothing else can reach. */
     private fun hidden(except: PartId?): Set<Cell> = layout.parts.filter { it.part != except }.flatMapTo(HashSet()) { b -> covered(b) }
     /** Holes around a part. */
-    private fun around(b: BbPart, part: Part?): List<Cell> { val s = part?.let(::shape) ?: return emptyList(); val c = b.leads.values.map { bench.cell(it) ?: return emptyList() }; if (c.isEmpty()) return emptyList(); val r = ceil(hypot(s.size.x, s.size.z) / 2 / PITCH + 1).toInt(); val m = where(b)
-        return (-r..r).flatMap { x -> (-r..r).map { Cell(m.x.roundToInt() + x, m.z.roundToInt() + it) } }.filter { bench.hole(it) != null && it !in c } }
+    private fun around(b: BbPart, part: Part?, more: Int = 0): List<Cell> { val s = part?.let(::shape) ?: return emptyList(); val c = b.leads.values.map { bench.cell(it) ?: return emptyList() }; if (c.isEmpty()) return emptyList(); val r = ceil(hypot(s.size.x, s.size.z) / 2 / PITCH + 1).toInt() + more; val m = where(b)
+        return (-r..r).flatMap { x -> (-r..r).map { Cell(m.x.roundToInt() + x, m.z.roundToInt() + it) } }.filter { bench.hole(it) != null && (more > 0 || it !in c) } }
     /** Holes that bodies sit on so closely that no wire gets out: under one part, or between it and the others. */
-    internal fun shaded(b: BbPart, part: Part): List<Cell> = Obstacles(b, part, project, lib, this).shades(around(b, part))
+    internal fun shaded(b: BbPart, part: Part): List<Cell> = (covered(b, part) + Obstacles(b, part, project, lib, this).shades(around(b, part))).distinct()
     private fun covered(b: BbPart, part: Part? = circuit.parts[b.part]): List<Cell> { val s = part?.let(::shape) ?: return emptyList(); val l = s.legs as? Fixed ?: return emptyList(); val cells = b.leads.values.map { bench.cell(it) ?: return emptyList() }; val r = rotation(l, cells); return s.hides.map { (it - l.pins[0]).turned(r) + cells[0] } }
-    internal val every by lazy { hidden(null) + Obstacles(project, lib, this).shades(layout.parts.flatMapTo(HashSet()) { around(it, circuit.parts[it.part]) }) }
+    internal val every: Set<Cell> by lazy { found.first }
+    /** Holes that no wire can reach, and all that were looked at. A part that is added can only close holes near itself, so the rest is taken from the bench as it was. */
+    private val found: Pair<Set<Cell>, Set<Cell>> by lazy { val was = old; old = null; val same = was?.takeIf { it.layout.boards == layout.boards && layout.parts.containsAll(it.layout.parts) && it.layout.parts.all { b -> it.circuit.parts[b.part] == circuit.parts[b.part] } }
+        val more = if (same == null) layout.parts else layout.parts - same.layout.parts.toSet(); val shut = same?.found?.first.orEmpty(); val rim = same?.found?.second.orEmpty() + more.flatMap { around(it, circuit.parts[it.part]) }
+        val look = if (same == null) rim else more.flatMapTo(HashSet()) { around(it, circuit.parts[it.part], 2) }.filter { it in rim && it !in shut }
+        (if (more.isEmpty()) shut else shut + more.flatMap { covered(it) } + Obstacles(project, lib, this).shades(look)) to rim }
+    private var old = before
     /** What a part covers when its pins are in these cells: its body, and for bent leads the lead as well. */
     private fun prints(s: Shape, c: List<Cell>): List<Print> = when (val l = s.legs) { is Free -> emptyList()
         is Fixed -> { val m = M4.move(c[0].mm()) * M4.turnY(rotation(l, c) * PI_F / 2) * M4.move(l.pins[0].mm() * -1f); val at = m.point(V3(s.centre.x, 0f, s.centre.z)); val u = m.direction(V3(1f, 0f, 0f)); listOf(Print(at.x, at.z, s.size.x / 2, s.size.z / 2, u.x, u.z)) }

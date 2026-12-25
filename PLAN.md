@@ -466,10 +466,10 @@ Added on request:
 
 **2A. Breadboard**
 - [x] 2.01 Mini, half and full boards; joining; correct strips, rails and split rails, with connectivity tests
-- [ ] 2.02 Camera: orbit, pan, zoom, presets; finger magnifier `[T]`
+- [x] 2.02 Camera: orbit, pan, zoom, presets; finger magnifier `[T]`
 - [x] 2.03 Resistors with correct colour bands, capacitors, LEDs, transistors, ICs
-- [ ] 2.04 Potentiometers, buttons, switches, 7-segment and character LCD displays
-- [ ] 2.05 Buzzers, motors, sensors, batteries
+- [x] 2.04 Potentiometers, buttons, switches, 7-segment and character LCD displays
+- [x] 2.05 Buzzers, motors, sensors, batteries
 - [x] 2.06 Placement: hole snapping, preview, bending leads, haptics
 - [x] 2.07 Jumper wires with colour and natural curves
 - [x] 2.08 Selection shared with the schematic; inspector; undo
@@ -478,7 +478,7 @@ Added on request:
 - [x] 2.09 Physical netlist to live engine loop
 - [x] 2.10 Knobs, buttons and switches respond without a restart
 - [x] 2.11 Measured speed badge and pacing
-- [ ] 2.12 LED brightness from current, motor speed, buzzer sound `[T]`
+- [x] 2.12 LED brightness from current, motor speed, buzzer sound `[T]`
 - [x] 2.13 Overload: warning, then smoke or failure, with measured value and limit
 - [x] 2.14 Animated current flow, labelled as a visual aid
 
@@ -507,11 +507,11 @@ Added on request:
 - [x] 2.32 Breakpoints and register view
 - [x] 2.33 ~~Laptop compile script~~ replaced by a compiler on the tablet (DECISIONS.md 58)
 - [x] 2.34 Programmable parallel EEPROM
-- [ ] 2.35 Blink and PWM example, with PWM frequency and duty checked on the simulated scope
+- [x] 2.35 Blink and PWM example, with PWM frequency and duty checked on the simulated scope
 
 **2F. Close Run 2**
-- [ ] 2.36 100-part breadboard benchmark `[T]`
-- [ ] 2.37 APK, user guide part 2, hand-test list
+- [ ] 2.36 100-part breadboard benchmark `[T]` *(built into Settings > Check this device; waiting for the figures from the Xiaomi Pad 7)*
+- [x] 2.37 APK, user guide part 2, hand-test list
 
 ### RUN 3: Manufacture and finish
 

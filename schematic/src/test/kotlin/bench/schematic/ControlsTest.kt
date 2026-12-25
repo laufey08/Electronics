@@ -34,4 +34,9 @@ class ControlsTest {
     @Test fun `a curved plate does not make the body larger`() { val (p, _) = one("capacitor_electrolytic"); val s = p.schematic.symbols.single(); val b = draw.body(p, s); assertEquals(0.78, b.y1 - s.place.at.y, 0.05); assertEquals(-1.7, b.y0 - s.place.at.y, 0.05); assertEquals(2.6, b.w, 0.05) }
     @Test fun `knobs appear only where they can be turned`() { val (p, _) = one("potentiometer"); assertFalse("50 %" in Lines().also { draw.draw(p, Sheet.ROOT, it) }.words); assertTrue("50 %" in Lines().also { draw.draw(p, Sheet.ROOT, it, controls = true) }.words) }
     @Test fun `a typed position is exact and in the unit that is shown`() { val d = Dial("wiper", 0.0, 1.0, 0.01, unit = "%", scale = 100.0) { "$it" }; assertEquals("0.333", d.typed(33.3)); assertEquals(0.0..100.0, d.range); assertEquals("25", Dial("t", -40.0, 125.0, 1.0, unit = "°C") { "$it" }.typed(25.0)) }
+    @Test fun `several knobs and switches on one part are found one by one`() { val (p, joy) = one("joystick"); val d = lib.of(p.circuit, joy); assertEquals(listOf("x", "y"), dialsOf(d, joy).map { it.key }); assertEquals("-100", dialsOf(d, joy)[0].text(0.0)); assertEquals("50", dialsOf(d, joy)[1].text(0.75))
+        val k = draw.knobs(p, Sheet.ROOT); assertEquals(listOf("x", "y"), k.map { it.dial.key }); for (a in k) assertEquals(a.dial.key, draw.knobAt(p, Sheet.ROOT, a.x, a.y, 1.0)?.dial?.key)
+        val (q, dip) = one("dip_4"); val l = leversOf(lib.of(q.circuit, dip), dip); assertEquals(listOf("s1", "s2", "s3", "s4"), l.map { it.key }); assertEquals("on", l[2].next(dip)); val r = ed.setValue(q, dip.id, l[2].key, l[2].next(dip)); assertEquals(mapOf("s1" to 0, "s2" to 0, "s3" to 1, "s4" to 0), positions(lib.of(r.circuit, dip), r.circuit.parts.getValue(dip.id)))
+        fun lines(x: Project) = Lines().also { draw.draw(x, Sheet.ROOT, it) }.drawn
+            assertNotEquals(lines(q), lines(r)) }
 }

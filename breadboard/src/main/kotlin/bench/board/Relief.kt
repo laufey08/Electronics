@@ -24,7 +24,7 @@ class Obstacles private constructor(private val bodies: List<Body>) {
     internal constructor(b: BbPart, part: Part, project: Project, lib: PartSource, placer: Placer) : this(bodies(b, part, project, lib, placer))
     internal class Body(val at: M4, val part: PartId, val name: String, val r: Relief, val back: M4, val mid: V3, val reach: Float)
     /** Of these places in the board, those where a wire finds no way out, because a body sits on them. */
-    fun shades(cells: Collection<Cell>): List<Cell> = cells.filter { exit(it.mm(TOP), 2.2f, bodies) == null }
+    fun shades(cells: Collection<Cell>): List<Cell> = cells.filter { val p = it.mm(TOP); exit(p, 2.2f, bodies.filter { b -> (b.mid - p).let { d -> d dot d < (b.reach + 8f).pow(2) } }) == null }
     /** How far a ball reaches into something solid, or 0. */
     fun depth(p: V3, r: Float): Float = bodies.maxOfOrNull { depth(it, p, r) } ?: 0f
     fun what(p: V3, r: Float) = bodies.maxByOrNull { depth(it, p, r) }?.takeIf { depth(it, p, r) > 0 }?.name

@@ -82,6 +82,7 @@ class UseTest {
         assertTrue(Export.pngFull(s.drawing, p, Sheet.ROOT).size > 5000); assertTrue("<svg" in Export.svg(s.drawing, p, Sheet.ROOT).take(200)) } // PDF needs a real Android; the test environment has no PDF writer
 
     @Test fun `the device check passes and the big test circuit is valid`() { val out = ArrayList<String>(); runBlocking { simulate(s) { out += it } }; println(out.joinToString("\n")); assertEquals(5, out.size); assertTrue(out.all { it.startsWith("OK") }, out.joinToString("\n"))
+        val b = bench.board.Builder(s.library).all(bigCircuit(s, 50)); assertEquals(101, b.breadboard.parts.size); assertEquals(0, bench.board.Differences(s.library).list(b).size)
         val p = bigCircuit(s); assertEquals(201, p.circuit.parts.size); assertEquals(emptyList(), Erc(s.library).check(p).filter { it.error }.map { it.what }); val r = s.simulator.simulate(p, ".tran 1m"); assertTrue(r.ok, r.problems.toString()) }
 
     @Test fun `my own part is saved, placed with its values and removed`() { open(Examples.all.first().build(s.library)); m.showPart("R1"); val r = m.selectedParts.single(); m.value(r.id, "value", "3.3k")

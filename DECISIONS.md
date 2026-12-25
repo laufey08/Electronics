@@ -14,7 +14,7 @@ Choices made while building, in the order they came up. Each says why, and what 
 7. **My own switch model, `bench_edge`.** ngspice may take a time step that jumps over the moment a threshold is crossed, which made 555-style oscillators run slow. The model makes the solver land on the crossing. Cost: slightly more steps.
 8. **Class-D audio (PAM8403) and stepper currents (A4988) are shown as averages**, not each switching pulse. Simulating every pulse would take minutes and look the same to the ear or the motor.
 9. **Not simulated inside otherwise working chips:** the SG3525 sync pin, the XR2206 symmetry pins, and CD4047 retriggering.
-10. **Serial and programmable chips can be drawn and wired but not simulated yet:** MCP3008, MCP4725, ADS1115, PCF8591, 28C16, 28C256, 24C02, 24C256, 93C46, ATmega328P, ATtiny85, Uno, Nano, WS2812B. They only do something when a program talks to them, so they come with the Arduino work in Run 2.
+10. **Serial and programmable chips came with the microcontrollers.** Until 0.3.0 they could only be drawn and wired. Since 0.4.0 the converters, memories, clocks and displays answer a program (see 70).
 11. **Values with a unit show "M" for mega (1 MΩ); values without one show "Meg".** In SPICE a bare M means milli. What you type always follows SPICE.
 
 12. **Every point in a circuit leaks a little to ground (1 TΩ).** Real circuits do too. Without it a loose pin or a point between two capacitors has no defined voltage, and ngspice then fails or, worse, returns a wrong answer. Cost: about one part in a billion of error in a kilohm circuit.
@@ -90,3 +90,15 @@ Choices made while building, in the order they came up. Each says why, and what 
 ## Probes and wire tips
 68. **A test probe that cannot stand at a pin is put on an extension lead.** The tip comes down beside the parts, never through one. If there is no free place around the pin, a thin lead with a clip bridges the distance, as you would do on a real bench.
 69. **A hole that a body covers is drawn darker** and takes no wire, because nothing could reach it.
+
+## Parts that talk to a program
+70. **Displays, sensors with a data line, clocks, memories and smart LEDs run beside the circuit engine,** in the same process and in step with the microcontroller. They see the voltage on each pin and drive it through a resistance, like the chip does. Between 40 % and 60 % of the supply an input keeps the level it had, unless the datasheet says otherwise.
+71. **A wire that only joins data pins is not calculated as a voltage.** If nothing but such parts hangs on it, its level is worked out directly. That is many times faster and gives the same bits. No current animation is drawn on it, because no current is calculated. As soon as a resistor or a probe that needs volts is on the wire, it is calculated like any other.
+72. **Sensors get sliders for what they sense:** temperature, humidity, distance, light, tilt. Moving one while the circuit runs does not restart it.
+73. **Radio modules and the SD card are labelled FUNCTIONAL.** They answer commands and pass text on. Nothing about range, interference or a real network is claimed.
+74. **The logic analyser listens to eight clips** and stores only the changes, so a quiet line costs nothing. It names what it reads as I2C, SPI, serial or 1-Wire. The threshold can be set.
+75. **The Bode plotter does a real frequency analysis** of the circuit at its present working point. It replaces the generator you choose by a small test signal and puts it back afterwards. It says nothing about large signals, which a real Bode plotter would clip.
+76. **Drawing and breadboard are compared all the time, and neither is changed by itself.** Each difference names its pins and has a button for either side. "All at once" adds and rewires, but never takes a part away.
+77. **A schematic drawn from the breadboard is laid out by the app.** It is always connected correctly, but a person would often arrange it more nicely. Move the parts afterwards; the wires follow.
+78. **Buzzers and speakers play the pitch and loudness of the circuit,** also when it runs slower than real time. The character of the sound is that of a simple buzzer, not of one maker's part. An active buzzer has a tone of its own, 2.3 kHz as is typical.
+79. **A terminal on the table takes one wire.** Where three or more meet, the builder uses the rail or an empty strip. Without a separate supply the plus rail belongs to the 5 V pin of the Arduino.

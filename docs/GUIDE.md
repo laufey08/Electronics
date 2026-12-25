@@ -61,6 +61,8 @@ The gauge button opens them in the schematic; on the breadboard they are behind 
 - **Ground of the scope:** *0 V* measures from the circuit's own zero, which BENCH chooses if you drew no ground. *Probe* gives the scope a ground clip of its own that you put where you like, so you can also see the voltage across a part in the middle of a circuit. A real scope's clip is usually joined to earth, so there you cannot put it just anywhere.
 - **Amperes** in the schematic is a clamp: put red on the wire. On the breadboard the meter goes in line, so take the wire away and put the probes at its two ends.
 - The oscilloscope has four channels. *Fit signal* finds sensible settings.
+- **Logic analyser** (*Logic*): put the clips D0 to D7 on data wires. Say what each wire is, for instance SDA and SCL, and it writes the numbers it reads above the trace. Use it when a display stays dark: you see at once whether the program sends anything, and whether the part answers.
+- **Bode plotter** (*Bode*): put red on the input and the scope on the output, choose the generator, and start. It shows how much gets through at each frequency, by how much it is late, and where 3 dB are lost.
 
 Hold the pen above a wire, or tap it, to read its name, such as `V(n001)`. A running circuit adds its voltage and current. Parts show `I(R1)`.
 
@@ -78,6 +80,20 @@ Hold the pen above a wire, or tap it, to read its name, such as `V(n001)`. A run
 - **Look around:** one finger beside the parts turns the view, two fingers move and zoom.
 - **Supply and generator:** one box for DC, sine, square, triangle, ramp and pulse, with a current limit.
 - **Too much current or heat:** you get a warning with the value and the limit first. After that the part burns out, until you tap *Replace*. You can turn this off in the run settings.
+
+## When the two views differ
+You can build on the breadboard without a drawing, or draw without building. If the two do not match, a number appears beside *Schematic | Breadboard*. Tap it.
+
+- Each line says what is wrong, such as *R4 pin 1 should be joined to Q1 pin 1*. Tap it to see the pins: red is the one that is off, amber are the others.
+- Then say which side is right. *Lay a wire* changes the breadboard, *Separate in the drawing* the schematic. Nothing changes by itself, and undo takes it back.
+- **A schematic from your breadboard:** the blocks button, *Draw what is here in the schematic*.
+
+## Sensors, displays and motors
+- **Sensors** have a slider for what they sense: temperature, light, distance, tilt. Move it while the circuit runs and watch the program react.
+- **Displays** show what the program writes, in both views. A display that stays dark usually has the wrong address or no contrast voltage, as in reality.
+- **Motors** need a driver. A motor straight on a pin overloads the pin, and BENCH tells you so.
+- **Buzzers and speakers** can be heard, with the pitch the circuit gives them. The eye button, *Sound*, turns that off.
+- **Radio modules and the SD card** only answer commands and pass text on. They say nothing about real radio.
 
 ## Microcontrollers
 Place an **Arduino Uno, Nano or Mega**, or a bare ATmega328P, ATmega32A or ATtiny85. The button with the pointed brackets opens its program. Everything happens on the tablet, without a network.
