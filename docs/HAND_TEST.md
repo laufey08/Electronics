@@ -88,7 +88,7 @@ Please run *Settings, Check this device* once more. It now also moves a breadboa
 
 **New in 1.0.0**
 61. **Settings > Check this device,** and send me the report. It holds the last two open figures of the whole plan.
-62. **Open the microphone amplifier** and go through *Schematic*, *Breadboard* and *PCB*. All three should be finished.
+62. **Open *Electret microphone preamp*** and go through *Schematic*, *Breadboard* and *PCB*. All three should be finished.
 63. **Explain this circuit** (menu under the project's name) on an amplifier. Is the text understandable? Do the two columns agree?
 64. **Import an LTspice or KiCad file of your own.** Read the list of what was changed and tell me what should have come through.
 65. **Oscilloscope, *Measure*:** two traces, look at phase and rise time.

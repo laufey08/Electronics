@@ -4,7 +4,7 @@
 A project holds one circuit. You draw it, BENCH works out which pins are joined, and the simulator solves the voltages and currents. Nothing leaves the tablet.
 
 ## Draw
-1. Tap **New project** on the home screen, or open an example. There are 70, in eight groups from a voltage divider to a door lock with a keypad; the search field finds them by title and description. Opening one makes a copy, so you cannot spoil it. Ten of them come already built on the breadboard, and the microphone amplifier also has its finished circuit board: open that one to see the whole path at once.
+1. Tap **New project** on the home screen, or open an example. There are 70, in eight groups from a voltage divider to a door lock with a keypad; the search field finds them by title and description. Opening one makes a copy, so you cannot spoil it. Ten of them come already built on the breadboard, and *Electret microphone preamp* also has its finished circuit board: open that one to see the whole path at once.
 2. Open the library (the books icon), tap a category, then a part, then the sheet. Hold a part in the library to make it a favourite. Drop a part on a wire, or just beside it, and it turns and snaps *into* the wire. While placing, use the rotate and mirror buttons in the hint bar.
 3. Choose the wire tool and tap or drag from one pin to another. With the pen you can start on a pin without choosing the tool.
 4. Place a **ground** at the point that should count as 0 V. If you leave it out, BENCH picks one (the minus side of the first source) and tells you which.
