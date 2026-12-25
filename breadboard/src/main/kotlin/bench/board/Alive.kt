@@ -16,8 +16,8 @@ class Reading(val volts: Double, val amps: Double, val watts: Double)
 
 /** Turns the running simulation into what can be seen on the bench: light, heat, damage. One object lasts as long as the circuit stays the same. */
 class Alive(private val project: Project, private val lib: PartSource, private val plan: LivePlan) {
-    private class Limit(val what: String, val limit: Double, val unit: String, val typical: Boolean, val breaks: Boolean = true, /** Where telling begins, as a part of the limit. */ val from: Double = 1.001, val value: () -> Double)
-    private val slot = plan.wanted.withIndex().associate { it.value to it.index }; private val pairs = ArrayList<Pair<Int, Int>>()
+    private class Limit(val what: String, val limit: Double, val unit: String, val typical: Boolean, val breaks: Boolean = true, /** Heat needs time. What counts is the average over [WARM] seconds, or a slow run would call every pulse a fire. Of squares, where the current heats a wire. */ val warm: Int = if (unit == "V" || !breaks) 0 else 1, /** Where telling begins, as a part of the limit. */ val from: Double = 1.001, val value: () -> Double)
+    private val slot = plan.wanted.withIndex().associate { it.value to it.index }; private val pairs = ArrayList<Pair<Int, Int>>(); private val gaps = ArrayList<Pair<Int, Int>>()
     private inner class One(val part: Part, val def: PartDefinition) { val pins = def.terminals.toList(); val node = pins.map { plan.node(PinRef(part.id, it)) }
         /** Slot of a pin's voltage: -1 is ground, -2 is a pin that hangs in the air. */
         val v = node.map { if (it == null) -2 else if (it == "0") -1 else slot[it] ?: -2 }; val i = pins.dropLast(1).map { slot[Names.current(part.refDes, it)] ?: -2 }
@@ -25,8 +25,9 @@ class Alive(private val project: Project, private val lib: PartSource, private v
         init { i.forEachIndexed { k, c -> if (c < 0) return@forEachIndexed; if (v[k] >= 0) { plus += pairs.size; pairs += v[k] to c }; if (v.last() >= 0) { minus += pairs.size; pairs += v.last() to c } } }
         fun watts(r: LiveReader = reader) = plus.sumOf { r.product[it] } - minus.sumOf { r.product[it] }
         fun mean(k: Int, r: LiveReader = reader) = v[k].let { if (it < 0) 0.0 else r.mean[it] }
-        fun peak(a: Int, b: Int): Double { val x = v[a]; val y = v[b]; val hi = (if (x < 0) 0f else reader.high[x]) - (if (y < 0) 0f else reader.low[y]); val lo = (if (x < 0) 0f else reader.low[x]) - (if (y < 0) 0f else reader.high[y])
-            // With only one side moving this is exact, with both it is the worst that can have happened.
+        private val gap = if (pins.size == 2 && v[0] >= 0 && v[1] >= 0) gaps.size.also { gaps += v[0] to v[1] } else -1
+        /** The highest voltage across a part with two pins. */
+        fun peak(): Double { if (gap >= 0) return reader.apart[gap].toDouble(); val x = v[0]; val y = v[1]; val hi = (if (x < 0) 0f else reader.high[x]) - (if (y < 0) 0f else reader.low[y]); val lo = (if (x < 0) 0f else reader.low[x]) - (if (y < 0) 0f else reader.high[y])
             return max(abs(hi), abs(lo)).toDouble() }
         /** Average current into a pin. The last one carries what the others do not. */
         fun amps(k: Int, r: LiveReader = reader): Double = if (k < i.size) i[k].let { if (it < 0) 0.0 else r.mean[it] } else -i.sumOf { if (it < 0) 0.0 else r.mean[it] }
@@ -41,18 +42,18 @@ class Alive(private val project: Project, private val lib: PartSource, private v
         private fun number(k: String) = (part.values[k] ?: def.fields.firstOrNull { it.key == k }?.default)?.let { Units.parse(it)?.value }
         private fun limits(): List<Limit> = buildList { val pack = def.physical(part).id; val two = pins.size == 2
             number("power")?.takeIf { it > 0 }?.let { add(Limit("heat", it, "W", false) { watts() }) } ?: heat(pack, def)?.let { add(Limit("heat", it, "W", true) { watts() }) }
-            if (two) number("vmax")?.takeIf { it > 0 }?.let { add(Limit("voltage", it, "V", false) { peak(0, 1) }) }
-            number("imax")?.takeIf { it > 0 }?.let { add(Limit("current", it, "A", false) { rms(0) }) }
+            if (two) number("vmax")?.takeIf { it > 0 }?.let { add(Limit("voltage", it, "V", false) { peak() }) }
+            number("imax")?.takeIf { it > 0 }?.let { add(Limit("current", it, "A", false, warm = 2) { rms(0) }) }
             // A supply holds its own limit, so it only tells. Just below it, because the last bit is never quite reached.
-            if (def.fields.any { it.key == "limit" }) add(Limit("is there a short circuit? It gives", number("limit")?.takeIf { it > 0 } ?: LivePlan.BENCH_AMPS.toDouble(), "A", false, false, 0.97) { abs(amps(0)) })
+            if (def.fields.any { it.key == "limit" }) add(Limit("is there a short circuit? It gives", number("limit")?.takeIf { it > 0 } ?: LivePlan.BENCH_AMPS.toDouble(), "A", false, false, from = 0.97) { abs(amps(0)) })
             if (def.id.v in setOf("capacitor_electrolytic", "capacitor_tantalum", "supercapacitor")) add(Limit("voltage the wrong way round", 1.0, "V", true) { mean(1) - mean(0) })
             // Parts that show something say themselves what carries their light.
             for ((_, s) in shows) if (s.kind == "light") add(Limit("current in one segment", 0.03, "A", true) { abs(of(s)) })
             if (def.id.v == "lamp") number("watt")?.let { add(Limit("heat", 2 * it, "W", true) { watts() }) }
             if (def.id.v == "speaker") number("watt")?.let { add(Limit("heat", 1.5 * it, "W", true) { watts() }) }
-            if (def.id.v == "buzzer_passive") add(Limit("current", 0.15, "A", true) { rms(0) })
-            if (def.id.v == "piezo") add(Limit("voltage", 30.0, "V", true) { peak(0, 1) })
-            number("rcoil")?.takeIf { it > 0 }?.let { r -> add(Limit("coil current", 2 * (number("value") ?: 5.0) / r, "A", true) { rms(0) }) }
+            if (def.id.v == "buzzer_passive") add(Limit("current", 0.15, "A", true, warm = 2) { rms(0) })
+            if (def.id.v == "piezo") add(Limit("voltage", 30.0, "V", true) { peak() })
+            number("rcoil")?.takeIf { it > 0 }?.let { r -> add(Limit("coil current", 2 * (number("value") ?: 5.0) / r, "A", true, warm = 2) { rms(0) }) }
             if (def.category == "LEDs") def.terminals.forEachIndexed { k, _ -> if (k < i.size || two) add(Limit("current", 0.03, "A", true) { if (two) amps(0) else abs(amps(k)) }) }
             if (def.category == "Diodes" && two) diode(pack)?.let { add(Limit("average current", it, "A", true) { abs(amps(0)) }) }
             val chip = when { def.id.v.startsWith("74") -> 7.0; def.id.v.startsWith("CD4") -> 20.0; def.id.v.startsWith("NE55") -> 18.0; else -> null }; val up = pins.indexOfFirst { it.v in setOf("VCC", "VDD") }; val low = pins.indexOfFirst { it.v in setOf("GND", "VSS") }
@@ -62,21 +63,24 @@ class Alive(private val project: Project, private val lib: PartSource, private v
     /** Everything that makes a noise, with the slot whose swing is its pitch, or -1 for a buzzer with a tone of its own. */
     val voices: List<Pair<PartId, Int>> = all.mapNotNull { o -> o.shows["sound"]?.let { s -> if (s.kind != "sound") o.part.id to -1 else slot[s.plus]?.let { o.part.id to it } } }
     /** The reader that belongs to this circuit. */
-    fun reader(memory: java.nio.ByteBuffer) = LiveReader(memory, plan.wanted, pairs).also { reader = it; slow = LiveReader(memory, plan.wanted, pairs) }
+    fun reader(memory: java.nio.ByteBuffer) = LiveReader(memory, plan.wanted, pairs, gaps).also { reader = it; slow = LiveReader(memory, plan.wanted, pairs) }
     /** Numbers for people are averages over a longer time, or nobody could read them. Call this a few times a second. */
     fun settle() = slow.poll()
-    fun cool(r: Alive) { strain.putAll(r.strain); glow.putAll(r.glow) }
+    fun cool(r: Alive) { strain.putAll(r.strain); glow.putAll(r.glow); age = r.age }
     /** Goes on where [r] was, on the same run. */
-    fun keep(r: Alive) { cool(r); if (r.pairs == pairs) { reader = r.reader; slow = r.slow } }
+    fun keep(r: Alive) { cool(r); if (r.pairs == pairs && r.gaps == gaps) { reader = r.reader; slow = r.slow } }
 
     /** How close each part is to breaking, from 0 to 1. Twice the limit takes about a second and a half, ten times a sixth of one. It cools down more slowly, so that pulses add up. */
-    val strain = HashMap<PartId, Double>(); private val glow = HashMap<Pair<PartId, String>, Double>()
+    val strain = HashMap<PartId, Double>(); private val glow = HashMap<Pair<PartId, String>, Double>(); private var age = 0.0
+    /** At the start the average reaches back to the beginning, so that a steady fault is told at once. */
+    private fun warmed(id: PartId, i: Int, l: Limit): Double { val x = l.value(); if (l.warm == 0 || !x.isFinite()) return x; val k = id to "warm $i"; val was = glow[k]; val y = x.pow(l.warm)
+        val now = if (was == null) y else was + (y - was) * max(1 - exp(-reader.span / WARM), reader.span / age.coerceAtLeast(1e-12)).coerceAtMost(1.0); glow[k] = now; return if (l.warm == 2) sqrt(now) else now }
     var troubles: List<Trouble> = emptyList(); private set
     var looks: Map<PartId, Map<String, Float>> = emptyMap(); private set
     /** Call after every successful poll. Returns the parts that broke just now. */
-    fun update(): List<Trouble> { val dt = reader.span; val bad = ArrayList<Trouble>(); val broke = ArrayList<Trouble>(); val out = HashMap<PartId, Map<String, Float>>()
+    fun update(): List<Trouble> { val dt = reader.span; age += dt; val bad = ArrayList<Trouble>(); val broke = ArrayList<Trouble>(); val out = HashMap<PartId, Map<String, Float>>()
         for (o in all) { val id = o.part.id
-            val top = o.limits.map { it to it.value() }.filter { (l, x) -> x.isFinite() && x > l.limit * l.from }.maxByOrNull { (l, x) -> x / l.limit }; val worst = top?.let { (l, x) -> Trouble(id, o.part.refDes, l.what, x, l.limit, l.unit, l.typical) }
+            val top = o.limits.mapIndexed { i, l -> l to warmed(id, i, l) }.filter { (l, x) -> x.isFinite() && x > l.limit * l.from }.maxByOrNull { (l, x) -> x / l.limit }; val worst = top?.let { (l, x) -> Trouble(id, o.part.refDes, l.what, x, l.limit, l.unit, l.typical) }
             val s = strain[id] ?: 0.0; val t = (if (worst != null && top.first.breaks) s + dt * (worst.over - 1) / 1.5 else s - dt / 5).coerceIn(0.0, 1.0); if (t > 0) strain[id] = t else strain.remove(id)
             if (worst != null) { bad += worst; if (t >= 1 && s < 1) broke += worst }
             if (o.def.category == "LEDs") out[id] = if (o.pins.size == 2) mapOf("light" to light(id, "", o.amps(0), dt)) else o.pins.withIndex().filter { it.value.v in "RGB" }.associate { (k, p) -> p.v to light(id, p.v, abs(o.amps(k)), dt) }
@@ -109,7 +113,10 @@ class Alive(private val project: Project, private val lib: PartSource, private v
     /** Average voltage of a net during the last picture. */
     fun glance(net: String): Double? = if (net == "0") 0.0 else slot[net]?.let { reader.mean[it] }
 
+    /** A new part takes the place of a broken one: it is cold and whole. */
+    fun replace(id: PartId) { strain.remove(id); glow.keys.removeAll { it.first == id } }
     private companion object {
+        const val WARM = 0.02
         /** Heat that common cases get rid of in still air, without a heatsink. */
         fun heat(pack: String, d: PartDefinition): Double? = if (d.category == "Sources") null else when { pack.startsWith("TO-92") -> 0.625; pack.startsWith("TO-220") -> 2.0; pack.startsWith("TO-247") || pack.startsWith("TO-3") -> 3.0; pack.startsWith("SOT-23") -> 0.35; pack.startsWith("DO-35") -> 0.5; pack.startsWith("TO-126") -> 1.25; d.category == "Diodes" && pack.startsWith("DO-41") -> 1.0; Regex("DIP-(\\d+).*").matches(pack) && d.category != "Switches" -> 1.0; pack.startsWith("POT") || pack.startsWith("TRIM") -> 0.25; else -> null }
         fun diode(pack: String): Double? = when { pack.startsWith("DO-35") -> 0.2; pack.startsWith("DO-41") -> 1.0; pack.startsWith("DO-201") -> 3.0; else -> null }

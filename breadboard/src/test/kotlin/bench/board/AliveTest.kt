@@ -23,6 +23,10 @@ class AliveTest {
     @Test fun `too much current is measured, warned about and breaks the part in the end`() { val p = example("blink") { if (it.refDes == "R3") it.copy(values = it.values + ("value" to "10")) else it }; val seen = LinkedHashMap<String, Trouble>(); val broke = ArrayList<Trouble>(); live(p, 5.0, false) { a, _ -> a.update().let { broke += it }; a.troubles.forEach { seen[it.ref + it.what] = it } }
         println(seen.values.joinToString("\n") { it.say }); assertTrue(seen.values.any { it.ref == "D1" && it.unit == "A" && it.measured > 0.03 }); assertTrue(broke.any { it.ref == "D1" }) }
 
+    /** Both ends of the first capacitor swing by 10 V and more, but it never holds more than 10 V. */
+    @Test fun `voltage limits look at both legs at the same moment, and pulses are not taken for heat`() { val p = example("doubler") { if (it.refDes == "C1") it.copy(values = it.values + ("vmax" to "12")) else it }; val seen = HashSet<String>(); live(p, 0.3, false) { a, r -> a.update(); /* The first half wave does charge it backwards. */ if (r.time > 0.1) a.troubles.forEach { seen += it.say } }; assertEquals(emptySet(), seen)
+        val q = example("doubler") { if (it.refDes == "C1") it.copy(values = it.values + ("vmax" to "8")) else it }; live(q, 0.3, false) { a, r -> a.update(); if (r.time > 0.1) a.troubles.forEach { seen += it.ref } }; assertEquals(setOf("C1"), seen) }
+
     @Test fun `wires carry what the parts take`() { val p = example("blink"); val built = p.built(lib); var read = 0; val f = Flow(built.benchTracks(lib)); live(p, 0.3) { a, _ -> val now = f.amps(a::steady); val w = p.breadboard.jumpers.map { f.wire(it.id, now) ?: 0f }
         // Both wires of the supply: everything that leaves plus comes back at minus.
         val v = p.circuit.parts.values.first { it.definition.v == "vsource" }.id; val r = a.reading(v) ?: return@live; read++; val out = p.breadboard.jumpers.withIndex().filter { (_, j) -> listOf(j.a, j.b).any { it.board == "$ON_TABLE${v.v}" } }.map { (k, j) -> w[k] * if (j.a.board.startsWith(ON_TABLE)) 1 else -1 }

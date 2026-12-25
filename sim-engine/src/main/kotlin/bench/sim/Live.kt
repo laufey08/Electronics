@@ -42,23 +42,24 @@ class LiveMemory(memory: ByteBuffer) {
  * Takes the new steps out of the shared memory, once per picture.
  * It only reads what was already finished at the call before. That is one picture late, but it can never see a half-written step, whatever order the processor writes in.
  */
-class LiveReader(memory: ByteBuffer, names: List<String>, /** Pairs of signals to multiply step by step, for power. */ private val pairs: List<Pair<Int, Int>> = emptyList()) {
+class LiveReader(memory: ByteBuffer, names: List<String>, /** Pairs of signals to multiply step by step, for power. */ private val pairs: List<Pair<Int, Int>> = emptyList(), /** Pairs of signals whose largest distance matters. */ private val gaps: List<Pair<Int, Int>> = emptyList()) {
     private val head = LiveMemory(memory); private val b = head.b; val slot = names.withIndex().associate { it.value to it.index }; private val n = names.size
     private var safe = 0L; private var next = 0L; private var last = Double.NaN
     /** For each signal over the time since the call before: average, mean of squares, lowest, highest and last value. */
-    val mean = DoubleArray(n); val square = DoubleArray(n); val low = FloatArray(n); val high = FloatArray(n); val now = FloatArray(n) { Float.NaN }; val product = DoubleArray(pairs.size)
+    val mean = DoubleArray(n); val square = DoubleArray(n); val low = FloatArray(n); val high = FloatArray(n); val now = FloatArray(n) { Float.NaN }; val product = DoubleArray(pairs.size); val apart = FloatArray(gaps.size)
     var time = 0.0; private set; var steps = 0; private set; var span = 0.0; private set
     /** [each] sees every step: its time, and a way to read any signal at it. */
     fun poll(each: ((Double, (Int) -> Float) -> Unit)? = null): Boolean {
         val upTo = safe; safe = head.written; if (safe < upTo) { next = 0; last = Double.NaN; return false } // a new run began
         if (upTo <= next) { steps = 0; return false }; val cap = head.capacity; val size = head.record; if (safe - next > cap - cap / 8) next = safe - cap + cap / 8; if (next >= upTo) { steps = 0; return false }
-        mean.fill(0.0); square.fill(0.0); product.fill(0.0); low.fill(Float.POSITIVE_INFINITY); high.fill(Float.NEGATIVE_INFINITY); var sum = 0.0; steps = (upTo - next).toInt()
+        mean.fill(0.0); square.fill(0.0); product.fill(0.0); apart.fill(0f); low.fill(Float.POSITIVE_INFINITY); high.fill(Float.NEGATIVE_INFINITY); var sum = 0.0; steps = (upTo - next).toInt()
         // Averages need no more than some two thousand points a picture; a scope still gets every one.
         val every = max(1L, (upTo - next) / 2000)
         for (k in next until upTo) { val at = LiveMemory.HEAD + (k % cap).toInt() * size; val t = b.getDouble(at); if (each != null) each(t) { s -> b.getFloat(at + 8 + 4 * s) }
             if ((k - next) % every != 0L && k != upTo - 1) continue; val dt = if (last.isNaN() || t < last) 0.0 else t - last; last = t; sum += dt
             for (i in 0 until n) { val v = b.getFloat(at + 8 + 4 * i); mean[i] += v * dt; square[i] += v.toDouble() * v * dt; if (v < low[i]) low[i] = v; if (v > high[i]) high[i] = v; now[i] = v }
-            for (i in pairs.indices) product[i] += now[pairs[i].first].toDouble() * now[pairs[i].second] * dt }
+            for (i in pairs.indices) product[i] += now[pairs[i].first].toDouble() * now[pairs[i].second] * dt
+            for (i in gaps.indices) apart[i] = max(apart[i], abs(now[gaps[i].first] - now[gaps[i].second])) }
         for (i in 0 until n) if (sum > 0) { mean[i] /= sum; square[i] /= sum } else { mean[i] = now[i].toDouble(); square[i] = mean[i] * mean[i] }
         for (i in pairs.indices) if (sum > 0) product[i] /= sum else product[i] = now[pairs[i].first].toDouble() * now[pairs[i].second]
         time = last; span = sum; next = upTo; return true

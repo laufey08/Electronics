@@ -105,7 +105,7 @@ fun calmly(): suspend () -> Unit { var was = 0L; return { while (true) { val t =
     fun step() { if (!on) power(); stopAt = time + setup.speed * 0.1; paused = false }
     /** From the beginning, with empty capacitors. */
     fun restart() { if (!on) return power(); renew = true; paused = false; time = 0.0; plan() }
-    fun replace(id: PartId) { broken = broken - id; alive?.strain?.remove(id) }
+    fun replace(id: PartId) { broken = broken - id; alive?.replace(id) }
     fun reading(id: PartId): Reading? { fresh; return if (running && id !in broken) alive?.reading(id) else null }
     fun volts(pins: Collection<PinRef>): Double? { fresh; return if (running) pins.firstNotNullOfOrNull { netOf[it] }?.let { alive?.volts(it) } else null }
     private fun rest() { running = false; speaker.set(emptyMap()); pitch.clear(); measured = 0.0; meter = null; tally.reset(); looks = emptyMap(); screens = emptyMap(); displays = null; troubles = emptyList(); march = null; steady = FloatArray(0); chips = emptyList(); stopped = emptyMap(); line = null }

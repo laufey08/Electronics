@@ -47,11 +47,11 @@ object Examples {
             part("V1", "vsine", 0, 6, v = arrayOf("value" to "16.97", "freq" to "50")); val d = "1N4001"
             // Four diodes in a ladder: left pair on ac1, right pair on ac2; all cathodes up to "out".
             part("D1", d, 10, 0, 2); part("D2", d, 18, 0, 2); part("D3", d, 10, 12, 2); part("D4", d, 18, 12, 2)
-            part("C1", "capacitor_electrolytic", 28, 6, v = arrayOf("value" to "1000u")); part("R1", "resistor", 36, 6, v = arrayOf("value" to "220"))
+            part("C1", "capacitor_electrolytic", 28, 6, v = arrayOf("value" to "1000u")); part("R1", "resistor", 36, 6, v = arrayOf("value" to "220", "power" to "2"))
             w(10, -2, 10, -5, 36, -5, 36, 3); w(18, -2, 18, -5); w(28, -5, 28, 3); w(10, 14, 10, 17, 36, 17, 36, 9); w(18, 14, 18, 17); w(28, 9, 28, 17)
             w(10, 2, 10, 10); w(18, 2, 18, 10); w(0, 3, 0, 2, 10, 2); w(0, 9, 0, 21, 23, 21, 23, 10, 18, 10); gnd(32, 17); net("ac1", 0, 2); net("ac2", 0, 21, 2); net("out", 36, -5); run(".tran 100m") },
         ex("Diodes and power", "psu", "5 V power supply", "A 7805 holds a steady 5 V while its input ripples underneath a 100 mA load.", listOf("V(raw)", "V(out)")) {
-            part("V1", "vsine", 0, 6, v = arrayOf("value" to "12", "freq" to "50")); part("BR1", "W04", 10, 6); part("C1", "capacitor_electrolytic", 20, 6, v = arrayOf("value" to "2200u")); part("U1", "7805", 29, 0); part("C2", "capacitor", 38, 6, v = arrayOf("value" to "100n")); part("R1", "resistor", 45, 6, v = arrayOf("value" to "50"))
+            part("V1", "vsine", 0, 6, v = arrayOf("value" to "12", "freq" to "50")); part("BR1", "W04", 10, 6); part("C1", "capacitor_electrolytic", 20, 6, v = arrayOf("value" to "2200u")); part("U1", "7805", 29, 0); part("C2", "capacitor", 38, 6, v = arrayOf("value" to "100n")); part("R1", "resistor", 45, 6, v = arrayOf("value" to "50", "power" to "1"))
             w(0, 3, 0, 2, 10, 2); w(0, 9, 0, 10, 10, 10); w(14, 6, 16, 6, 16, 0, 24, 0); w(20, 0, 20, 3); w(6, 6, 6, 14, 45, 14, 45, 9); w(20, 9, 20, 14); w(29, 4, 29, 14); w(38, 9, 38, 14)
             w(34, 0, 45, 0, 45, 3); w(38, 0, 38, 3); gnd(33, 14); net("raw", 20, 0); net("out", 45, 0); run(".tran 100m") },
         ex("Transistors", "ce", "Common-emitter amplifier", "One transistor makes a small signal larger and turns it upside down.", listOf("V(in)", "V(out)")) {
