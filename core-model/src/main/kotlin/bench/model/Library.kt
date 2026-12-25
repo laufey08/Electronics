@@ -73,9 +73,21 @@ fun PartSource.of(circuit: Circuit, part: Part): PartDefinition? {
     return sheet.asPart()
 }
 
-/** A part that exists only through an imported model: "box:NAME|pin,pin,pin". */
+/** A part that exists only through an imported model: "box:NAME|pin,pin,pin". One from a drawing keeps the places of its pins: "box:NAME||unit/unit", see [Boxed]. */
 const val BOX = "box:"
+/** A pin of a box: its [number] on the package, where a wire meets it, and where it meets the box. */
+class Boxed(val t: String, val number: String, val at: Pt, val foot: Pt)
+/** The name of a part made of boxes, one for each unit. */
+fun boxId(name: String, units: List<List<Boxed>>): PartDefId { fun String.clean() = replace(Regex("[|~/,]"), "_")
+    return PartDefId(BOX + name.clean().take(60) + "||" + units.joinToString("/") { u -> u.joinToString(",") { listOf(it.t.clean(), it.number.clean(), it.at.x, it.at.y, it.foot.x, it.foot.y).joinToString("~") } }) }
+private val boxes = java.util.concurrent.ConcurrentHashMap<String, PartDefinition>()
+private fun drawnBox(id: PartDefId, name: String, text: String): PartDefinition? = boxes[id.v] ?: run { val pads = LinkedHashMap<String, TerminalId?>()
+    val units = text.split('/').take(100).mapIndexed { n, u -> val l = u.split(',').filter { it.isNotEmpty() }.take(2000).map { p -> val f = p.split('~'); if (f.size != 6) return null; val v = f.drop(2).map { it.toIntOrNull()?.takeIf { x -> x in -5000..5000 } ?: return null }; Boxed(f[0], f[1], Pt(v[0], v[1]), Pt(v[2], v[3])) }
+        if (l.isEmpty()) return null; l.forEach { if (it.number.isNotEmpty()) pads[it.number] = TerminalId(it.t) }; val x0 = minOf(l.minOf { it.foot.x }, l.maxOf { it.foot.x } - 2); val x1 = maxOf(l.maxOf { it.foot.x }, x0 + 2); val top = l.minOf { it.foot.y }.let { y -> if (l.any { it.foot.y == y && it.at.y < y }) y else y - 1 }; val low = maxOf(l.maxOf { it.foot.y }.let { y -> if (l.any { it.foot.y == y && it.at.y > y }) y else y + 1 }, top + 2)
+        SymbolUnit(if (n == 0 && '/' !in text) "" else "${'A' + n % 26}", l.map { SymbolPin(TerminalId(it.t), it.at.x, it.at.y, it.t, it.number) }, listOf("L $x0 $top $x1 $top $x1 $low $x0 $low $x0 $top", "T ${(x0 + x1) / 2} ${top - 1} $name") + l.filter { it.at != it.foot }.map { "L ${it.at.x} ${it.at.y} ${it.foot.x} ${it.foot.y}" }) }
+    PartDefinition(id, name, "Imported", "U", units = units, packages = if (pads.isEmpty()) emptyList() else listOf(PackageMap("PINS-${pads.size}", pads))).also { if (boxes.size > 2000) boxes.clear(); boxes[id.v] = it } }
 private fun boxPart(id: PartDefId): PartDefinition? {
+    id.v.removePrefix(BOX).split('|').let { if (it.size == 3 && it[1].isEmpty()) return drawnBox(id, it[0], it[2]) }
     val (name, pins) = id.v.removePrefix(BOX).split('|').takeIf { it.size == 2 } ?: return null
     val ports = pins.split(',').filter { it.isNotEmpty() }.distinct(); if (ports.isEmpty() || ports.size > 200) return null
     return Sheet(SheetId(name), name, ports).asBox().copy(id = id, category = "Imported", prefix = "U")
