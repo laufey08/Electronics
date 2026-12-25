@@ -122,6 +122,7 @@ import kotlinx.serialization.Serializable
     val tracks: List<Track> = emptyList(), val vias: List<Via> = emptyList(), val pours: List<Pour> = emptyList(),
     val rules: Map<String, Long> = emptyMap(), val holes: List<BoardHole> = emptyList(), val texts: List<BoardText> = emptyList(),
     /** Faults that may stay, each with the reason someone wrote. */ val excused: Map<String, String> = emptyMap(),
+    /** The colour of the paint, for the picture in 3D. */ val paint: Int = 0x1F6B3A,
 )
 
 // ---- Project ----

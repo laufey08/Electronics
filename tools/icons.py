@@ -6,7 +6,7 @@ clipboard-paste scissors rotate-cw mouse-pointer-2 tag type settings layers maxi
 sliders-horizontal activity ruler crosshair download file-text image pencil list eye move square-dashed-mouse-pointer panel-left panel-right cpu circuit-board zap
 book-open locate-fixed keyboard gauge audio-waveform corner-down-right spline circle-dot arrow-left arrow-right library git-branch thermometer dices repeat grid-3x3 bookmark external-link palette sun
 align-start-vertical align-center-vertical align-end-vertical align-start-horizontal align-center-horizontal align-end-horizontal align-horizontal-distribute-center align-vertical-distribute-center minus sigma table-2 hand
-code-xml upload file-plus file-code circle-play plug-zap refresh-ccw battery-charging timer volume-2 fan binary memory-stick hash chevrons-right split calculator shield blocks route toggle-right square-activity picture-in-picture-2 panel-bottom""".split()
+code-xml upload file-plus file-code circle-play plug-zap refresh-ccw battery-charging timer volume-2 fan binary memory-stick hash chevrons-right split calculator shield blocks route toggle-right square-activity picture-in-picture-2 panel-bottom box printer wand-sparkles package""".split()
 nodes = json.load(open(sys.argv[1] + "/icon-nodes.json"))
 def d(tag, a):
     g = lambda k: float(a.get(k, 0))

@@ -17,3 +17,6 @@ tasks.test {
     systemProperty("bench.codemodels", rootProject.file("native/out/linux/lib").path)
     jvmArgs("--enable-native-access=ALL-UNNAMED")
 }
+
+// Writes scenes for looking at while testing; shared by both modules that have something to show in 3D.
+kotlin { sourceSets.test { kotlin.srcDir(rootDir.resolve("breadboard/src/dump/kotlin")) } }

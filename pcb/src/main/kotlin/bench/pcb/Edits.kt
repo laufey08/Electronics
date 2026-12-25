@@ -31,6 +31,15 @@ class BoardEdit(private val lib: PartSource) {
 
     fun track(p: Project, net: NetId?, layer: Layer, width: Long, points: List<Nm>): Project { val pts = tidy(points); return if (pts.size < 2) p else p.b { l -> l.copy(tracks = l.tracks + Track(fresh("t", l.tracks.map { it.id }), net, layer.id, width, pts)) } }
     fun via(p: Project, net: NetId?, at: Nm, drill: Long = p.pcb.rule.viaHole, wide: Long = p.pcb.rule.via): Project = p.b { l -> l.copy(vias = l.vias + Via(fresh("v", l.vias.map { it.id }), net, at, drill, wide)) }
+    /** Moves vias, screw holes and texts. Tracks that end in a moved via stay joined to it. */
+    fun shift(p: Project, ids: Set<String>, d: Nm): Project { val go = p.pcb.vias.filter { it.id in ids }; fun at(n: Nm) = if (go.any { it.at.far(n) <= it.diameter / 2 }) n + d else n
+        return p.b { l -> l.copy(vias = l.vias.map { if (it.id in ids) it.copy(at = it.at + d) else it }, holes = l.holes.map { if (it.id in ids) it.copy(at = it.at + d) else it }, texts = l.texts.map { if (it.id in ids) it.copy(at = it.at + d) else it },
+            tracks = l.tracks.map { t -> t.copy(points = t.points.mapIndexed { i, n -> if (i == 0 || i == t.points.size - 1) at(n) else n }) }) } }
+    /** Bends a track: the corner nearest to [from] goes to [to], or a new corner is made where the track is straight. Its ends stay. */
+    fun bend(p: Project, id: String, from: Nm, to: Nm): Project { val t = p.pcb.tracks.firstOrNull { it.id == id } ?: return p; val q = t.points; val k = (1 until q.size - 1).minByOrNull { q[it].far(from) }?.takeIf { q[it].far(from) < mm(1.5) }
+        val pts = if (k != null) q.toMutableList().also { it[k] = to } else { val i = (0 until q.size - 1).minBy { Blob.toLine(from, q[it], q[it + 1]) }; q.toMutableList().also { it.add(i + 1, to) } }; return p.b { l -> l.copy(tracks = l.tracks.map { if (it.id == id) it.copy(points = tidy(pts)) else it }) } }
+    fun via(p: Project, ids: Set<String>, drill: Long, wide: Long) = p.b { l -> l.copy(vias = l.vias.map { if (it.id in ids) it.copy(drill = drill, diameter = wide) else it }) }
+    fun hole(p: Project, ids: Set<String>, drill: Long) = p.b { l -> l.copy(holes = l.holes.map { if (it.id in ids) it.copy(drill = drill) else it }) }
     fun width(p: Project, ids: Set<String>, w: Long) = p.b { l -> l.copy(tracks = l.tracks.map { if (it.id in ids) it.copy(width = w) else it }) }
     /** Deletes tracks, vias, copper areas, screw holes and texts. */
     fun drop(p: Project, ids: Set<String>) = p.b { l -> l.copy(tracks = l.tracks.filter { it.id !in ids }, vias = l.vias.filter { it.id !in ids }, pours = l.pours.filter { it.id !in ids }, holes = l.holes.filter { it.id !in ids }, texts = l.texts.filter { it.id !in ids }) }
