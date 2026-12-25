@@ -11,7 +11,7 @@ import kotlin.math.*
 sealed interface PcbTool { data object Hand : PcbTool; data object Track : PcbTool; /** A copper area, drawn as a frame. */ data object Fill : PcbTool; /** The edge of the board, corner by corner. */ data object Edge : PcbTool; data object Hole : PcbTool; data class Text(val text: String) : PcbTool; data class Place(val part: PartId) : PcbTool }
 
 /** Where the end of a track would go, and what is in its way. */
-class Aim(val points: List<Nm>, val why: String?, val copper: Copper?)
+class Aim(val points: List<Nm>, val why: String?, val copper: Copper?, /** Tracks that make room. */ val moved: List<Track> = emptyList(), /** Both tracks when a pair is drawn. */ val twin: Pair2? = null, val tail: PairEnd? = null)
 /** Work in the background. */ class Busy(val what: String) { var part by mutableFloatStateOf(0f); var say by mutableStateOf(""); @Volatile var stop = false }
 
 /** The circuit board of an open project. The parts that are selected are those of the other views. */
@@ -74,19 +74,33 @@ class Aim(val points: List<Nm>, val why: String?, val copper: Copper?)
 
     /** Corners so far. */ var path by mutableStateOf<List<Nm>>(emptyList()); private set
     var pathNet by mutableStateOf<NetId?>(null); private set; private var from: Copper? = null; private var strokes = 0
+    /** Whether other tracks make room for the one that is drawn. */ var push by mutableStateOf(true)
+    /** Whether two tracks are drawn side by side, such as D+ and D-. */ var pairing by mutableStateOf(false)
+    private var head: PairEnd? = null; private var tail: PairEnd? = null
     /** Whether the slanting piece comes first. */ var slant by mutableStateOf(false)
     /** A width chosen by hand, or null for that of the rules. */ var wide by mutableStateOf<Long?>(null)
     val width get() = wide ?: layout.rule.width(pathNet?.let { quick.nets[it] })
-    fun start(at: Nm, reach: Long): Boolean { val g = quick.grip(at, reach, layer); val c = g.copper; if (c == null) { m.message = "Start on a pad, a via or a track"; return false }; path = listOf(g.at); pathNet = c.net; from = c; net = c.net; strokes++; return true }
-    fun aim(at: Nm, reach: Long): Aim? { val a = path.lastOrNull() ?: return null; val g = quick.grip(at, reach, layer, pathNet, true); val c = g.copper?.takeIf { g.at != path[0] }; val pts = BoardEdit.bend(a, g.at, slant); return Aim(pts, if (g.at == a) null else quick.clash(pts, width, layer, pathNet), c) }
+    fun start(at: Nm, reach: Long): Boolean { val g = quick.grip(at, reach, layer); val c = g.copper; if (c == null) { m.message = "Start on a pad, a via or a track"; return false }; head = null; tail = null; if (pairing) { head = quick.pairAt(c); if (head == null) { m.message = "Start a pair on a pad that has its partner beside it, such as D+ and D-"; return false } }; path = listOf(head?.at ?: g.at); pathNet = c.net; from = c; net = c.net; strokes++; return true }
+    fun aim(at: Nm, reach: Long): Aim? { val a = path.lastOrNull() ?: return null; head?.let { return aim(it, at, reach) }; val g = quick.grip(at, reach, layer, pathNet, true); val c = g.copper?.takeIf { g.at != path[0] }; val pts = BoardEdit.bend(a, g.at, slant); val why = if (g.at == a) null else quick.clash(pts, width, layer, pathNet); val s = if (push && g.at != a) room(path + pts.drop(1)) else null; return Aim(pts, if (s != null) null else why, c, s?.moved ?: emptyList()) }
+    /** The board with room for a track along [line], when others have to move for it and can. */
+    private fun room(line: List<Nm>) = if (line.size < 2 || quick.clash(line, width, layer, pathNet) == null) null else quick.shove(line, width, listOf(layer), pathNet)
+    private fun aim(h: PairEnd, at: Nm, reach: Long): Aim { val nets = listOf(h.a.net, h.b.net); val c = nets.map { quick.grip(at, reach, layer, it, true) }.firstOrNull { it.copper?.kind == Copper.Kind.PAD && it.copper?.placed !== h.a.placed }?.copper; val end = c?.let { quick.pairAt(it, nets.first { n -> n != it.net }) }
+        val last = path.last(); val to = end?.at ?: (last + (at - last).onGrid())
+        // At pads the bend that fits is taken, whichever comes first otherwise.
+        fun by(slant: Boolean): Aim { val pts = BoardEdit.bend(last, to, slant); val t = quick.pair(path + pts.drop(1), h, end, width, layout.rule.gap, layer); return Aim(pts, t?.why, end?.a, twin = t, tail = end) }
+        val first = by(slant); return if (first.why == null || end == null) first else by(!slant).takeIf { it.why == null } ?: first }
+    /** What is drawn so far, as lines. */ fun laid() = head?.let { h -> quick.pair(path, h, tail, width, layout.rule.gap, layer)?.let { listOf(it.a, it.b) } ?: emptyList() } ?: listOf(path)
     /** One more corner. The track is finished when it reaches copper of its net. True when something was laid. */
-    fun step(at: Nm, reach: Long): Boolean { val a = aim(at, reach) ?: return false; if (a.points.last() == path.last()) { finish(); return true }; if (a.why != null) { m.message = "That is ${a.why}"; return false }; path = path + a.points.drop(1); if (a.copper != null && a.copper !== from) finish(); return true }
-    fun back() { path = path.dropLast(1) }
-    fun finish() { val pts = path; val n = pathNet; val w = width; path = emptyList(); if (pts.size > 1) change("Draw a track", "track$strokes") { edit.track(it, n, layer, w, pts) } }
+    fun step(at: Nm, reach: Long): Boolean { val a = aim(at, reach) ?: return false; if (a.points.last() == path.last()) { finish(); return true }; if (a.why != null) { m.message = "That is ${a.why}"; return false }; path = path + a.points.drop(1); tail = a.tail; if (a.copper != null && a.copper !== from) finish(); return true }
+    fun back() { path = path.dropLast(1); tail = null }
+    fun finish() { val pts = path; val n = pathNet; val w = width; val h = head; val two = h?.let { quick.pair(pts, it, tail, w, layout.rule.gap, layer) }; val s = if (h == null && push) room(pts) else null; path = emptyList(); head = null
+        if (h != null) { if (two == null) return; change("Draw a pair", "track$strokes") { edit.track(edit.track(it, h.a.net, layer, w, two.a), h.b.net, layer, w, two.b) }; val d = abs(two.more) / MM; m.message = if (d < 0.05) "Both tracks of the pair are equally long" else "${quick.name(if (two.more > 0) h.a.net else h.b.net)} is ${d.short()} mm longer than ${quick.name(if (two.more > 0) h.b.net else h.a.net)}"; return }
+        if (pts.size > 1) change("Draw a track", "track$strokes") { p -> edit.track(if (s == null) p else p.copy(pcb = s.project.pcb), n, layer, w, pts) } }
     /** Goes on through a via on another layer. */
-    fun through(to: Layer) { val at = path.lastOrNull() ?: return; val here = quick.grid.at(Box(at.x, at.y, at.x, at.y)).any { it.plated && it.net == pathNet && it.layers and to.bit != 0 && it.layers and layer.bit != 0 && it.blob.gap(at) <= 0 }; val n = pathNet
-        if (!here) { quick.clash(at, n)?.let { m.message = "A via does not fit here. It would be $it"; return } }; val pts = path; val w = width; val l = layer
-        change("Draw a track", "track$strokes") { p -> val q = edit.track(p, n, l, w, pts); if (here) q else edit.via(q, n, at) }; chosen = to; path = listOf(at); from = quick.grip(at, 1, to, n, true).copper }
+    fun through(to: Layer) { val at = path.lastOrNull() ?: return; if (head != null) { m.message = "A pair stays on one layer, because every via disturbs it"; return }; val here = quick.grid.at(Box(at.x, at.y, at.x, at.y)).any { it.plated && it.net == pathNet && it.layers and to.bit != 0 && it.layers and layer.bit != 0 && it.blob.gap(at) <= 0 }; val n = pathNet
+        val pts = path; val w = width; val l = layer; var base = if (push) room(pts)?.project else null
+        if (!here) { val v = base?.let { BoardView(it, m.lib) } ?: quick; v.clash(at, n)?.let { why -> base = (if (push) v.shove(listOf(at), layout.rule.via, layout.layers, n)?.project else null)?.takeIf { BoardView(it, m.lib).let { z -> z.clash(at, n) == null && (pts.size < 2 || z.clash(pts, w, l, n) == null) } } ?: run { m.message = "A via does not fit here. It would be $why"; return } } }
+        change("Draw a track", "track$strokes") { p -> val q = edit.track(base?.let { p.copy(pcb = it.pcb) } ?: p, n, l, w, pts); if (here) q else edit.via(q, n, at) }; chosen = to; path = listOf(at); from = quick.grip(at, 1, to, n, true).copper }
 
     // ---- Areas, edge, holes, text ----
 

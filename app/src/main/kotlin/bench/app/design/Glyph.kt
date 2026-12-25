@@ -126,5 +126,7 @@ enum class Glyph(val path: String) {
     GROUND("M12 3v9 M4 12h16 M7 16h10 M10 20h4"),
     POWER("M12 21V5 M6 10.5L12 4l6 6.5"),
     FLIP("M12 3v18 M9 7L3 18h6z M15 7l6 11h-6z"),
+    PAIR("M3 14h6l6-7h6 M3 19h8.5l6-7H21"),
+    PUSH("M3 4h18 M12 8v5 M9.5 10.5L12 13l2.5-2.5 M3 20h5l3-3h2l3 3h5"),
     BUS("M3 7h18 M3 12h18 M3 17h18");
 }
