@@ -82,7 +82,7 @@ Please run *Settings, Check this device* once more. It now also moves a breadboa
 55. **Open three examples from groups you know from class** and run them. Are the drawings easy to read, and do the numbers agree with your own calculation?
 56. **Oscilloscope on *Integrator*:** put CH1 on the input and CH2 on the output, tap *Fit signal*, then *Add a trace*, CH1 − CH2. A third trace appears.
 57. **Make CH3 a current clamp** and touch a resistor. Is the value what Ohm's law says?
-58. **Measure page:** tap *Frequency* and *Peak to peak*. They stay on the picture.
+58. **Measure page:** tap *Frequency* and *Vpp* (peak to peak). They stay on the picture.
 59. **Drag the trigger mark at the edge of the screen** up and down with a finger and with the pen. Is it easy to catch?
 60. **Home screen:** scroll through all the examples. Is it smooth while the pictures are being drawn?
 
