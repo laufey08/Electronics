@@ -14,7 +14,7 @@ fun write(text: String, at: Nm, size: Long, milliDeg: Int = 0, mirror: Boolean =
 fun wide(text: String, size: Long): Long = ((Letters.width(text) - 1.6f).coerceAtLeast(1f) * size / 6.0).roundToLong()
 
 /** The paint on one side: outlines, a mark at pin 1, names, and what a person wrote. It never runs over a pad. */
-fun BoardView.silk(bottom: Boolean): List<Stroke> { val pen = mm(0.15); val out = ArrayList<Stroke>(); val open = Near<Blob>(); pads.filter { it.pad!!.through || it.placed!!.at.bottom == bottom }.forEach { val b = it.blob.grow(rules.mask + mm(0.1)); open.add(b.box, b) }; layout.holes.forEach { val b = Blob.disc(it.at, it.drill + mm(0.4)); open.add(b.box, b) }
+fun BoardView.silk(bottom: Boolean): List<Stroke> { val pen = mm(0.15); val out = ArrayList<Stroke>(); val open = Near<Blob>(); pads.filter { it.pad!!.through || (it.placed!!.at.bottom != it.pad!!.far) == bottom }.forEach { val b = it.blob.grow(rules.mask + mm(0.1)); open.add(b.box, b) }; layout.holes.forEach { val b = Blob.disc(it.at, it.drill + mm(0.4)); open.add(b.box, b) }
     val taken = Near<Box>(); fun lines(l: List<Stroke>) { for (s in l) { // Leaves out what would lie on a pad, in steps of a tenth of a millimetre.
         val n = ceil(s.a.far(s.b) / mm(0.1)).toInt().coerceIn(1, 4000); val near = open.at(Blob.line(s.a, s.b, s.width).box); if (near.isEmpty()) { out += s; continue }; fun at(i: Int) = Nm(s.a.x + (s.b.x - s.a.x) * i / n, s.a.y + (s.b.y - s.a.y) * i / n)
             var from = -1

@@ -68,6 +68,18 @@ class KiCad(private val lib: PartSource) {
         val p = d.project(name, if (models.isEmpty()) emptyList() else listOf(ImportedModel("$name.lib", models.toString())), analyses)
         return Opened(p, together(d.notes.distinct()), pinsOf) }
 
+    /** A part of a board without a schematic: its pads as number, name of the pin and net. */
+    class Bare(val ref: String, val value: String, val footprint: String, val pads: List<Triple<String, String, String>>)
+    /** Makes a schematic of parts side by side, joined by the names of the nets. */
+    fun fromBoard(parts: List<Bare>, name: String): Opened { val d = Redraw(lib, 1.0); val pinsOf = LinkedHashMap<String, Map<String, TerminalId>>(); val used = HashSet<String>(); var x = 0; var y = 0; var low = 0
+        for (p in parts) { val ref = generateSequence(1) { it + 1 }.map { if (it == 1) p.ref else "${p.ref}_$it" }.first { used.add(it) }; if (p.pads.isEmpty()) continue; val half = (p.pads.size + 1) / 2; val two = p.pads.size == 2
+            val pins = p.pads.mapIndexed { i, (n, f, _) -> val left = i < half; Pin(n, f, if (two) 0.0 else if (left) -6 * 1.27 else 6 * 1.27, (if (two) 3 - 6 * i else 2 * (if (left) -i else i - p.pads.size + 1)) * 1.27, if (two) 3 - 2 * i else if (left) 0 else 2, 1.27 * 2, "passive", false) }
+            val letter = ref.takeWhile { it.isLetter() }.uppercase(); val m = match(when (letter) { "R", "C", "L" -> if (two) "Device:$letter" else "Board:${p.footprint.substringAfter(':')}"; "D", "LED" -> "Device:${if ("LED" in p.footprint.uppercase() || letter == "LED") "LED" else "D"}"; else -> "Board:${p.footprint.substringAfter(':')}" }, p.value, mapOf("Reference" to ref), Sym(mapOf((1 to 1) to pins), false))
+            m.values[NOTE]?.let { d.notes += "$ref: $it" }; if (x > 200) { x = 0; y = low + 8 }; val at = Pt(x + 12, y); val done = HashMap<String, Pt>()
+            d.items += Redraw.Item(ref, m.def, pins.mapNotNull { q -> m.pins[q.number]?.let { t -> val o = at + Pt((q.x / 1.27).roundToInt(), -(q.y / 1.27).roundToInt()); low = max(low, o.y); val a = done.putIfAbsent(t, o); if (a == null) Redraw.Pin(t, o) else { d.inside += a to o; null } } }, m.values - NOTE, pkg = m.pkg)
+            pins.forEachIndexed { i, q -> val n = p.pads[i].third; if (n.isNotEmpty()) d.tags += Redraw.Tag(at + Pt((q.x / 1.27).roundToInt(), -(q.y / 1.27).roundToInt()), if (n == "GND" || n == "0") GROUND else "G:$n", plain(n.removePrefix("/")), 1, if (n == "GND" || n == "0") LabelKind.GROUND else LabelKind.NET, if (i < half && !two) 2 else 0) }
+            pinsOf[ref] = m.pins.mapValues { TerminalId(it.value) }; x += if (two) 12 else 30 }
+        if (d.items.isEmpty()) throw IllegalArgumentException("This board has no parts"); return Opened(d.project(name), together(d.notes.distinct()), pinsOf) }
     private fun between(p: Pt, a: Pt, b: Pt) = p.x in min(a.x, b.x)..max(a.x, b.x) && p.y in min(a.y, b.y)..max(a.y, b.y) && (b.x - a.x).toLong() * (p.y - a.y) == (b.y - a.y).toLong() * (p.x - a.x)
     /** Names in KiCad may have a bar, written as ~{RESET}. */
     private fun plain(n: String) = n.replace(Regex("~\\{([^}]*)}"), "$1_n").replace("{slash}", "/").replace(' ', '_').ifEmpty { "net" }.take(60)

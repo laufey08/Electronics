@@ -61,7 +61,7 @@ private fun board(v: BoardView, fills: List<Fill>, top: Layer, hidden: Set<Layer
 
 /** Parts that follow the finger. */
 private fun held(v: BoardView, ids: Set<PartId>, top: Layer, face: Typeface?) = record { c -> for (q in v.placed) if (q.part.id in ids) { val m = q.yard.middle(); c.drawPath(Path().apply { ring(q.yard.core) }, paint(GROUNDWORK.copy(alpha = 0.86f)))
-    for (k in v.pads) if (k.placed === q) { if (k.plated) c.blob(k.blob, paint(if (k.pad!!.through) PLATED else k.placed!!.side.tint)); k.hole?.let { c.blob(it, paint(Color(0xFF070C0A))) } }
+    for (k in v.pads) if (k.placed === q) { if (k.plated) c.blob(k.blob, paint(if (k.pad!!.through) PLATED else k.placed!!.side(k.pad!!).tint)); k.hole?.let { c.blob(it, paint(Color(0xFF070C0A))) } }
     c.drawPath(Path().apply { ring(q.on(q.fp.body)) }, paint(INKED).apply { style = Paint.Style.STROKE; strokeWidth = 150f }); c.drawText(q.part.refDes, f(m.x), f(m.y) + 500f, paint(INKED).apply { typeface = face; textAlign = Paint.Align.CENTER; textSize = 1400f }) } }
 
 /** The circuit board, drawn flat. One unit of [v] is a millimetre. */

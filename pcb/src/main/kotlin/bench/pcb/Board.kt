@@ -42,7 +42,7 @@ class Placed(val part: Part, val def: PartDefinition, val fp: Footprint, val at:
     private fun shape(x: Long, y: Long, w: Long, h: Long, form: Form): Blob { fun box(dx: Long, dy: Long, r: Long) = Blob(listOf(on(x - dx, y - dy), on(x + dx, y - dy), on(x + dx, y + dy), on(x - dx, y + dy)), r)
         val m = min(w, h)
         return when (form) { Form.RECT -> box(w / 2, h / 2, 0); Form.SOFT -> (min(m / 4, mm(0.25))).let { box(w / 2 - it, h / 2 - it, it) }; Form.ROUND -> if (w == h) Blob(listOf(on(x, y)), w / 2) else if (w > h) Blob(listOf(on(x - (w - h) / 2, y), on(x + (w - h) / 2, y)), h / 2) else Blob(listOf(on(x, y - (h - w) / 2), on(x, y + (h - w) / 2)), w / 2) } }
-    val yard = Blob(on(fp.yard), 0); val side get() = if (at.bottom) Layer.BACK else Layer.FRONT
+    val yard = Blob(on(fp.yard), 0); val side get() = if (at.bottom) Layer.BACK else Layer.FRONT; fun side(d: Pad) = if (at.bottom != d.far) Layer.BACK else Layer.FRONT
     val pins: Map<String, TerminalId?> = def.physical(part).pads
 }
 /** One piece of copper. [index] counts within the track it is a part of. */
@@ -61,7 +61,7 @@ class BoardView(val project: Project, val lib: PartSource, /** Copper areas, if 
     val byPart = placed.associateBy { it.part.id }
     /** Parts of the drawing that still have to go on the board. */
     val waiting: List<Part> = boardParts(project, lib).filter { it.id !in byPart }
-    val pads: List<Copper> = placed.flatMap { p -> p.fp.pads.map { d -> val t = p.pins[d.number]; if (!d.plated) Copper(Copper.Kind.HOLE, p.part.id.v, 0, p.hole(d), all, null, p.hole(d), false, p, d) else Copper(Copper.Kind.PAD, p.part.id.v + "/" + d.number, 0, p.blob(d), if (d.through) all else p.side.bit, t?.let { netOf[PinRef(p.part.id, it)] }, if (d.through) p.hole(d) else null, true, p, d) } }
+    val pads: List<Copper> = placed.flatMap { p -> p.fp.pads.map { d -> val t = p.pins[d.number]; if (!d.plated) Copper(Copper.Kind.HOLE, p.part.id.v, 0, p.hole(d), all, null, p.hole(d), false, p, d) else Copper(Copper.Kind.PAD, p.part.id.v + "/" + d.number, 0, p.blob(d), if (d.through) all else p.side(d).bit, t?.let { netOf[PinRef(p.part.id, it)] }, if (d.through) p.hole(d) else null, true, p, d) } }
     private val laid: List<Copper> = layout.tracks.flatMap { t -> val l = layer(t.layer) ?: return@flatMap emptyList(); if (l !in layers) emptyList() else (0 until t.points.size - 1).map { i -> Copper(Copper.Kind.TRACK, t.id, i, Blob.line(t.points[i], t.points[i + 1], t.width), l.bit, t.net) } } +
         layout.holes.map { h -> Copper(Copper.Kind.HOLE, h.id, 0, Blob.disc(h.at, h.drill), all, null, Blob.disc(h.at, h.drill), false) } + layout.vias.map { v -> Copper(Copper.Kind.VIA, v.id, 0, Blob.disc(v.at, v.diameter), all, v.net, Blob.disc(v.at, v.drill)) }
     private val near = Near<Copper>().also { n -> pads.forEach { n.add(it.blob.box, it) } }
@@ -85,4 +85,4 @@ class BoardView(val project: Project, val lib: PartSource, /** Copper areas, if 
 }
 
 /** What belongs on a circuit board: everything on the main sheet that has pins. A supply or signal source becomes a connector, because it stands beside the board. A sheet or a bare model has no body. */
-fun boardParts(project: Project, lib: PartSource): List<Part> = project.circuit.parts.values.filter { p -> p.sheet == Sheet.ROOT && !p.definition.v.startsWith(Sheet.PREFIX) && !p.definition.v.startsWith(BOX) && lib.of(project.circuit, p)?.let { it.terminals.isNotEmpty() && Footprints.of(it, p) != null } == true }.sortedWith(compareBy({ it.refDes.takeWhile { c -> !c.isDigit() } }, { it.refDes.dropWhile { c -> !c.isDigit() }.toIntOrNull() ?: 0 }))
+fun boardParts(project: Project, lib: PartSource): List<Part> = project.circuit.parts.values.filter { p -> p.sheet == Sheet.ROOT && !p.definition.v.startsWith(Sheet.PREFIX) && (!p.definition.v.startsWith(BOX) || Footprints.OWN in p.values) && lib.of(project.circuit, p)?.let { it.terminals.isNotEmpty() && Footprints.of(it, p) != null } == true }.sortedWith(compareBy({ it.refDes.takeWhile { c -> !c.isDigit() } }, { it.refDes.dropWhile { c -> !c.isDigit() }.toIntOrNull() ?: 0 }))

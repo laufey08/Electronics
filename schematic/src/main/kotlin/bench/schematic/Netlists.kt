@@ -4,7 +4,7 @@ import bench.model.*
 import bench.sim.*
 
 /** Puts notes that say the same about several parts in one line: "D1, D2: it had no type". */
-internal fun together(notes: List<String>): List<String> = notes.groupBy({ it.substringAfter(": ", "") + if (": " in it) "" else it }, { it }).values.map { l -> if (l.size == 1 || ": " !in l[0]) l[0] else l.map { it.substringBefore(": ") }.distinct().let { r -> r.take(8).joinToString() + if (r.size > 8) " and ${r.size - 8} more" else "" } + ": " + l[0].substringAfter(": ") }
+fun together(notes: List<String>): List<String> = notes.groupBy({ it.substringAfter(": ", "") + if (": " in it) "" else it }, { it }).values.map { l -> if (l.size == 1 || ": " !in l[0]) l[0] else l.map { it.substringBefore(": ") }.distinct().let { r -> r.take(8).joinToString() + if (r.size > 8) " and ${r.size - 8} more" else "" } + ": " + l[0].substringAfter(": ") }
 
 /** Reading and writing plain SPICE text. */
 class Netlists(private val lib: PartSource) {

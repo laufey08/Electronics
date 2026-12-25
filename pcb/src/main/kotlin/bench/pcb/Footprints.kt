@@ -11,7 +11,8 @@ fun Long.mm() = this.toDouble() / MM
 /** ROUND has round ends (a circle when both sides are equal), SOFT is a rectangle with rounded corners. */
 enum class Form { ROUND, RECT, SOFT }
 /** One copper pad, seen from above, in nanometres from the middle of the part. A hole has a size [hw] by [hh]; both 0 is a surface pad. [number] is empty for a bare hole without copper. */
-class Pad(val number: String, val x: Long, val y: Long, val w: Long, val h: Long, val form: Form, val hw: Long = 0, val hh: Long = hw) { val through get() = hw > 0; val plated get() = number.isNotEmpty() }
+/** [far]: a flat pad on the other face than its part, as on the edge connector of a plug-in card. */
+class Pad(val number: String, val x: Long, val y: Long, val w: Long, val h: Long, val form: Form, val hw: Long = 0, val hh: Long = hw, val far: Boolean = false) { val through get() = hw > 0; val plated get() = number.isNotEmpty() }
 /** How sure the measurements are. */
 enum class Trust(val say: String) {
     STANDARD("Standard package"),
@@ -36,7 +37,7 @@ object Footprints {
     private val known = java.util.concurrent.ConcurrentHashMap<String, Footprint>()
     /** The footprint of a part. Null only for a thing without any pins. */
     fun of(def: PartDefinition, part: Part): Footprint? { val own = part.values[OWN]; val pk = def.physical(part); val n = pk.pads.size; if (n == 0) return null
-        if (own != null) named(own)?.takeIf { f -> pk.pads.keys.all { k -> f.pads.any { it.number == k } } }?.let { return it }
+        if (own != null) named(own)?.takeIf { f -> pk.pads.values.filterNotNull().distinct().all { t -> f.pads.any { pk.pads[it.number] == t } } }?.let { return it }
         return known.getOrPut(pk.id + "/" + n) { named(pk.id, n) ?: standing(def, part, pk) ?: leads(pk.id, n) } }
     /** The value of a part that names a footprint other than that of its package. */ const val OWN = "footprint"
 
@@ -165,7 +166,14 @@ object Footprints {
             kind != Kind.TWO && pins > 1 && padW >= pitch -> "The pads would touch each other"; else -> null }
         val id get() = MADE + listOf(kind.name, pins, pitch, across, padW, padH, hole, w, h).joinToString("/") }
     fun own(id: String): Own? { val f = id.removePrefix(MADE).split('/'); if (f.size != 9) return null; val d = f.drop(2).map { it.toDoubleOrNull()?.takeIf { v -> v.isFinite() } ?: return null }; return Own(Kind.entries.firstOrNull { it.name == f[0] } ?: return null, f[1].toIntOrNull() ?: return null, d[0], d[1], d[2], d[3], d[4], d[5], d[6]).takeIf { it.fault == null } }
-    private fun made(id: String): Footprint? { val o = own(id) ?: return null; val form = if (o.hole > 0) Form.ROUND else Form.SOFT
+    /** A footprint exactly as it was drawn in another program, written into its name. */
+    fun kept(pads: List<Pad>, body: Box) = KEPT + listOf(body.l, body.t, body.r, body.b).joinToString(",") + "/" + pads.joinToString(";") { p -> listOf(p.number.replace(Regex("[,;/]"), "_"), p.x, p.y, p.w, p.h, p.form.ordinal, p.hw, p.hh, if (p.far) 1 else 0).joinToString(",") }
+    private const val KEPT = MADE + "pads/"; private val keptOnes = java.util.concurrent.ConcurrentHashMap<String, Footprint>()
+    private fun read(id: String): Footprint? = keptOnes[id] ?: run { val f = id.removePrefix(KEPT).split('/'); if (f.size != 2) return null; val far = 500 * MM; fun n(s: String) = s.toLongOrNull()?.takeIf { it in -far..far }
+        val b = f[0].split(',').map { n(it) ?: return null }; if (b.size != 4 || b[0] > b[2] || b[1] > b[3]) return null
+        val pads = f[1].split(';').take(3000).map { t -> val w = t.split(','); if (w.size != 9) return null; val v = w.drop(1).map { n(it) ?: return null }; if (v[2] <= 0 || v[3] <= 0 || v[5] < 0 || v[6] < 0) return null; Pad(w[0], v[0], v[1], v[2], v[3], Form.entries.getOrNull(v[4].toInt()) ?: return null, v[5], v[6], v[7] == 1L) }
+        Footprint(id, pads, Box(b[0], b[1], b[2], b[3]), false, Trust.CHECK, 3.0).also { if (keptOnes.size > 2000) keptOnes.clear(); keptOnes[id] = it } }
+    private fun made(id: String): Footprint? { if (id.startsWith(KEPT)) return read(id); val o = own(id) ?: return null; val form = if (o.hole > 0) Form.ROUND else Form.SOFT
         return when (o.kind) {
             Kind.TWO -> make(id, listOf(P("1", -o.pitch / 2, 0.0, o.padW, o.padH, if (o.hole > 0) Form.RECT else form, o.hole), P("2", o.pitch / 2, 0.0, o.padW, o.padH, form, o.hole)), o.w, o.h, trust = Trust.CHECK)
             Kind.ROW -> if (o.hole > 0) row(id, o.pins, o.pitch, o.hole, o.padW, o.padH, o.w, o.h, trust = Trust.CHECK) else make(id, List(o.pins) { P("${it + 1}", (it - (o.pins - 1) / 2.0) * o.pitch, 0.0, o.padW, o.padH, form) }, o.w, o.h, trust = Trust.CHECK)
