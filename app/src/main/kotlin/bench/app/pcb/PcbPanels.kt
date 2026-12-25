@@ -42,15 +42,16 @@ val PAINTS = listOf("Green" to 0x1F6B3A, "Blue" to 0x1C4E9A, "Red" to 0xA6262B, 
 
 /** From parts to files, in the order in which a board is made. [onAct] closes the panel where it covers the board. */
 @Composable fun StepPanel(p: PcbModel, modifier: Modifier = Modifier, onAct: () -> Unit = {}) { val l = p.layout; val q = p.quick; val v = p.full ?: q; val c = Bench.c; val all = q.placed.size + q.waiting.size; val scope = rememberCoroutineScope(); val context = LocalContext.current
-    val now = when { q.waiting.isNotEmpty() || all == 0 -> 1; l.outline.isEmpty() -> 2; v.guides.isNotEmpty() -> 3; p.open.isNotEmpty() -> 4; else -> 5 }
+    val off = p.leftOff; val missing = q.waiting.filter { it.id !in off }
+    val now = when { missing.isNotEmpty() || all == 0 -> 1; l.outline.isEmpty() -> 2; v.guides.isNotEmpty() -> 3; p.open.isNotEmpty() -> 4; else -> 5 }
     var chosen by remember { mutableStateOf<Int?>(null) }; val open = chosen ?: now; fun toggle(n: Int) { chosen = if (open == n) 0 else n }
     val wide = Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = 4.dp)
     Column(modifier.verticalScroll(rememberScrollState()).padding(Space.m).padding(bottom = 60.dp), Arrangement.spacedBy(10.dp)) {
         if (all == 0) { Txt("There is nothing to put on a board yet. Draw a circuit in the schematic first. Its parts then wait here.", Bench.t.body, c.ink2, Modifier.padding(Space.s)); return@Column }
         if (now < 4 && p.busy == null) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) { Button("Make the board for me", Modifier.fillMaxWidth(), glyph = Glyph.WAND_SPARKLES) { p.everything(); onAct() }; Txt("Places what is missing, draws an edge and lays the tracks. What you placed stays where it is, and one undo takes everything back.", Bench.t.small, c.ink2, Modifier.padding(horizontal = 4.dp)) }
 
-        Step(1, "Parts", "${q.placed.size} of $all on the board", q.waiting.isEmpty(), open == 1, { toggle(1) }) {
-            if (q.waiting.isNotEmpty()) Button("Place the rest", wide, Btn.TINTED, Glyph.PACKAGE) { p.arrange(false); onAct() }
+        Step(1, "Parts", "${q.placed.size} of $all on the board" + if (off.isEmpty()) "" else ", ${off.size} left off", missing.isEmpty(), open == 1, { toggle(1) }) {
+            if (missing.isNotEmpty()) Button("Place the rest", wide, Btn.TINTED, Glyph.PACKAGE) { p.arrange(false); onAct() }
             if (q.placed.isNotEmpty()) Button("Arrange them again", wide, Btn.PLAIN, Glyph.DICES) { p.arrange(true); onAct() }
             q.waiting.forEach { x -> val d = p.m.lib.of(p.project.circuit, x); Divider(); Item(x.refDes, about = listOfNotNull(d?.name, d?.let { Footprints.of(it, x) }?.id?.name()).joinToString(", "), glyph = Glyph.PLUS, onClick = { p.choose(PcbTool.Place(x.id)); p.solid = false; onAct() }) } }
 

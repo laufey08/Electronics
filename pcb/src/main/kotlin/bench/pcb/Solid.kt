@@ -29,7 +29,7 @@ fun BoardView.scene(paint: Int): List<Pair<Any, Piece>> { val out = ArrayList<Pa
 /** From the part to the finished board. A part below is turned over left to right. */
 private fun Placed.pose(): M4 { val a = at.rotMilliDeg / 1000f * PI.toFloat() / 180; val m = M4.move(at.at.x.mm().toFloat(), if (at.bottom) -THICK else 0f, at.at.y.mm().toFloat()) * M4.turnY(-a); return if (at.bottom) m * M4.turnZ(PI.toFloat()) else m }
 
-private fun body(p: Placed): List<Piece> { val f = p.fp; val s = shapeOf(p.def, p.part); val k = f.pads.filter { it.plated && it.through }; fun at(d: Pad) = V3(d.x.mm().toFloat(), 0f, d.y.mm().toFloat())
+private fun body(p: Placed): List<Piece> { val f = p.fp; val n = p.pins.size; val s = if (f.id == "BLOCK" && n in 2..4) shapeOf(p.def.copy(packages = listOf(PackageMap("SCREW-$n", p.pins))), p.part.copy(pkg = null)) else shapeOf(p.def, p.part); val k = f.pads.filter { it.plated && it.through }; fun at(d: Pad) = V3(d.x.mm().toFloat(), 0f, d.y.mm().toFloat())
     val legs = s.legs
     if (f.id == p.def.physical(p.part).id && !f.smd && !f.open) { val names = p.pins.keys.toList()
         if (legs is Fixed && legs.pins.size == names.size) { val pads = names.map { n -> k.firstOrNull { it.number == n }?.let(::at) }; val a = pads[0]; if (a != null) { val o = V3(a.x - legs.pins[0].x * PITCH, 0f, a.z - legs.pins[0].z * PITCH); if (pads.indices.all { i -> pads[i]?.let { (it - o - V3(legs.pins[i].x * PITCH, 0f, legs.pins[i].z * PITCH)).length < 0.7f } == true }) return s.draw(Look(p.part, p.def, 0f)).map { it.moved(M4.move(o)) } } }

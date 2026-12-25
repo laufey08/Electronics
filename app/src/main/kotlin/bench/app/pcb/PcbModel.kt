@@ -64,9 +64,11 @@ class Aim(val points: List<Nm>, val why: String?, val copper: Copper?)
 
     // ---- Putting parts down ----
 
+    /** Parts that someone left off the board and gave a reason for. */ val leftOff get() = quick.waiting.filter { !layout.excused["MISSING:" + it.id.v].isNullOrBlank() }.mapTo(HashSet()) { it.id }
+
     /** How a part in the hand is turned. */ var turned by mutableIntStateOf(0); private set
     fun put(at: Nm) { val t = tool as? PcbTool.Place ?: return; val deg = turned; change("Place on the board") { edit.put(it, PcbPart(t.part, at.onGrid(), deg * 1000, layout.copperLayers == 1 && quick.waiting.firstOrNull { p -> p.id == t.part }?.let { p -> m.lib.of(project.circuit, p)?.let { d -> Footprints.of(d, p) } }?.smd == true)) }
-        val next = BoardView(project, m.lib).waiting.firstOrNull(); if (next != null) tool = PcbTool.Place(next.id) else { choose(PcbTool.Hand); m.message = "Every part is on the board" } }
+        val next = BoardView(project, m.lib).waiting.firstOrNull { it.id !in leftOff }; if (next != null) tool = PcbTool.Place(next.id) else { choose(PcbTool.Hand); m.message = "Every part is on the board" } }
 
     // ---- Drawing tracks ----
 
@@ -114,7 +116,7 @@ class Aim(val points: List<Nm>, val why: String?, val copper: Copper?)
     fun work(what: String, label: String, f: (Project, Busy) -> Pair<Project, String?>) { if (busy != null) return; val b = Busy(what); val p = project; choose(PcbTool.Hand); clear(); busy = b
         m.s.scope.launch { val r = runCatching { f(p, b) }; withContext(Dispatchers.Main) { busy = null; val (q, say) = r.getOrElse { m.message = "This did not work: ${it.message ?: it}"; return@withContext }
             if (project.circuit !== p.circuit || layout !== p.pcb) m.message = "The circuit changed meanwhile, so this was left out" else { m.edit(label) { it.copy(pcb = q.pcb) }; say?.let { m.message = it }; fitRequest++ } } } }
-    private fun place(p: Project, again: Boolean, b: Busy): Pair<Project, List<PartId>> { b.say = "Finding places"; val a = Arrange(p, m.lib, if (again) p.pcb.parts.filter { !it.locked }.mapTo(HashSet()) { it.part } else emptySet()); val q = a.place { b.stop }; return (if (q.pcb.outline.isEmpty()) edit.frame(q) else q) to a.left() }
+    private fun place(p: Project, again: Boolean, b: Busy): Pair<Project, List<PartId>> { b.say = "Finding places"; val a = Arrange(p, m.lib, if (again) p.pcb.parts.filter { !it.locked }.mapTo(HashSet()) { it.part } else emptySet()); val off = leftOff; val q = edit.lift(a.place { b.stop }, off); return (if (q.pcb.outline.isEmpty()) edit.frame(q) else q) to a.left().filter { it !in off } }
     private fun lost(l: List<PartId>) = if (l.isEmpty()) null else "${l.take(4).joinToString { project.circuit.parts[it]?.refDes ?: "?" }}${if (l.size > 4) " and ${l.size - 4} more" else ""} found no room. Make the board larger"
     fun arrange(again: Boolean) = work("Placing the parts", "Place the parts") { p, b -> place(if (again) edit.unroute(p) else p, again, b).let { (q, l) -> q to lost(l) } }
     private fun lay(p: Project, nets: Set<NetId>?, b: Busy): Pair<Project, String?> { val (q, r) = autoroute(p, m.lib, nets, stop = { b.stop }) { x, s -> b.part = x; b.say = s }; val n = r.left.size

@@ -90,7 +90,8 @@ object Footprints {
         if (id == "DFN-8") return dual(id, 8, 0.65, 1.45, 0.3, 0.85, 3.0, 3.0, tall = 0.8, more = listOf(P("9", 0.0, 0.0, 2.15, 1.2, Form.SOFT)))
         d("BGA-")?.let { k -> val s = sqrt(k.toDouble()).roundToInt(); if (s * s == k && s <= 16) return make(id, List(k) { P("ABCDEFGHJKLMNPRT"[it / s].toString() + (it % s + 1), (it % s - (s - 1) / 2.0) * 0.8, (it / s - (s - 1) / 2.0) * 0.8, 0.5) }, s * 0.8 + 1, s * 0.8 + 1, tall = 1.2) }
         d("HEADER-")?.let { return row(id, it, 2.54, 1.0, 1.7, 1.7, it * 2.54, 2.54, tall = 8.5) }; d("SOCKET-")?.let { return row(id, it, 2.54, 1.0, 1.7, 1.7, it * 2.54, 2.54, tall = 8.5) }
-        d("SCREW-")?.let { return row(id, it, 5.08, 1.3, 2.6, 2.6, it * 5.08, 9.8, -0.3, 10.0) }
+        // What is no real part, such as a source, gets a terminal for wires.
+        (d("SCREW-") ?: n.takeIf { id == "BLOCK" && it in 2..4 })?.let { return row(id, it, 5.08, 1.3, 2.6, 2.6, it * 5.08, 9.8, -0.3, 10.0) }
         d("JST-XH-")?.let { return row(id, it, 2.5, 0.95, 1.7, 1.95, (it - 1) * 2.5 + 4.9, 5.75, 0.525, 7.0) }; d("JST-PH-")?.let { return row(id, it, 2.0, 0.75, 1.2, 1.75, (it - 1) * 2.0 + 3.9, 4.5, 0.55, 6.0) }
         return when (id) {
             "0201" -> chip(id, 0.32, 0.46, 0.4, 0.6, 0.3, 0.3); "0402" -> chip(id, 0.51, 0.54, 0.64, 1.0, 0.5, 0.4); "0603" -> chip(id, 0.825, 0.8, 0.95, 1.6, 0.8, 0.5); "0805" -> chip(id, 0.9125, 1.025, 1.4, 2.0, 1.25, 0.6); "1206" -> chip(id, 1.4625, 1.125, 1.75, 3.2, 1.6, 0.6)
