@@ -4,7 +4,7 @@
 A project holds one circuit. You draw it, BENCH works out which pins are joined, and the simulator solves the voltages and currents. Nothing leaves the tablet.
 
 ## Draw
-1. Tap **New project** on the home screen, or open an example.
+1. Tap **New project** on the home screen, or open an example. There are 64, in eight groups from a voltage divider to a door lock with a keypad; the search field finds them by title and description. Opening one makes a copy, so you cannot spoil it.
 2. Open the library (the books icon), tap a category, then a part, then the sheet. Hold a part in the library to make it a favourite. Drop a part on a wire, or just beside it, and it turns and snaps *into* the wire. While placing, use the rotate and mirror buttons in the hint bar.
 3. Choose the wire tool and tap or drag from one pin to another. With the pen you can start on a pin without choosing the tool.
 4. Place a **ground** at the point that should count as 0 V. If you leave it out, BENCH picks one (the minus side of the first source) and tells you which.
@@ -60,9 +60,23 @@ The gauge button opens them in the schematic; on the breadboard they are behind 
 - **Moving the scope picture:** drag it. Up and down moves the chosen channel, sideways goes back and forth in time, pinching changes the time per square. The trace always stays in sight, and *Fit signal* brings everything back.
 - **Ground of the scope:** *0 V* measures from the circuit's own zero, which BENCH chooses if you drew no ground. *Probe* gives the scope a ground clip of its own that you put where you like, so you can also see the voltage across a part in the middle of a circuit. A real scope's clip is usually joined to earth, so there you cannot put it just anywhere.
 - **Amperes** in the schematic is a clamp: put red on the wire. On the breadboard the meter goes in line, so take the wire away and put the probes at its two ends.
-- The oscilloscope has four channels. *Fit signal* finds sensible settings.
+- The oscilloscope has four channels; the next section is about it.
 - **Logic analyser** (*Logic*): put the clips D0 to D7 on data wires. Say what each wire is, for instance SDA and SCL, and it writes the numbers it reads above the trace. Use it when a display stays dark: you see at once whether the program sends anything, and whether the part answers.
 - **Bode plotter** (*Bode*): put red on the input and the scope on the output, choose the generator, and start. It shows how much gets through at each frequency, by how much it is late, and where 3 dB are lost.
+
+## Oscilloscope in detail
+Put CH1 to CH4 on the circuit and tap *Fit signal*. The controls below the picture are on five pages.
+
+- **Trace:** which channels are on, volts per square, position, and AC coupling, which takes away the steady part so that a small ripple can be seen large.
+- **Current** (on the Trace page): each channel can be a current clamp instead of a voltage probe. The app says where the clamp sits, for example "into R3 pin 1", and the trace is in amperes.
+- **Add a trace** (on the Trace page): choose two traces and what to do with them: plus, minus, times, divided by. Voltage times current gives power. Or write a formula yourself, such as `ch1-ch2`, `abs(ch1)`, `lp(ch1,1k)` (only what is below 1 kHz), `hp(ch1,1k)`, `d(ch1)` (how fast it changes) or `idt(ch1)` (the area so far). There can be eight traces in all.
+- **Measure:** frequency, period, peak to peak, highest, lowest, average, effective value, rise and fall time, pulse widths, duty cycle, overshoot and more, for any trace, and the delay between two traces. Tap a reading to keep it on the picture.
+- **Cursors:** two lines for time and two for voltage. Drag them on the picture; the differences are shown, and 1/Δt as a frequency.
+- **Trigger:** the picture stands still because each sweep begins at the same place of the wave. Choose the trace, the direction and the level (drag the mark at the edge). *Pulse* waits for a pulse shorter or longer than a time you give, which finds a rare glitch. *Once* waits for a single event and stops.
+- **View:** time per square, *Spectrum* (which frequencies the signal is made of) and *X-Y* (one channel against another).
+- **Hold** freezes the picture while the circuit goes on. What the memory holds can still be moved, zoomed and measured.
+
+In the results of an analysis, *Two waves together, or a formula* does the same, for instance `V(n001)-V(n002)`.
 
 Hold the pen above a wire, or tap it, to read its name, such as `V(n001)`. A running circuit adds its voltage and current. Parts show `I(R1)`.
 

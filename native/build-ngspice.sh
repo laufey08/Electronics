@@ -48,6 +48,11 @@ grep -q 'if (newdelta <= delmin)' "$SRC/src/sharedspice.c"
 sed -i 's/^        numsaves = ft_getSaves(&saves);/        savenone = FALSE;\n\0/' "$SRC/src/frontend/outitf.c"
 grep -q '^        savenone = FALSE;' "$SRC/src/frontend/outitf.c"
 
+# While time runs, ngspice tries a step 100 times before it takes a shorter one, and a shorter one is what helps where a circuit flips over.
+# Comparators and oscillators run about four times as fast with 20. Near the shortest step possible every try counts, so there it stays 100.
+sed -i 's/^    if (maxIter < 100)$/    if ((ckt->CKTmode \& MODETRAN) \&\& !(ckt->CKTmode \& MODEINITTRAN) \&\& ckt->CKTdelta > 1000 * ckt->CKTdelmin) { if (maxIter < 20) maxIter = 20; }\n    else if (maxIter < 100)/' "$SRC/src/maths/ni/niiter.c"
+grep -q 'else if (maxIter < 100)' "$SRC/src/maths/ni/niiter.c"
+
 # Safety: project files can come from strangers, so the engine must not be able to start a program or read other files.
 # Every call that starts one becomes a function that only reports failure, and the models that open files are left out.
 cat > "$SRC/src/include/ngspice/bench_no_exec.h" <<'EOF'

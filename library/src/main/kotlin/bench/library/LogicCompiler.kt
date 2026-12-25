@@ -128,14 +128,16 @@ object LogicCompiler {
         for (i in inputs) {
             val level = "v(${pin(i)},${pin(gnd)})" + if (fam.ratio) "/max(v(${pin(vcc)},${pin(gnd)}),0.5)" else ""
             out += "b${n++} s_${i.lowercase()} 0 v=$level"
-            out += "a${n++} [s_${i.lowercase()}] [i_${i.lowercase()}] adc"
+            // Schmitt inputs are there for slow voltages. The simulator would notice the crossing only after a long step, so two steep curves show it the way.
+            if (allSchmitt) { val k = i.lowercase(); out += listOf("b${n++} c_$k 0 v=0.5+0.25*(tanh((v(s_$k)-${fam.schmitt.first})/1m)+tanh((v(s_$k)-${fam.schmitt.second})/1m))", "r${n++} c_$k e_$k 1k", "c${n++} e_$k 0 1p", "a${n++} [e_$k] [i_$k] adc") }
+            else out += "a${n++} [s_${i.lowercase()}] [i_${i.lowercase()}] adc"
             out += if (fam.pull > 0) "r${n++} ${pin(i)} ${pin(vcc)} ${fam.pull}" else "r${n++} ${pin(i)} ${pin(gnd)} 1e9"
         }
         if (consts and 1 != 0) out += "aone one pu"
         if (consts and 2 != 0) out += "azero zero pd"
         // Internal gates take 1 ns; the family delay is spent in the last stage and in flip-flops.
         val last = "rise_delay=${fam.tpd} fall_delay=${fam.tpd}"
-        val (lo, hi) = if (allSchmitt) fam.schmitt.second to fam.schmitt.first else fam.low to fam.high
+        val (lo, hi) = if (allSchmitt) 0.75 to 0.25 else fam.low to fam.high
         out += listOf(".model adc adc_bridge(in_low=$lo in_high=$hi)", ".model dac dac_bridge(t_rise=2n t_fall=2n)", ".model buf d_buffer($last)", ".model inv d_inverter()",
             ".model pu d_pullup()", ".model pd d_pulldown()", ".model ram d_ram(read_delay=70n)") +
             listOf("and", "or", "xor", "nand", "nor", "nxor").map { ".model $it d_${if (it == "nxor") "xnor" else it}()" } +

@@ -250,12 +250,14 @@ class Editor(private val lib: PartSource) {
             if (n.lines().none { picked(it) && crosses(it, body) }) continue
             fun covered(q: Pt) = q.x > body.x0 && q.x < body.x1 && q.y > body.y0 && q.y < body.y1
             val marks = pinPositions(n.circuit, n.schematic, lib, sheet).map { it.second } + n.schematic.labels.filter { it.sheet == sheet }.map { it.at }; if (marks.any(::covered)) continue
-            val net = netMap(n.circuit, n.schematic, lib).second[sheet].orEmpty(); val hit = n.lines().filter { picked(it) && crosses(it, body) }.map { net[it.a] }.toSet()
+            val net = netMap(n.circuit, n.schematic, lib).second[sheet].orEmpty().toMutableMap(); val hit = n.lines().filter { picked(it) && crosses(it, body) }.map { net[it.a] }.toSet()
             for (id in hit) { val group = n.lines().filter { net[it.a] == id && crosses(it, body) }; val rest = n.lines() - group.toSet(); val kept = ArrayList<Wire>(); val ends = LinkedHashSet<Pt>()
                 for (w in group) { val flat = w.a.y == w.b.y; fun at(k: Int) = if (flat) Pt(k, w.a.y) else Pt(w.a.x, k)
                     fun pos(q: Pt) = if (flat) q.x else q.y
                     val lo = minOf(pos(w.a), pos(w.b)); val hi = maxOf(pos(w.a), pos(w.b)); val b0 = if (flat) body.x0 else body.y0; val b1 = if (flat) body.x1 else body.y1
-                    val from = if (lo <= b0) maxOf(lo, floor(if (flat) outer.x0 else outer.y0).toInt() - 1) else null; val to = if (hi >= b1) minOf(hi, ceil(if (flat) outer.x1 else outer.y1).toInt() + 1) else null
+                    // A corner must not lie on a wire of another net, because that would join the two.
+                    fun strange(k: Int) = rest.any { net[it.a] != id && it.contains(at(k)) }
+                    val from = if (lo <= b0) (maxOf(lo, floor(if (flat) outer.x0 else outer.y0).toInt() - 1) downTo lo).firstOrNull { !strange(it) } ?: lo else null; val to = if (hi >= b1) (minOf(hi, ceil(if (flat) outer.x1 else outer.y1).toInt() + 1)..hi).firstOrNull { !strange(it) } ?: hi else null
                     if (from != null) { ends += at(from); if (from > lo) kept += w.copy(a = at(lo), b = at(from)) }
                     (marks + n.lines().filter { it != w }.flatMap { listOf(it.a, it.b) }).filter { w.contains(it) && !covered(it) && pos(it) >= (from ?: lo) && pos(it) <= (to ?: hi) }.sortedBy(::pos).forEach { ends += it }
                     if (to != null) { ends += at(to); if (to < hi) kept += w.copy(id = if (from != null && from > lo) "" else w.id, a = at(to), b = at(hi)) } }
@@ -266,8 +268,9 @@ class Editor(private val lib: PartSource) {
                 // One step clear of every part if there is room, else along its edge.
                 val done = listOf(0.9, 0.0).any { room -> new.clear()
                   val way = Way(boxes(n, sheet), gaps(n, sheet), n.schematic.symbols.filter { it.sheet == sheet }.map { drawing.body(n, it).grow(room) }); marks.forEach { way.points += it to net[it] }; (rest + kept).forEach { way.lines += it to net[it.a] }
-                  pairs.filter { it.first != it.second }.all { (a, b) -> way.choose(route(a, b, a.y == b.y || abs(a.x - b.x) >= abs(a.y - b.y)), setOf(id, net[b]))?.zipWithNext()?.filter { it.first != it.second }?.forEach { (x, y) -> new += Wire("", sheet, x, y); way.lines += new.last() to id } != null } }
+                  pairs.filter { it.first != it.second }.all { (a, b) -> way.choose(route(a, b, a.y == b.y || abs(a.x - b.x) >= abs(a.y - b.y)), setOfNotNull(id, net[b]))?.zipWithNext()?.filter { it.first != it.second }?.forEach { (x, y) -> new += Wire("", sheet, x, y); way.lines += new.last() to id } != null } }
                 if (!done) continue
+                if (id != null) (kept + new).forEach { net[it.a] = id; net[it.b] = id }
                 n = n.sch { copy(wires = wires.filter { it !in group } + kept.filter { it.id != "" }) }; for (w in kept.filter { it.id == "" } + new) n = n.sch { copy(wires = wires + w.copy(id = freeId(n, "w"))) } } }
         return if (n === p) p else tidy(cut(n, sheet), sheet)
     }

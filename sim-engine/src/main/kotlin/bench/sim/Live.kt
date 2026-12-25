@@ -91,7 +91,7 @@ class LivePlan(val project: Project, private val lib: PartSource, /** Shorter st
     fun current(pin: PinRef): Pair<List<String>, Int>? { val p = project.circuit.parts[pin.part] ?: return null; val t = pins(p); if (pin.terminal !in t || pin in loose) return null; return if (pin.terminal != t.last()) listOf(Names.current(p.refDes, pin.terminal)) to 1 else t.dropLast(1).filter { PinRef(p.id, it) !in loose }.map { Names.current(p.refDes, it) } to -1 }
 
     /** Steps short enough to draw the fastest source properly. Everything else ngspice finds out by itself. */
-    val step: Double get() { val f = lines.mapNotNull { l -> val w = l.lowercase(); val a = wave.find(w)?.let { m -> m.groupValues[2].trim().split(Regex("[\\s,]+")).map { it.toDoubleOrNull() ?: 0.0 } } ?: return@mapNotNull if (w[0] == 'b' && "time" in w) 2000.0 else null
+    val step: Double get() { val f = lines.mapNotNull { l -> val w = l.lowercase(); val a = wave.find(w)?.let { m -> m.groupValues[2].trim().split(Regex("[\\s,]+")).map { it.toDoubleOrNull() ?: 0.0 } } ?: return@mapNotNull if (w[0] == 'b' && "time" in w.replace("time>0", "")) 2000.0 else null
         when (wave.find(w)!!.groupValues[1]) { "sin" -> a.getOrNull(2); "sffm" -> a.getOrNull(2)?.let { it + abs((a.getOrNull(3) ?: 0.0) * (a.getOrNull(4) ?: 0.0)) }; "am" -> a.getOrNull(3); "pulse" -> a.getOrNull(6)?.takeIf { it > 0 }?.let { 0.4 / it }; "trnoise" -> a.getOrNull(1)?.takeIf { it > 0 }?.let { 0.02 / it }; else -> null } }.maxOrNull() ?: 0.0
         return min(1e-3, if (f > 0) 1 / (50 * f) else 1.0) * fineness }
 

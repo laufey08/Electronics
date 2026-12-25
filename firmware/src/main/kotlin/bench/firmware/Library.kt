@@ -27,6 +27,7 @@ class Sample(val id: String, val title: String, val about: String, private val n
     companion object {
         /** What an empty editor starts with. */ const val EMPTY = "void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n"
         private val every by lazy { Chip.resource("examples/index.txt")!!.lines().filter { it.isNotBlank() }.map { l -> val w = l.split('|'); Sample(w[0], w[1], w[2], w.getOrElse(3) { "" }.split(' ').toSet()) } }
+        fun of(id: String) = every.first { it.id == id }
         fun forChip(chip: String) = every.filter { chip !in it.not }
     }
 }

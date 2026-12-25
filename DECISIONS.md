@@ -120,3 +120,12 @@ Choices made while building, in the order they came up. Each says why, and what 
 93. **Coils of motors, relays, solenoids and steppers lose energy in their iron**, modelled as a resistor of about 100 times their own resistance beside the coil. An ideal coil rings for ever when it is switched off, which no real one does, and the simulator had to follow every swing.
 94. **A live run that gets stuck goes on by itself** from the last voltages, in a calmer way of calculating, at most five times within 50 ms of simulated time. Only then does it stop and say so. Generators start their wave anew when this happens.
 95. **While the 3D view moves it may be drawn a little less sharp** to keep its pace; the picture that stands still is always at full sharpness. The circuit is worked out at most about 90 times a second, also on a 144 Hz screen.
+96. **The oscilloscope's traces are eight in all:** four channels and four made from others. A made trace is worked out from what the memory holds, so it can be added after the event.
+97. **A current clamp belongs to the scope, not to the drawing.** It reads the current into the pin or wire end that the channel touches, positive into the part. The choice is not saved with the project.
+98. **555:** its discharge pin leaked a little when it was switched off and could pull the timing capacitor below zero. Fixed; the times agree with the hand calculation within 2 %.
+99. **INA128 and AD620 worked upside down** (gain -49 instead of +51). Fixed, and now checked by an example. Projects that swapped the inputs to make up for it must swap them back.
+100. **Op-amps have 20 pF at their output.** Without it, a comparator made from an op-amp flips in no time at all, which the simulator cannot follow.
+101. **Schmitt-trigger inputs notice a slow voltage at the right moment.** Before, the simulator could pass the threshold by a whole step, and an oscillator made from one gate was several percent off.
+102. **The simulator gives up a time step after 20 tries instead of 100** and takes a shorter one. Oscillators with op-amps run about four times as fast. Close to the shortest possible step it still tries 100 times.
+103. **Knobs in the examples turn right for more**, as people expect. That means the right end of the potentiometer goes to the supply.
+104. **Examples are in eight groups.** Each has a hand calculation in the tests, and each is also built on the breadboard by the app and must give the same voltages there.

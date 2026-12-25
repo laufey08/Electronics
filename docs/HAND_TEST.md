@@ -78,4 +78,12 @@ Please run *Settings, Check this device* once more. It now also moves a breadboa
 53. **Open *Motor speed control*, run it on the breadboard and turn the knob from end to end several times.** It must keep running.
 54. **Turn the 3D view while it runs.** Is it smooth? Are the letters on the parts clean once it stands still?
 
+**New in 0.5.1**
+55. **Open three examples from groups you know from class** and run them. Are the drawings easy to read, and do the numbers agree with your own calculation?
+56. **Oscilloscope on *Integrator*:** put CH1 on the input and CH2 on the output, tap *Fit signal*, then *Add a trace*, CH1 − CH2. A third trace appears.
+57. **Make CH3 a current clamp** and touch a resistor. Is the value what Ohm's law says?
+58. **Measure page:** tap *Frequency* and *Peak to peak*. They stay on the picture.
+59. **Drag the trigger mark at the edge of the screen** up and down with a finger and with the pen. Is it easy to catch?
+60. **Home screen:** scroll through all the examples. Is it smooth while the pictures are being drawn?
+
 If something is wrong, a screenshot and the step number are enough.

@@ -54,9 +54,11 @@ class Sketch(private val lib: PartSource) {
             if (sign != null && (sign.kind == LabelKind.GROUND || sign.kind == LabelKind.POWER)) return signs(q, pins, sign.name, sign.kind)
             val from = groups.minBy { n -> f.nets.getValue(n).pins.size }; val rest = groups.toSet() - from; val goals = f.points(rest); /* Where two wires only cross they are not joined, so that is no place to start. */ val path = f.way(f.points(setOf(from)) - goals, groups.toSet(), FAR) { a, _ -> if (a in goals) 0 else null }
             q = if (path != null) lay(q, path) else return signs(q, pins, sign?.name ?: free(q, "N"), sign?.kind?.takeIf { it != LabelKind.PORT } ?: LabelKind.NET) }; return q }
+    /** Joins pins and calls the net by a name. */
+    fun tie(p: Project, name: String, pins: Set<PinRef>): Project { val q = connect(p, pins); val f = Field(q); val nets = pins.mapNotNull(f::net).toSet(); return if (nets.size == 1 && f.named(nets).isEmpty()) signs(q, setOf(pins.first()), name, LabelKind.NET) else connect(signs(p, setOf(pins.first()), name, LabelKind.NET), pins) }
     private fun free(p: Project, stem: String): String { val used = p.schematic.labels.mapTo(HashSet()) { it.name.lowercase() } + p.circuit.nets.values.map { it.name.lowercase() }; return generateSequence(1) { it + 1 }.map { "$stem$it" }.first { it.lowercase() !in used } }
     /** Gives every separate piece of a net a sign with the same name, or a short wire to one nearby. */
-    private fun signs(p: Project, pins: Set<PinRef>, name: String, kind: LabelKind): Project { var q = p
+    fun signs(p: Project, pins: Set<PinRef>, name: String, kind: LabelKind): Project { var q = p
         for (pin in pins) { val f = Field(q); val n = f.net(pin) ?: continue; val net = NetId("${root.v}/$name"); if (n == net) continue; val own = setOf(n, net); val there = f.points(setOf(net)); val rots = if (kind == LabelKind.NET) listOf(0, 2) else listOf(0)
             fun box(at: Pt, rot: Int) = drawing.labelBox(Label("", root, at, name, kind, rot)).let { b -> when (kind) { LabelKind.GROUND -> Box(b.x0, at.y + 0.2, b.x1, b.y1); LabelKind.POWER -> Box(b.x0, b.y0, b.x1, at.y - 0.2); else -> Box(b.x0, b.y0, b.x1, at.y - 0.1) } }
             fun turn(at: Pt) = rots.firstOrNull { f.room(box(at, it), own) }
