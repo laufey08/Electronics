@@ -1,7 +1,7 @@
 // Lines, shapes and letters for any display that can light one dot. The names are those of the well-known library; the code is BENCH's own.
 #pragma once
 #include <Arduino.h>
-#include <__font.h>
+#include <font5x7.h>
 class Adafruit_GFX : public Print {
 protected:
     int16_t _width, _height, cursor_x, cursor_y; uint16_t textcolor, textbgcolor; uint8_t textsize_x, textsize_y, rotation; bool wrap; const int16_t WIDTH, HEIGHT;

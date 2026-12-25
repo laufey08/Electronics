@@ -2,7 +2,7 @@
 
 To resume: read this file, then `PLAN.md` section 10 (ticked items are done), `docs/SPEC-10-LIBRARY.md` (the library list; it overrides PLAN.md) and `DECISIONS.md`.
 
-**Last version sent: 1.0.0.** It is on branch `finish`. All lists are done except what needs the tablet: PLAN 1.06, 1.70, 2.36 and 3.29 (frame times, from *Settings > Check this device*) and 1.29 (154 pinouts without a second source). Results of the last check: `docs/ACCEPTANCE.md`. Target device: Xiaomi Pad 7.
+**Last version sent: 1.0.1.** It is on branch `finish`. All lists are done except what needs the tablet: PLAN 1.06, 1.70, 2.36 and 3.29 (frame times, from *Settings > Check this device*) and 1.29 (154 pinouts without a second source). Results of the last check: `docs/ACCEPTANCE.md`. Target device: Xiaomi Pad 7.
 
 ## Goals now, in this order
 Requests made while Run 2 was being built. Ticked means: passes its tests on the laptop build. The 3D picture has only been seen on a slow emulator, never on a real graphics chip.
@@ -24,6 +24,7 @@ Requests made while Run 2 was being built. Ticked means: passes its tests on the
 - [x] 0.5.1 also: the bench fits itself again when a panel opens, as long as nobody turned the view; while a probe is being placed its question stands where the tools were. Damage warnings no longer add up the extremes of both legs, or take one pulse for steady heat; no example overloads a part any more (transformer, bridge, power supply, LM317, buck and boost did).
 - [x] F8. 1.0.0 (holds all of 0.6.0): calculators, "Explain this", by hand beside simulated, LTspice and KiCad files in, KiCad project out, pushing tracks aside, pairs, STEP, eye diagram, own parts with curves, similar parts, packs, KiCad footprints, heatsinks, solder board, ten finished examples, more readings on the oscilloscope.
 - [x] Fault hunt for 1.0. Found and mended: a project that could not be opened again after a part was taken off the breadboard; a program or drawing that was not saved while someone kept editing without a pause; a damaged DXF drawing that hung the app; crashes on SVG export of a plot, on an unknown name in a waveform, on two own parts of one name, and on a difference that was already gone; tabs cut off with large text; trace colours too alike for colour-blind eyes.
+- [x] 1.0.1, from use on the tablet: the app stopped at the Arduino examples, because the Android packager had dropped a file whose name starts with an underscore; the current in the 3D view is part of the scene now, so it no longer drifts from the wires while zooming.
 
 **Known blemishes:** long names are tiny on small parts in 3D; buck, boost and fast logic run far slower than real time; the choice "current clamp" of a scope channel is not saved; pairs do not push other tracks; a live run that got stuck starts its pulse sources anew.
 

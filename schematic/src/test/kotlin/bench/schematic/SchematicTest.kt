@@ -28,6 +28,14 @@ class EditTest {
         val (a, r1) = ed.place(Project("t", "t"), R, Placement(Pt(0, 0))); val (b, r2) = ed.place(a, R, Placement(Pt(10, 0)))
         return ed.wire(b, ed.route(Pt(0, 3), Pt(10, -3), true)) to (r1 to r2)
     }
+    /** The Android packager leaves such files out without a word, so the app would lack what every test here finds. */
+    @Test fun `no resource has a name that Android drops`() { val lost = File("..").listFiles()!!.flatMap { m -> listOf("resources", "assets").flatMap { File(m, "src/main/$it").walk().filter { f -> f.isFile && f.name.first() in "_." } } }
+        assertEquals(emptyList(), lost.map { it.path }) }
+    /** The home screen draws its pictures on several threads at once. */
+    @Test fun `many pictures at once`() { val lib = bench.library.PartLibrary.bundled(); val all = Examples.all.map { it.build(lib) }; val bad = java.util.concurrent.ConcurrentLinkedQueue<Throwable>()
+        repeat(60) { val d = SchematicDrawing(lib); val go = java.util.concurrent.CyclicBarrier(8); (0 until 8).map { k -> kotlin.concurrent.thread { go.await(); try { for (p in all.shuffled(kotlin.random.Random(k))) d.draw(p, bench.model.Sheet.ROOT, SvgPen(Ink.entries.associateWith { "#000000" })) } catch (e: Throwable) { bad += e } } }.forEach { it.join() } }
+        assertEquals(emptyList(), bad.map { it.stackTraceToString().take(500) }.distinct()) }
+
     @Test fun `parts get the next free name`() { val (p, _) = two(); assertEquals(listOf("R1", "R2"), p.circuit.parts.values.map { it.refDes }) }
 
     @Test fun `moving, turning and mirroring never change what is connected`() {

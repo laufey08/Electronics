@@ -19,6 +19,7 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.*
+import bench.app.*
 import bench.app.design.*
 import bench.app.editor.*
 import bench.board.*
@@ -33,6 +34,8 @@ private val LOUPE = 168.dp
     val text = rememberTextMeasurer(); val type = Bench.t.smallStrong; val c = Bench.c; val haptics = Bench.haptics; val spec = Bench.motion.settle<Float>(); var stage by remember { mutableStateOf<Stage?>(null) }; var broken by remember { mutableStateOf(false) }; var size by remember { mutableStateOf(IntSize.Zero) }; var tip by remember { mutableStateOf<Offset?>(null) }; var finger by remember { mutableStateOf<Offset?>(null) }; val menu by rememberUpdatedState(onMenu)
     val shown = remember(b.project, b.held, b.step, b.m.selection, b.wire, b.tool, b.live.looks, b.live.screens, b.room, c) { b.shown(b.room.table.toArgb() and 0xFFFFFF, c.select.toArgb() and 0xFFFFFF, c.danger.toArgb() and 0xFFFFFF) }
     LaunchedEffect(stage, shown) { stage?.show(shown) }; LaunchedEffect(stage, b.room) { stage?.place = b.room }; LaunchedEffect(stage) { val s = stage ?: return@LaunchedEffect; snapshotFlow { b.orbit }.collect { s.orbit = it } }
+    // The current inside the wires, faster for more of it, and fainter where the metal is hidden in the board or a part. A picture to help understanding, not a measurement.
+    LaunchedEffect(stage) { val s = stage ?: return@LaunchedEffect; val open = Beads(); val hidden = Beads(); snapshotFlow { Triple(b.live.beat, b.live.march.takeIf { b.live.running && b.live.look.flow }, b.live.look) }.collect { (_, w, look) -> if (w == null) s.flow(null, null) else { beads(w, look, open, hidden); s.flow(open, hidden) } } }
     LaunchedEffect(b.guiding, b.project) { b.guide() }
     // The simulator rests while the app is in the background, and goes on from the same voltages afterwards.
     val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle; LaunchedEffect(b.live.on) { if (b.live.on) life.repeatOnLifecycle(Lifecycle.State.STARTED) { b.live.run(calmly()) } }
@@ -57,10 +60,11 @@ private val LOUPE = 168.dp
                 // A palm lands while the pen is near or just after.
                 val pen = first.type == PointerType.Stylus || first.type == PointerType.Eraser; if (!pen && first.type == PointerType.Touch && first.uptimeMillis - lastPen < 400) { while (currentEvent.changes.any { it.pressed }) awaitPointerEvent(); continue }
                 touch(b, first, slop, haptics, { finger = if (first.type == PointerType.Touch) it else null }, { o, t -> menu(o, t) }); finger = null; if (pen) lastPen = currentEvent.changes.firstOrNull()?.uptimeMillis ?: lastPen; if (first.type == PointerType.Touch) tip = null } } }) {
+            val o = stage?.seen ?: b.orbit
             /** A small label above a point. */
-            fun tag(p: V3, s: String, strong: Boolean) { val at = b.orbit.screen(p) ?: return; val l = text.measure(s, type.copy(color = if (strong) c.surface else c.ink), maxLines = 1); val x = (at.x - l.size.width / 2f).coerceIn(4f, max(4f, this.size.width - l.size.width - 12f)); val y = at.y - (if (strong) 40.dp else 15.dp).toPx() - l.size.height / 2f
+            fun tag(p: V3, s: String, strong: Boolean) { val at = o.screen(p) ?: return; val l = text.measure(s, type.copy(color = if (strong) c.surface else c.ink), maxLines = 1); val x = (at.x - l.size.width / 2f).coerceIn(4f, max(4f, this.size.width - l.size.width - 12f)); val y = at.y - (if (strong) 40.dp else 15.dp).toPx() - l.size.height / 2f
                 drawRoundRect(if (strong) c.select else c.surface.copy(alpha = 0.88f), Offset(x - 5.dp.toPx(), y - 2.dp.toPx()), Size(l.size.width + 10.dp.toPx(), l.size.height + 4.dp.toPx()), CornerRadius(6.dp.toPx())); drawText(l, topLeft = Offset(x, y)) }
-            val o = b.orbit; fun dot(p: V3, r: Float, col: Color, ring: Boolean = false) { val s = o.screen(p) ?: return; val k = (o.scale(s.z) * r).coerceAtLeast(2.dp.toPx()); if (ring) drawCircle(col, k + 5.dp.toPx(), Offset(s.x, s.y), style = Stroke(2.dp.toPx())) else drawCircle(col, k, Offset(s.x, s.y)) }
+            fun dot(p: V3, r: Float, col: Color, ring: Boolean = false) { val s = o.screen(p) ?: return; val k = (o.scale(s.z) * r).coerceAtLeast(2.dp.toPx()); if (ring) drawCircle(col, k + 5.dp.toPx(), Offset(s.x, s.y), style = Stroke(2.dp.toPx())) else drawCircle(col, k, Offset(s.x, s.y)) }
             // What is selected: a glowing frame around a part, a glowing line along a wire, and a ring with its name on every pin.
             if (b.held == null) { for (p in b.parts.take(40)) hull(b.picker.box(p.part).mapNotNull { v -> o.screen(v)?.let { Offset(it.x, it.y) } }).takeIf { it.size > 2 }?.let { h -> val path = Path().apply { moveTo(h[0].x, h[0].y); h.drop(1).forEach { lineTo(it.x, it.y) }; close() }; drawPath(path, c.select.copy(alpha = 0.10f)); drawPath(path, c.select.copy(alpha = 0.30f), style = Stroke(9.dp.toPx(), join = StrokeJoin.Round)); drawPath(path, c.select, style = Stroke(2.5.dp.toPx(), join = StrokeJoin.Round)) }
                 b.jumper?.let { j -> b.path(j)?.mapNotNull { v -> o.screen(v)?.let { Offset(it.x, it.y) } }?.let { l -> val path = Path().apply { l.forEachIndexed { i, q -> if (i == 0) moveTo(q.x, q.y) else lineTo(q.x, q.y) } }; drawPath(path, c.select.copy(alpha = 0.35f), style = Stroke(16.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }; val top = b.path(j)?.maxOf { it.y } ?: TOP; val bends = j.bends.map { q -> V3(q.x * PITCH, top, q.y * PITCH) }; for (q in bends) dot(q, 0.8f, c.select, true)
@@ -79,9 +83,6 @@ private val LOUPE = 168.dp
             // Rings around whatever makes a sound, wider for a louder one.
             if (b.live.look.parts) for ((id, l) in b.live.looks) { val k = l["sound"] ?: continue; if (k <= 0) continue; val p = b.project.breadboard.parts.firstOrNull { it.part == id } ?: continue; val at = b.placer.where(p); val s = o.screen(V3(at.x * PITCH, TOP + 9f, at.z * PITCH)) ?: continue
                 for (j in 1..3) drawCircle(c.accent.copy(alpha = k * (1f - j * 0.25f)), o.scale(s.z) * (5f + j * 4f * (0.6f + 0.4f * k)), Offset(s.x, s.y), style = Stroke(1.5.dp.toPx())) }
-            // The current inside the wires, faster for more of it, and fainter where the metal is hidden in the board or a part. A picture to help understanding, not a measurement.
-            // shortcut: a wire behind another one shines through it; needs beads in the 3D scene itself if that ever confuses.
-            if (b.live.running && b.live.look.flow) b.live.march?.let { w -> b.live.beat; val f = w.flow; current(w, b.live.look, { p -> o.screen(p)?.let { Offset(it.x, it.y) } }) { k -> val q = f.paths[k]; o.screen(q[q.size / 2])?.let { m -> val s = o.scale(m.z); if (f.tracks.lanes.getOrNull(k)?.wires?.isNotEmpty() == true) Vein((s * 0.85f).coerceAtLeast(2.dp.toPx()), 1f) else Vein((s * 0.7f).coerceAtLeast(1.5.dp.toPx()), 0.6f) } } }
             // What turning a knob does, above the part.
             if (b.held == null) explained(b.m)?.let { e -> val part = e.part; val d = e.d; val s = e.s; val p = b.project.breadboard.parts.firstOrNull { it.part == part.id } ?: return@let; val pads = d.physical(part).pads; fun x(n: String) = p.leads.entries.firstOrNull { pads[it.key]?.v == n }?.let { b.placer.end(it.value) }?.let(o::screen)?.x
                 val flip = sides(s)?.let { t -> (x(t[0].from) ?: 0f) > (x(t[1].to) ?: 0f) } ?: false
@@ -211,3 +212,11 @@ private fun Density.noted(b: BoardModel, o: Offset): BenchNote? = b.project.brea
 /** A probe may also touch a hole that is in use. */
 private fun Density.any(b: BoardModel, o: Offset): Hole? = b.placer.posts().mapNotNull { (h, p) -> b.orbit.screen(p)?.let { h to hypot(it.x - o.x, it.y - o.y) } }.minByOrNull { it.second }?.takeIf { it.second < 24.dp.toPx() }?.first
     ?: b.orbit.ray(o.x, o.y).plane(TOP)?.let { p -> val q = bench.board.Bench(b.project.breadboard); val x = p.x / PITCH; val z = p.z / PITCH; (-1..1).flatMap { i -> (-1..1).map { Cell(x.roundToInt() + i, z.roundToInt() + it) } }.filter { q.hole(it) != null }.minByOrNull { hypot(it.x - x, it.z - z) }?.let(q::hole) }
+
+/** The marks of the schematic, as ribbons in the scene. The wire is dark inside, so that they stand out in any colour. */
+internal fun beads(w: March, look: LiveLook, open: Beads, hidden: Beads) { open.clear(); hidden.clear(); val f = w.flow; val fade = (1000 / f.paths.size.coerceAtLeast(1)).coerceIn(6, 12); val tint = Color.hsl(look.hue.toFloat(), look.strength / 100f, 0.65f); val hot = lerp(tint, Color.White, 0.85f)
+    for (seen in listOf(false, true)) { val out = if (seen) open else hidden; val a = if (seen) 1f else 0.6f; val mine = f.paths.indices.filter { f.paths[it].size > 1 && seen == (f.tracks.lanes.getOrNull(it)?.wires?.isNotEmpty() == true) }; fun ink(c: Color, k: Float) = c.copy(alpha = (k * a).coerceIn(0f, 1f)).toArgb()
+        if (seen) for (k in mine) out.line(f.paths[k], 1f, ink(Color.Black, 0.45f), true)
+        // First every tail, then every head, so that no tail covers one.
+        val parts = if (look.marks == Marks.DASHES) 1 else fade; if (look.marks != Marks.BALLS) for (glow in listOf(true, false)) for (k in mine) w.trails(k, if (parts == 1) 0.4f else 0.66f, parts) { j, l -> val t = if (parts == 1) 1f else (j + 0.5f) / parts; if (glow) out.line(l, 1f, ink(tint, 0.45f * t)) else out.line(l, 0.72f, ink(lerp(tint, hot, t * t * 0.8f), t.pow(1.5f)), parts == 1) }
+        if (look.marks != Marks.DASHES) for (k in mine) w.marks(k) { p, _ -> out.disc(p, if (look.marks == Marks.BALLS) 1f else 0.72f, ink(if (look.marks == Marks.BALLS) tint else hot, 1f)) } } }

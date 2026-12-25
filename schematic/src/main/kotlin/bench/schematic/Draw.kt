@@ -31,7 +31,7 @@ class SchematicDrawing(private val lib: PartSource) {
     companion object { /** Radius of a knob in grid units. */ const val KNOB = 1.5; /** Instead of a switch position: the part runs, and [alive] draws what turns. */ const val MOVING = -2 }
     /** One drawing command. [only] is the switch position it belongs to, or -1 for always. [name] is what the simulation says about it: '@' is always there and lights up, '~' is only there while it runs, '%' turns with "turn" and '^' points where "angle" says. [key] is the setting that must be [only]. */
     private class Art(val kind: Char, val v: Any, val only: Int, val how: Char, val name: String, val key: String = "state")
-    private val arts = HashMap<String, Art>()
+    private val arts = java.util.concurrent.ConcurrentHashMap<String, Art>()
     /** Drawing commands, read once per symbol. */
     private fun read(u: SymbolUnit) = u.art.map { a -> arts.getOrPut(a) { val set = setting.find(a); val only = if (set != null) set.groupValues[2].toInt() else if (a[0].isDigit()) a[0].digitToInt() else -1; val how = a[0].takeIf { it in "@~%^" } ?: ' '; val name = if (how == ' ') "" else a.drop(1).substringBefore(' '); val t = if (set != null) a.substring(set.range.last + 1) else if (only >= 0) a.drop(1) else if (how != ' ') a.substringAfter(' ') else a
         Art(t[0], if (t[0] == 'T') t.split(' ', limit = 4).let { w -> Triple(w[1].toDouble(), w[2].toDouble(), w[3]) } else t.substring(2).trim().split(' ').map { it.toDouble() }.toDoubleArray(), only, how, name, set?.groupValues?.get(1) ?: "state") } }
@@ -46,7 +46,7 @@ class SchematicDrawing(private val lib: PartSource) {
         val u = unit(p, s) ?: return Box(s.place.at.x - 1.0, s.place.at.y - 1.0, s.place.at.x + 1.0, s.place.at.y + 1.0)
         val b = bounds(u); val (ax, ay) = s.place.at(b.x0, b.y0); val (bx, by) = s.place.at(b.x1, b.y1); return Box(min(ax, bx), min(ay, by), max(ax, bx), max(ay, by))
     }
-    private val boundsOf = HashMap<SymbolUnit, Box>()
+    private val boundsOf = java.util.concurrent.ConcurrentHashMap<SymbolUnit, Box>()
     fun bounds(u: SymbolUnit): Box = boundsOf.getOrPut(u) {
         val xs = ArrayList<Double>(); val ys = ArrayList<Double>()
         u.pins.forEach { xs += it.x.toDouble(); ys += it.y.toDouble() }
@@ -57,7 +57,7 @@ class SchematicDrawing(private val lib: PartSource) {
     /** The part without its legs. */
     fun body(p: Project, s: SchSymbol): Box = unit(p, s)?.let { place(body(it), s.place) } ?: box(p, s)
     fun place(b: Box, at: Placement): Box { val (ax, ay) = at.at(b.x0, b.y0); val (bx, by) = at.at(b.x1, b.y1); return Box(min(ax, bx), min(ay, by), max(ax, bx), max(ay, by)) }
-    private val bodyOf = HashMap<SymbolUnit, Box>()
+    private val bodyOf = java.util.concurrent.ConcurrentHashMap<SymbolUnit, Box>()
     fun body(u: SymbolUnit): Box = bodyOf.getOrPut(u) { val pins = u.pins.map { it.x.toDouble() to it.y.toDouble() }.toSet()
         val pts = read(u).filter { it.how != '~' }.flatMap { q -> (q.v as? DoubleArray)?.let { v -> if (q.kind == 'L' || q.kind == 'P') v.toList().chunked(2).map { it[0] to it[1] } else if (q.kind == 'A') (0..8).map { k -> val r = Math.toRadians(v[3] + v[4] * k / 8); v[0] + v[2] * cos(r) to v[1] + v[2] * sin(r) } else listOf(v[0] - v[2] to v[1] - v[2], v[0] + v[2] to v[1] + v[2]) }.orEmpty() }.filter { it !in pins }
         if (pts.isEmpty()) bounds(u) else Box(pts.minOf { it.first }, pts.minOf { it.second }, pts.maxOf { it.first }, pts.maxOf { it.second }) }

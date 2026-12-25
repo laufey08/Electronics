@@ -1,0 +1,38 @@
+material {
+    name : light,
+    shadingModel : unlit,
+    requires : [ color, uv0, custom0 ],
+    parameters : [ { type : float2, name : width }, { type : float, name : lift } ],
+    blending : transparent,
+    depthWrite : false,
+    culling : none,
+    flipUV : false
+}
+vertex {
+    // Ribbons and discs get their width here, so that they face the camera of the very picture they are in.
+    void materialVertex(inout MaterialVertexInputs material) {
+        vec3 p = material.worldPosition.xyz;
+        vec3 d = getWorldCameraPosition() - p;
+        float far = length(d);
+        vec3 v = d / far;
+        vec4 way = getCustom0();
+        vec2 at = material.uv0;
+        // Half as wide as asked, in millimetres, but never thinner than can be seen from this far.
+        float w = max(materialParams.width.x, materialParams.width.y * far) * way.w;
+        mat4 cam = getWorldFromViewMatrix();
+        vec3 along = dot(way.xyz, way.xyz) > 0.0 ? way.xyz : cam[1].xyz;
+        vec3 side = cross(along, v);
+        float l = length(side);
+        side = l > 0.001 ? side / l : cam[0].xyz;
+        // Lifted towards the camera, out of the wire that it runs in. That does not move it on the screen.
+        material.worldPosition.xyz = p + (side * at.x + along * at.y) * w + v * min(materialParams.lift, far * 0.5);
+    }
+}
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        float r = length(getUV0());
+        float a = getColor().a * (1.0 - smoothstep(1.0 - min(fwidth(r) * 1.5, 0.9), 1.0, r));
+        material.baseColor = vec4(inverseTonemapSRGB(getColor().rgb) * a, a);
+    }
+}

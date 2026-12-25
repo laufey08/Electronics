@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks an APK before it is installed: every native library must find everything it needs, and load on 16 KB-page devices.
 usage: scripts/check-apk.py app.apk"""
-import struct, sys, zipfile
+import pathlib, struct, sys, zipfile
 SYSTEM = {'libc.so', 'libm.so', 'libdl.so', 'liblog.so', 'libandroid.so', 'libEGL.so', 'libGLESv2.so', 'libGLESv3.so', 'libjnigraphics.so', 'libz.so'}
 def elf(b):
     ph, n = struct.unpack_from('<Q', b, 32)[0], struct.unpack_from('<H', b, 56)[0]
@@ -19,5 +19,10 @@ for n in libs:
 for a in abis:
     for want in ('libngspice.so', 'libbenchsim.so', 'libcm_analog.so', 'libcm_digital.so', 'libcm_xtradev.so'):
         if f'lib/{a}/{want}' not in libs: bad.append(f'{a}: {want} is missing')
+# The packager drops some files without a word, such as names that start with an underscore.
+root = pathlib.Path(__file__).resolve().parent.parent; have = set(z.namelist())
+for d in root.glob('*/src/main/resources'): bad += [f'{f.relative_to(root)} is not in the APK' for f in d.rglob('*') if f.is_file() and f.relative_to(d).as_posix() not in have]
+for f in (root / 'app/src/main/assets').rglob('*'):
+    if f.is_file() and 'assets/' + f.relative_to(root / 'app/src/main/assets').as_posix() not in have: bad.append(f'{f.relative_to(root)} is not in the APK')
 if 'arm64-v8a' not in abis: bad.append('no arm64 libraries')
 print('\n'.join(bad) or f'{len(libs)} native libraries for {", ".join(sorted(abis))}: all complete'); sys.exit(bool(bad))

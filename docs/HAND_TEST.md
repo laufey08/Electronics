@@ -97,3 +97,7 @@ Please run *Settings, Check this device* once more. It now also moves a breadboa
 68. **Put a heatsink on a voltage regulator** on the breadboard. Does it look right, and does its warning go away?
 
 If something is wrong, a screenshot and the step number are enough.
+
+**New in 1.0.1**
+69. **Scroll the start page to the end**, then open *Weather station* and press play.
+70. **Run a circuit on the breadboard and zoom in and out.** Does the light stay inside the wires? Is the movement smooth?
