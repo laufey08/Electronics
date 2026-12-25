@@ -56,7 +56,7 @@ enum class Btn { FILLED, TINTED, PLAIN, DANGER }
     val src = remember { MutableInteractionSource() }; val shape = RoundedCornerShape(Round.group); val c = Bench.c; val h = Bench.haptics
     val (back, front) = when (kind) { Btn.FILLED -> c.accent to c.onAccent; Btn.TINTED -> c.accent.copy(alpha = 0.14f) to c.accent; Btn.PLAIN -> Color.Transparent to c.accent; Btn.DANGER -> c.danger.copy(alpha = 0.14f) to c.danger }
     Row(modifier.heightIn(min = Space.touch).press(src).clip(shape).background(back.copy(alpha = back.alpha * if (enabled) 1f else 0.4f)).focusRing(src, shape).clickable(src, null, enabled, role = Role.Button) { h.tick(); onClick() }.padding(horizontal = Space.l, vertical = Space.m),
-        Arrangement.spacedBy(Space.s, Alignment.CenterHorizontally), Alignment.CenterVertically) { val f = front.copy(alpha = if (enabled) 1f else 0.5f); if (glyph != null) GlyphIcon(glyph, f, 20.dp); Txt(text, Bench.t.head, f, max = 1) }
+        Arrangement.spacedBy(Space.s, Alignment.CenterHorizontally), Alignment.CenterVertically) { val f = front.copy(alpha = if (enabled) 1f else 0.5f); if (glyph != null) GlyphIcon(glyph, f, 20.dp); Txt(text, Bench.t.head, f, max = 2, align = TextAlign.Center) }
 }
 
 /** A group of controls floating over the mat. */
@@ -69,16 +69,19 @@ enum class Btn { FILLED, TINTED, PLAIN, DANGER }
 
 @Composable fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
     val i = options.indexOfFirst { it.first == selected }.coerceAtLeast(0); val at by animateFloatAsState(i.toFloat(), Bench.motion.quick(), label = "segment"); val c = Bench.c; val h = Bench.haptics
+    // With large letters the words can need more room than there is. Then the row moves sideways, and what is chosen comes into view.
+    var off by remember { mutableFloatStateOf(0f) }; var over by remember { mutableIntStateOf(0) }; var place by remember { mutableStateOf(0..0) }; LaunchedEffect(place, over) { off = (place.first + (place.last - place.first - over) / 2f).coerceIn(0f, over.toFloat()) }
     Layout({
         Box(Modifier.padding(3.dp).clip(RoundedCornerShape(Round.chip)).background(if (c.dark) Color(0xFF50635F) else c.surface))
         options.forEach { (v, label) -> Box(Modifier.heightIn(min = 40.dp).selectable(v == selected, interactionSource = null, indication = null, role = Role.Tab) { if (v != selected) { h.tick(); onSelect(v) } }.padding(horizontal = Space.m), Alignment.Center) { Txt(label, Bench.t.smallStrong, if (v == selected) c.ink else c.ink2, max = 1) } }
-    }, modifier.clip(RoundedCornerShape(13.dp)).background(c.field)) { m, k ->
+    }, modifier.clip(RoundedCornerShape(13.dp)).background(c.field).scrollable(rememberScrollableState { d -> val was = off; off = (off - d).coerceIn(0f, over.toFloat()); was - off }, Orientation.Horizontal, over > 0)) { m, k ->
         // All alike where there is room, else each as wide as its word, so that no word is cut off before there is no other way.
-        val want = m.drop(1).map { it.maxIntrinsicWidth(40) }; val n = options.size; val each = want.max(); val w = if (!k.hasBoundedWidth || each * n <= k.maxWidth) IntArray(n) { max(each, k.minWidth / n) } else { val spare = (k.maxWidth - want.sum()).toFloat() / n; IntArray(n) { if (spare >= 0) (want[it] + spare).toInt() else want[it] * k.maxWidth / want.sum() } }
+        val want = m.drop(1).map { it.maxIntrinsicWidth(40) }; val n = options.size; val each = want.max(); val w = if (!k.hasBoundedWidth || each * n <= k.maxWidth) IntArray(n) { max(each, k.minWidth / n) } else { val spare = (k.maxWidth - want.sum()).toFloat() / n; IntArray(n) { if (spare >= 0) (want[it] + spare).toInt() else want[it] } }
         val left = IntArray(n + 1); for (q in 0 until n) left[q + 1] = left[q] + w[q]
         val items = m.drop(1).mapIndexed { q, x -> x.measure(Constraints(w[q], w[q], 0, k.maxHeight)) }; val hgt = items.maxOf { it.height }; val p = at.coerceIn(0f, n - 1f); val a = p.toInt(); val b = min(a + 1, n - 1); fun mix(x: Int, y: Int) = (x + (y - x) * (p - a)).roundToInt()
         val thumb = m[0].measure(Constraints.fixed(mix(w[a], w[b]), hgt))
-        layout(left[n], hgt) { thumb.place(mix(left[a], left[b]), 0); items.forEachIndexed { q, x -> x.place(left[q], (hgt - x.height) / 2) } }
+        val shown = if (k.hasBoundedWidth) min(left[n], k.maxWidth) else left[n]; over = left[n] - shown; place = left[i]..left[i + 1]
+        layout(shown, hgt) { val o = off.roundToInt(); thumb.place(mix(left[a], left[b]) - o, 0); items.forEachIndexed { q, x -> x.place(left[q] - o, (hgt - x.height) / 2) } }
     }
 }
 

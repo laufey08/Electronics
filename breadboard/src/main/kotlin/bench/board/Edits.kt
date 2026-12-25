@@ -8,7 +8,6 @@ class BoardEditor(private val lib: PartSource) {
     private fun Project.bb(f: (BreadboardLayout) -> BreadboardLayout) = copy(breadboard = f(breadboard))
     private fun fresh(prefix: String, used: Set<String>) = generateSequence(1) { it + 1 }.map { "$prefix$it" }.first { it !in used }
 
-    /** Puts a board where there is room: below the others. */
     /** Any number of boards. A new one clicks onto the others, to the right or in front, wherever the whole bench stays most compact. */
     fun addBoard(p: Project, type: BoardType): Project { val l = p.breadboard.boards; val b = Board(fresh("board", l.mapTo(HashSet()) { it.id }), type, l.lastOrNull()?.x ?: 0, 0); fun with(n: Board) = p.bb { it.copy(boards = l + n) }
         fun fits(n: Board) = l.none(n::overlaps) && clear(with(n), n)

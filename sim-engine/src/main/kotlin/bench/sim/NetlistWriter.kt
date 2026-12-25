@@ -226,7 +226,7 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
         }
         private val bits = Regex("(?i)\\s*bits\\s*\\(([^)]*)\\)\\s*")
         /** BITS(low high bits-per-second) becomes 127 bits in an order without a pattern (PRBS-7), over and over. Every run gets the same ones. */
-        private fun pattern(args: String): String { val a = args.trim().split(Regex("[\\s,]+")).map { it.toDoubleOrNull() }; require(a.size == 3 && a.all { it != null && it.isFinite() } && a[2]!! > 0) { "Random bits need three numbers: BITS(low high bits per second)" }
+        private fun pattern(args: String): String { val a = args.trim().split(Regex("[\\s,]+")).map { it.toDoubleOrNull() }; if (a.size != 3 || a.any { it == null || !it.isFinite() } || a[2]!! <= 0) throw ExprException("Random bits need three numbers: BITS(low high bits per second)")
             val t = 1 / a[2]!!; val seq = prbs7(); val o = StringBuilder("PWL(0 ${a[seq[0]]} ${0.001 * t} ${a[seq[0]]}"); for (i in 1..seq.size) { val b = seq[i % seq.size]; val was = seq[i - 1]; if (b != was || i == seq.size) o.append(" ${i * t} ${a[was]} ${(i + 0.001) * t} ${a[b]}") }; return "$o) r=${0.001 * t}" }
         /* The simulator starts again only at one of the listed times. */
         /** The bits of x^7 + x^6 + 1: in 127 steps every row of seven bits comes once, except seven zeros. */
