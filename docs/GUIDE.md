@@ -4,7 +4,7 @@
 A project holds one circuit. You draw it, BENCH works out which pins are joined, and the simulator solves the voltages and currents. Nothing leaves the tablet.
 
 ## Draw
-1. Tap **New project** on the home screen, or open an example. There are 69, in eight groups from a voltage divider to a door lock with a keypad; the search field finds them by title and description. Opening one makes a copy, so you cannot spoil it.
+1. Tap **New project** on the home screen, or open an example. There are 70, in eight groups from a voltage divider to a door lock with a keypad; the search field finds them by title and description. Opening one makes a copy, so you cannot spoil it. Ten of them come already built on the breadboard, and the microphone amplifier also has its finished circuit board: open that one to see the whole path at once.
 2. Open the library (the books icon), tap a category, then a part, then the sheet. Hold a part in the library to make it a favourite. Drop a part on a wire, or just beside it, and it turns and snaps *into* the wire. While placing, use the rotate and mirror buttons in the hint bar.
 3. Choose the wire tool and tap or drag from one pin to another. With the pen you can start on a pin without choosing the tool.
 4. Place a **ground** at the point that should count as 0 V. If you leave it out, BENCH picks one (the minus side of the first source) and tells you which.
@@ -22,6 +22,8 @@ Two wires that cross are **not** joined. A wire that ends on another wire is. A 
 **Typing values.** `4k7`, `100n`, `2.2u` all work. As in SPICE, `M` means *milli* and `MEG` means *mega*; BENCH warns when a value could be misread. A name in braces, such as `{R*2}`, uses a value you defined once under *Values you can reuse*.
 
 **Your own parts.** Select a part with the values or model you want and tap *Save as my part*. It then appears under *My parts* in every project.
+
+**Make a part.** In the library, *Make a part* builds a transistor, diode, op-amp or other type from the figures of a datasheet. You see its curves before you save it. It takes its drawing, body and pin order from a library part of the same kind, so check the pins. *Similar parts* lists what could replace a part and what would be different. A pack of your own parts can be shared as a file.
 
 **Sheets.** A sheet with ports can be placed as a part on another sheet, so a filter you drew once can be reused.
 
@@ -52,6 +54,13 @@ The chart button does one analysis and plots it. The sliders icon opens the setu
 The form writes the SPICE command for you, and you can edit the command directly; the form follows. Variations repeat a run for several values, temperatures or random tolerances (Monte Carlo).
 
 If a run fails, BENCH says what happened, which part or node it probably is, and what to try. The *Log* tab keeps the simulator's own words.
+
+## Understand
+- **Explain this circuit** (in the menu under the project's name) looks for building blocks it knows, such as a divider, a filter or an amplifier stage. It first says in plain words what happens, then gives the formula with the values of your circuit. What it does not know, it does not guess.
+- **By hand and simulated.** Below the formula stands the result by hand beside the simulated one, and by how many percent they differ. If they differ a lot, the text says which simplification is behind it.
+- Select a part and tap *Explain* to read about that part alone.
+- **Calculators** (home screen or the same menu): colour code, divider, RC, RL and RLC, filters, op-amp gain, LED resistor, 555, units, and for boards track width, via current, impedance and distances for high voltage. Each shows its formula, what it assumes, and the range in which it holds.
+- **Eye diagram:** set a source to *Random bits*, run long enough for a hundred of them and open *Eye* in the results. All bits are laid on top of each other. The wider the opening, the easier the bits can still be told apart.
 
 ## Multimeter and oscilloscope
 The gauge button opens them in the schematic; on the breadboard they are behind the wave button. Choose a probe, then tap a wire, pin or hole. Drag a probe by its grip to move it. Hold a part and choose *Measure across* to put red and black on its two ends.
@@ -91,6 +100,8 @@ Hold the pen above a wire, or tap it, to read its name, such as `V(n001)`. A run
 - **Several parts:** switch on *Select several*, then tap them or draw a frame around them. They move, turn, copy and lock as one, and the wires between them come along. *Duplicate* and *Paste* give you a ghost: put it where you want it, then *Set it in*. Wires to the supply rails are copied, wires to other parts are not.
 - **Highlight:** the marker button puts a coloured plate under a part or a group.
 - **Text:** with the T button, tap where a note should stand. With a part selected the note stays with that part. Drag a note to move it, tap it to change its words or colour.
+- **Solder board:** besides the plug-in boards there is a stripboard-like board for soldered builds, in the same list.
+- **Heatsink:** select a power part and *Put a heatsink on*. The part then stays cooler for the same power. The figures are typical ones, not those of one maker.
 - **Look around:** one finger beside the parts turns the view, two fingers move and zoom.
 - **Supply and generator:** one box for DC, sine, square, triangle, ramp and pulse, with a current limit.
 - **Too much current or heat:** you get a warning with the value and the limit first. After that the part burns out, until you tap *Replace*. You can turn this off in the run settings.
@@ -113,9 +124,15 @@ Choose **PCB** at the top. The panel on the left holds the steps in the order in
 4. **Checks.** Every distance, hole and connection is checked while you work. Tap a fault to see it. Repair it, or use the pencil to write down why it may stay.
 5. **Files for the maker.** The button works once nothing is open in the checks. BENCH writes the files, reads them back and compares them with your board. The picture you see there is drawn from the files alone. The ZIP is what a maker wants. *Paper at 1:1* is for etching at home or for laying your parts on the print to see if they fit: measure the printed ruler first, it must be 100 mm long.
 
+**A track in the way?** Switch on *Push other tracks aside* while you draw: other tracks move aside as far as the distances allow. Pads, vias, holes and the edge stand firm.
+
+**Two tracks side by side** (the button *Draw two tracks side by side*) for signals such as USB D+ and D-. Start on a pad that has its partner beside it. A pair stays on one layer.
+
+***Solid shape for CAD (STEP)*** gives you the finished board as a body for designing a housing. The parts are plain blocks of the right size.
+
 **T** and **B** in the bottom bar choose the copper you work on. The cube shows the finished board in 3D: turn it with one finger, *Turn over* shows the underside, and the dots choose the colour of the paint.
 
-**Other footprints.** Select a part and open *Footprint* on the right. Take another one, or *Make your own* from the measurements in a datasheet. "Measure your part" means that such parts differ from maker to maker.
+**Other footprints.** Select a part and open *Footprint* on the right. Take another one, *Make your own* from the measurements in a datasheet, or *Open a KiCad footprint* (`.kicad_mod`). "Measure your part" means that such parts differ from maker to maker.
 
 **Rules.** With nothing selected, the right panel holds what the maker can do. *Easy* suits hand soldering, *Etched at home* has wide gaps, *Fine* is for chips with narrow pins. Compare the numbers with your maker's page before you order.
 
@@ -161,4 +178,8 @@ Mains circuits are for simulation only. Do not build them from BENCH.
 Pin numbers marked as not checked must be compared with the datasheet before you wire a real part.
 
 ## Files
-From the project's name at the top: share the project file, the SPICE netlist, or a PNG, SVG or PDF. The home screen can import `.bench` projects and SPICE netlists; anything it could not convert is listed. BENCH saves by itself and keeps five earlier versions in case a file is damaged.
+From the project's name at the top: share the project file, the SPICE netlist, or a PNG, SVG or PDF. The home screen can import `.bench` projects and SPICE netlists; anything it could not convert is listed.
+
+**LTspice** (`.asc`) and **KiCad** (`.kicad_sch`, `.kicad_pcb`, or the whole project as a ZIP) open too. A part that BENCH does not know becomes a box with its real pins, so the wiring stays right. A list tells you what was replaced or left out; read it before you trust a result.
+
+**To KiCad:** *Share or export > KiCad project (ZIP)*. Unpack it and open the `.kicad_pro` file. In the board editor press B once, which fills the copper areas. BENCH saves by itself and keeps five earlier versions in case a file is damaged.

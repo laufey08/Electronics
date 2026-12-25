@@ -185,6 +185,6 @@ const val TABLET = "w1147dp-h766dp-land-mdpi"; /** The same at the double sharpn
 
 /** The desktop build of the same engine, in this process instead of the app's ":sim" process. */
 class HostEngine : DeckRunner, LiveRunner {
-    /** One for the whole process, as in the app, because the engine keeps its state in one place. */ private companion object { val e by lazy { System.loadLibrary("benchsim"); SpiceEngine(File(System.getProperty("bench.codemodels")!!).listFiles()!!.filter { it.name.endsWith(".so") && it.name.startsWith("libcm_") || it.name.endsWith(".cm") }.map { it.path }.sorted()) } }
-    override fun run(lines: List<String>, commands: List<String>, ltspice: Boolean) = synchronized(e) { e.run(lines, commands, ltspice) }
-    override fun live(job: LiveJob): LiveLink = LiveRun(e, job, java.nio.ByteBuffer.allocateDirect(4 shl 20), e) }
+    /** One for the whole process, as in the app, because the engine keeps its state in one place. */ private companion object { /** A new run ends the one before, as SimClient does. */ @Volatile var running: LiveLink? = null; val e by lazy { System.loadLibrary("benchsim"); SpiceEngine(File(System.getProperty("bench.codemodels")!!).listFiles()!!.filter { it.name.endsWith(".so") && it.name.startsWith("libcm_") || it.name.endsWith(".cm") }.map { it.path }.sorted()) } }
+    override fun run(lines: List<String>, commands: List<String>, ltspice: Boolean) = running?.end().let { synchronized(e) { e.run(lines, commands, ltspice) } }
+    override fun live(job: LiveJob): LiveLink { running?.end(); return LiveRun(e, job, java.nio.ByteBuffer.allocateDirect(4 shl 20), e).also { running = it } } }

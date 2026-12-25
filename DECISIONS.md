@@ -132,3 +132,22 @@ Choices made while building, in the order they came up. Each says why, and what 
 105. **The automatic builder avoids holes that lie under a part**, and wires go straight up and over where no arc fits. A probe that would touch a wire on every side goes to another hole of the same strip or wire.
 106. **Limits of parts are judged fairly.** The voltage across a part is taken between its legs at the same moment; before, the extremes of both legs were added up, and a sound capacitor could be called overloaded. Heat and current count as an average over 0.02 s, so a circuit that runs in slow motion is not blamed for each pulse. A blinking LED with too much current is still caught.
 107. **Every example must run without hurting a part.** The endurance test fails when a part in an example goes over a limit in the second half of its run. Load resistors and converter coils in the examples therefore carry a rating that fits.
+
+## The rest and the last check (1.0)
+108. **Sheets inside KiCad files are laid into one circuit.** Their parts and nets keep names that show where they came from.
+109. **An unknown part becomes a box with its real pins.** The wiring stays right and the import notes name it. For parts with a near relative in the library, BENCH takes that one and says so, for example a TL081 for an op-amp that only one maker has.
+110. **Boards with more than four layers lose the inner ones beyond that,** with a note.
+111. **A KiCad export carries hidden BENCH fields,** so that a project comes back with the same parts. Copper areas are written unfilled; KiCad fills them when you press B. KiCad's simulator does not know BENCH's random bits.
+112. **Pushing moves tracks only.** Pads, vias, holes, locked tracks and the edge stand firm. Pairs stay on one layer and do not push.
+113. **STEP files hold plain bodies for the parts,** made from their footprint and height. STEP files of other people cannot be read in.
+114. **Random bits are the 127-bit pattern PRBS-7,** the same in every run, so that two runs can be compared.
+115. **The formulas for made and library transistors were corrected after measuring the result in the simulator.** The recovery time of the 1N34A was a guess and is gone.
+116. **A part you make borrows drawing, body and pin order from a library part.** Drawing one from nothing would be a second editor.
+117. **A heatsink is a property of a power part,** with typical figures for three sizes.
+118. **A solder board instead of a board with single pads:** its holes are joined like a breadboard's, so circuits move over without a change.
+119. **After a switch flips, the simulator takes one step in a calmer way** (backward Euler). Before, a coil that was cut off could swing between two wrong values from step to step.
+120. **Ten finished examples are stored as files,** built by the app itself and checked by a test, so they open at once.
+121. **Files with leftovers are healed when they are opened.** Taking a part off the breadboard that was never drawn left its program or board place behind, and such a file could not be opened again.
+122. **Tabs slide sideways when large letters leave no room;** before, the words were cut to dots.
+123. **Two checks that need the tablet stay open:** the frame times of the 200-part drawing and of the 100-part breadboard. The build machine has no graphics chip.
+124. **154 pinouts have no second source.** They are marked in the app and in PARTS.md. The makers' datasheets could not be opened from the build machine.
