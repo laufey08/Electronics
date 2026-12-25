@@ -24,23 +24,23 @@ import bench.model.Units
 import bench.sim.Decimate
 import kotlin.math.*
 
-enum class Instrument(val label: String) { SCOPE("Oscilloscope"), METER("Multimeter") }
+enum class Instrument(val label: String) { SCOPE("Oscilloscope"), METER("Multimeter"), LOGIC("Logic"), BODE("Bode") }
 /** The screens are dark in both themes, like the real ones, so the probe colours always stand out. */
-private val SCREEN = Color(0xFF0E1D1A); private val GRID = Color(0xFF2B4640); private val INK = Color(0xFFCFE3DC)
-private fun colour(id: String) = Color(0xFF000000.toInt() or PROBES.getValue(id))
+internal val SCREEN = Color(0xFF0E1D1A); internal val GRID = Color(0xFF2B4640); internal val INK = Color(0xFFCFE3DC)
+internal fun colour(id: String) = Color(0xFF000000.toInt() or PROBES.getValue(id))
 
 @Composable fun Instruments(b: Leads, wanted: Boolean, onSeen: () -> Unit, modifier: Modifier, bar: Modifier, dock: Dock?, sides: Boolean, onDock: (Dock) -> Unit, onClose: () -> Unit) { var tab by rememberSaveableTab(); val l = b.live; LaunchedEffect(wanted) { if (wanted) { tab = Instrument.METER; onSeen() } }
     Column(modifier.background(Bench.c.surface)) {
-        Row(bar.fillMaxWidth().padding(horizontal = Space.s, vertical = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Box(Modifier.weight(1f)) { Segmented(Instrument.entries.map { it to it.label }, tab, Modifier.widthIn(max = 300.dp)) { tab = it } }; if (dock != null) DockButton(dock, sides, onDock); IconBtn(Glyph.X, "Close the instruments", onClick = onClose) }
-        if (!l.on && (tab == Instrument.SCOPE || l.meterMode != MeterMode.OHMS)) Txt("Switch the power on to measure.", Bench.t.small, Bench.c.ink2, Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
-        when (tab) { Instrument.SCOPE -> ScopePanel(b, Modifier.weight(1f)); Instrument.METER -> MeterPanel(b, Modifier.weight(1f)) } } }
+        Row(bar.fillMaxWidth().padding(horizontal = Space.s, vertical = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Box(Modifier.weight(1f)) { Segmented(Instrument.entries.map { it to it.label }, tab, Modifier.widthIn(max = 460.dp)) { tab = it } }; if (dock != null) DockButton(dock, sides, onDock); IconBtn(Glyph.X, "Close the instruments", onClick = onClose) }
+        if (!l.on && tab != Instrument.BODE && (tab != Instrument.METER || l.meterMode != MeterMode.OHMS)) Txt("Switch the power on to measure.", Bench.t.small, Bench.c.ink2, Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+        when (tab) { Instrument.SCOPE -> ScopePanel(b, Modifier.weight(1f)); Instrument.METER -> MeterPanel(b, Modifier.weight(1f)); Instrument.LOGIC -> LogicPanel(b, Modifier.weight(1f)); Instrument.BODE -> BodePanel(b, Modifier.weight(1f)) } } }
 @Composable private fun rememberSaveableTab() = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(Instrument.SCOPE) }
 
 /** A knob with clicks: a step down, the value, a step up. */
-@Composable private fun Clicks(label: String, value: String, onDown: () -> Unit, onUp: () -> Unit) = Row(Modifier.clip(RoundedCornerShape(Round.group)).background(Bench.c.group), verticalAlignment = Alignment.CenterVertically) { IconBtn(Glyph.MINUS, "$label, less", onClick = onDown); Column(Modifier.widthIn(min = 58.dp), horizontalAlignment = Alignment.CenterHorizontally) { Txt(value, Bench.t.numberSmall, max = 1); Txt(label, Bench.t.small.copy(fontSize = 10.sp), Bench.c.ink2, max = 1) }; IconBtn(Glyph.PLUS, "$label, more", onClick = onUp) }
+@Composable internal fun Clicks(label: String, value: String, onDown: () -> Unit, onUp: () -> Unit) = Row(Modifier.clip(RoundedCornerShape(Round.group)).background(Bench.c.group), verticalAlignment = Alignment.CenterVertically) { IconBtn(Glyph.MINUS, "$label, less", onClick = onDown); Column(Modifier.widthIn(min = 58.dp), horizontalAlignment = Alignment.CenterHorizontally) { Txt(value, Bench.t.numberSmall, max = 1); Txt(label, Bench.t.small.copy(fontSize = 10.sp), Bench.c.ink2, max = 1) }; IconBtn(Glyph.PLUS, "$label, more", onClick = onUp) }
 private fun step(all: List<Double>, now: Double, by: Int) = all[(all.indices.minBy { abs(ln(all[it] / now)) } + by).coerceIn(all.indices)]
 /** Puts a probe on the circuit, or says where it is. */
-@Composable private fun ProbeButton(b: Leads, id: String, name: String) { val at = b.where(id); Button(if (b.placing == id) b.ask else if (at == null) "Place ${if (id.startsWith("CH")) id else "the ${name.lowercase()} probe"}" else "$name at $at", kind = if (at == null) Btn.TINTED else Btn.PLAIN, glyph = Glyph.CROSSHAIR) { b.pick(if (b.placing == id) null else id) } }
+@Composable internal fun ProbeButton(b: Leads, id: String, name: String) { val at = b.where(id); Button(if (b.placing == id) b.ask else if (at == null) "Place ${if (id.startsWith("CH") || id[0] == 'D') id else "the ${name.lowercase()} probe"}" else "$name at $at", kind = if (at == null) Btn.TINTED else Btn.PLAIN, glyph = Glyph.CROSSHAIR) { b.pick(if (b.placing == id) null else id) } }
 
 @Composable private fun ScopePanel(b: Leads, modifier: Modifier) = Column(modifier) { val l = b.live; val s = l.set; var ch by remember { mutableIntStateOf(0) }; val names = PROBES.keys.take(4); val c = l.capture
     fun change(x: ScopeSet) { l.set = x; l.arm() }; fun channel(f: (Channel) -> Channel) { l.tune(s.copy(channels = s.channels.mapIndexed { i, q -> if (i == ch) f(q) else q })) }; val now by rememberUpdatedState(s); val pick by rememberUpdatedState(ch)

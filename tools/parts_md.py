@@ -3,7 +3,7 @@
 usage: python3 tools/parts_md.py          (run the sim-engine tests first; they write sim-engine/build/tested.txt)"""
 import json, os, re, sys
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); L = 'library/src/main/resources/library/'
-raw = {p['id']: p for f in ('basic', 'discrete', 'analog', 'mixed', 'logic', 'io') for p in json.load(open(L + f + '.json'))['parts']}
+raw = {p['id']: p for f in ('basic', 'discrete', 'analog', 'mixed', 'logic', 'io', 'digital', 'devices') for p in json.load(open(L + f + '.json'))['parts']}
 def up(i, k):
     p = raw[i]
     while p:
@@ -28,16 +28,16 @@ out = ['# Parts checklist', '', 'Made by `tools/parts_md.py`; do not edit by han
     '- **Model**: the quality label shown in the app. "–" means the part can be placed and wired but not simulated.',
     '- **Pinout**: "2nd source" means the pin numbers agree with KiCad\'s symbol library. "unchecked" means they are written from memory. No pinout has been checked against the maker\'s datasheet yet, because this build machine cannot reach the makers\' sites.',
     '- **Test**: what was measured automatically. "runs" means only that the model simulates without an error.',
-    '- **3D** comes in Run 2 and **footprint** in Run 3, so both columns are still empty.', '']
+    '- **3D**: the part has a body for the breadboard. **Footprint** comes with the board editor, so that column is still empty.', '']
 count = {}; section = ''
 def rows(label, ids):
     for i in ids:
         q = up(i, 'quality'); sim = up(i, 'spice') or up(i, 'logic')
         pk = up(i, 'packages'); two = pk and all(len([x for x in o.split() if x != 'NC']) <= 2 for o in pk.values())
         pin = 'yes (2nd source)' if i in checked else ('–' if not pk else 'two pins' if two else 'unchecked')
-        t = '; '.join(sorted(set(tested.get(i, [])))) or ('runs' if sim else 'open: simulation comes with the Arduino work in Run 2')
+        t = '; '.join(sorted(set(tested.get(i, [])))) or ('runs' if sim else 'places and wires only')
         for k, v in (('parts', 1), ('sim', bool(sim)), ('measured', i in tested), ('pin', i in checked or bool(two)), ('nopin', pin == 'unchecked')): count[k] = count.get(k, 0) + (v if i not in seen else 0)
-        seen.add(i); yield f'| {label} | {i} | yes | {q.lower() if sim else "–"} |  |  | {pin} | {t} |'; label = ''
+        seen.add(i); yield f'| {label} | {i} | yes | {q.lower() if sim else "–"} | {"yes" if pk else "–"} |  | {pin} | {t} |'; label = ''
 seen = set(); bad = []
 for l in open('docs/parts-checklist.txt'):
     l = l.strip()
@@ -46,6 +46,7 @@ for l in open('docs/parts-checklist.txt'):
     group, items = l.split(': ', 1); out.append(f'| **{group}** | | | | | | | |')
     for item in items.split('; '):
         if ' ! ' in item: n, r = item.split(' ! '); out.append(f'| {n} | none | | | | | | open: {r} |'); continue
+        if ' = ' in item: n, r = item.split(' = '); out.append(f'| {n} | – | | | | | | {r} |'); continue
         if ' > ' in item: n, ids = item.split(' > '); out += rows(n, ids.split()); continue
         for x in re.split(r', (?![^{]*\})', item):
             for n in names(x):

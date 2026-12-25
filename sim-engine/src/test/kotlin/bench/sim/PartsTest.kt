@@ -122,7 +122,7 @@ class PartsTest {
 
     private fun raws(maker: String) = lib.parts.values.filter { makers[it.id.v] == maker }
     companion object {
-        private val files = listOf("basic", "discrete", "analog", "mixed", "logic", "io").mapNotNull { n -> bench.library.PartLibrary::class.java.getResourceAsStream("/library/$n.json")?.use { bench.library.PartLibrary.parse(it.readBytes().decodeToString()) } }.flatMap { it.parts }.associateBy { it.id }
+        private val files = bench.library.PartLibrary.FILES.mapNotNull { n -> bench.library.PartLibrary::class.java.getResourceAsStream("/library/$n.json")?.use { bench.library.PartLibrary.parse(it.readBytes().decodeToString()) } }.flatMap { it.parts }.associateBy { it.id }
         private fun up(id: String): List<bench.library.RawPart> = files.getValue(id).let { p -> listOf(p) + (p.base?.let(::up) ?: emptyList()) }
         val rawData = files.keys.associateWith { id -> up(id).asReversed().fold(emptyMap<String, Double>()) { m, p -> m + p.data } }
         val makers = files.filter { !it.value.abstract }.keys.associateWith { id -> up(id).firstNotNullOfOrNull { it.maker } }

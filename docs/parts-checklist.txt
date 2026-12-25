@@ -1,6 +1,7 @@
 # Every item of SPEC-10-LIBRARY.md. tools/parts_md.py turns this into PARTS.md, and LibraryTest fails when an item has no part and no reason.
 #   Group: item, item        the item's name is also the part's id
 #   item > id id             the parts that cover it
+#   item = how               it is there, but not as a part of the library
 #   item ! reason            not done yet, and why
 [10.2 Simulation models]
 Passive: R with temperature and noise > resistor; C with ESR, ESL, leakage > capacitor_real; L with series resistance > inductor; L with saturation > inductor_sat; Coupled inductors, real transformer > transformer transformer_ct; Ideal transformer > transformer_ideal; Crystal > crystal_8m; Fuse > fuse; Memristor > memristor
@@ -61,28 +62,28 @@ Memory: 74LS189, 6116, 62256, 28C16, 28C256, 24C02, 24C256, 93C46
 Programmable: ATmega328P, ATmega32A, ATtiny85; Arduino Mega > arduino_mega; Arduino Uno > arduino_uno; Arduino Nano > arduino_nano
 
 [10.7 Input, output, sensors, modules]
-Switches: tactile ! comes in Run 2; latching ! comes in Run 2; toggle ! comes in Run 2; slide ! comes in Run 2; rocker ! comes in Run 2; DIP ! comes in Run 2; rotary ! comes in Run 2; limit ! comes in Run 2; reed ! comes in Run 2; 4x4 keypad ! comes in Run 2; rotary encoder ! comes in Run 2; joystick ! comes in Run 2
-Displays: 7-segment (1, 2, 4 digits, common anode and cathode) ! comes in Run 2; bargraph ! comes in Run 2; 8x8 matrix ! comes in Run 2; 16x2 and 20x4 LCD ! comes in Run 2; I2C LCD backpack ! comes in Run 2; SSD1306 OLED ! comes in Run 2; MAX7219 ! comes in Run 2; TM1637 ! comes in Run 2
-Sound: active and passive buzzer ! comes in Run 2; speaker ! comes in Run 2; electret microphone ! comes in Run 2; piezo disc ! comes in Run 2
-Motion: DC motor ! comes in Run 2; SG90 servo ! comes in Run 2; 28BYJ-48 and NEMA 17 steppers ! comes in Run 2; solenoid ! comes in Run 2; fan ! comes in Run 2
-Relays: 5 V and 12 V ! comes in Run 2; SPST ! comes in Run 2; SPDT ! comes in Run 2; DPDT ! comes in Run 2; relay module ! comes in Run 2
-Sensors: LM35 ! comes in Run 2; TMP36 ! comes in Run 2; DS18B20 ! comes in Run 2; DHT11 ! comes in Run 2; DHT22 ! comes in Run 2; BMP280 ! comes in Run 2; HC-SR04 ! comes in Run 2; PIR ! comes in Run 2; MPU6050 ! comes in Run 2; A3144 Hall ! comes in Run 2; ACS712 ! comes in Run 2; soil moisture ! comes in Run 2; MQ-2 ! comes in Run 2; sound ! comes in Run 2; TCRT5000 ! comes in Run 2; load cell with HX711 ! comes in Run 2
-Modules: DS3231 ! comes in Run 2; DS1307 ! comes in Run 2; SD card ! comes in Run 2; HC-05 ! comes in Run 2; nRF24L01 ! comes in Run 2; RC522 ! comes in Run 2; logic level shifter ! comes in Run 2
+Switches: tactile > pushbutton; latching > switch_latching; toggle > switch_toggle switch; slide > switch_slide switch_dpdt; rocker > switch_rocker; DIP > dip_4 dip_8; rotary > switch_rotary; limit > switch_limit; reed > switch_reed; 4x4 keypad > keypad_4x4; rotary encoder > encoder_module; joystick > joystick
+Displays: 7-segment, common cathode > seg7_1_cc seg7_2_cc seg7_4_cc; 7-segment, common anode > seg7_1_ca seg7_2_ca seg7_4_ca; bargraph > bargraph; 8x8 matrix > matrix_8x8_cc matrix_8x8_ca; 16x2 and 20x4 LCD > lcd_16x2 lcd_20x4; I2C LCD backpack > lcd_16x2_i2c lcd_20x4_i2c; SSD1306 OLED > oled_ssd1306; MAX7219 > max7219_matrix max7219_matrix4 max7219_digits; TM1637 > tm1637_clock
+Sound: active and passive buzzer > buzzer_active buzzer_passive; speaker > speaker; electret microphone > electret_mic; piezo disc > piezo
+Motion: DC motor > motor_dc; SG90 servo > servo_sg90; 28BYJ-48 and NEMA 17 steppers > stepper_28byj stepper_nema17; solenoid > solenoid; fan > fan_dc
+Relays: SPST, 5 V and 12 V > relay_spst relay_spst_12v; SPDT, 5 V and 12 V > relay relay_12v; DPDT, 5 V and 12 V > relay_dpdt relay_dpdt_12v; relay module > relay_module
+Sensors: LM35 > LM35; TMP36 > TMP36; DS18B20 > ds18b20; DHT11 > dht11; DHT22 > dht22; BMP280 > bmp280; HC-SR04 > hc_sr04; PIR > pir_sr501; MPU6050 > mpu6050; A3144 Hall > A3144; ACS712 > ACS712_5A ACS712_20A ACS712_30A; soil moisture > soil_sensor; MQ-2 > MQ-2; sound > sound_sensor; TCRT5000 > TCRT5000; load cell with HX711 > load_cell hx711
+Modules: DS3231 > ds3231; DS1307 > ds1307; SD card > sd_module; HC-05 > hc05; nRF24L01 > nrf24l01; RC522 > rc522; logic level shifter > level_shifter
 
 [10.8 Power, wiring, mechanical]
-Supplies: AA ! comes in Run 2; AAA ! comes in Run 2; 9 V ! comes in Run 2; CR2032 ! comes in Run 2; 18650 ! comes in Run 2; LiPo ! comes in Run 2; battery holders ! comes in Run 2; bench supply ! comes in Run 2; USB ! comes in Run 2; barrel jack ! comes in Run 2; breadboard supply module ! comes in Run 2
-Wiring: solid jumpers ! comes in Run 2; male and female jumpers ! comes in Run 2; alligator leads ! comes in Run 2; probes ! comes in Run 2
-Connectors: pin headers ! comes in Run 2; sockets ! comes in Run 2; screw terminals ! comes in Run 2; JST-XH ! comes in Run 2; JST-PH ! comes in Run 2; USB-A ! comes in Run 2; USB-C ! comes in Run 2; micro USB ! comes in Run 2; 3.5 mm audio ! comes in Run 2; IDC ! comes in Run 2; BNC ! comes in Run 2; DB9 ! comes in Run 2
-Hardware: IC sockets ! comes in Run 2; heatsinks ! comes in Run 2; standoffs ! comes in Run 2; mounting holes ! comes in Run 2; test points ! comes in Run 2; jumpers ! comes in Run 2; perfboard ! comes in Run 2; fuse holders ! comes in Run 2
+Supplies: AA > battery_aa; AAA > battery_aaa; 9 V > battery_9v; CR2032 > battery_cr2032; 18650 > battery_18650; LiPo > battery_lipo; battery holders > battery_aa2 battery_aa3 battery_aa4; bench supply > vsource; USB > usb_c usb_micro usb_a; barrel jack > barrel_jack; breadboard supply module > supply_module
+Wiring: solid jumpers = the Wire tool on the breadboard; male and female jumpers = wires between holes and the pins of boards that lie on the table; alligator leads = the lead a probe gets when its tip cannot reach; probes = the meter's and the oscilloscope's
+Connectors: pin headers > header_1 header_2 header_3 header_4 header_5 header_6 header_8 header_10; sockets > socket_2 socket_3 socket_4 socket_6 socket_8 socket_10; screw terminals > screw_2 screw_3 screw_4; JST-XH > jst_xh_2 jst_xh_3 jst_xh_4; JST-PH > jst_ph_2 jst_ph_3 jst_ph_4; USB-A > usb_a; USB-C > usb_c; micro USB > usb_micro; 3.5 mm audio > audio_jack; IDC > idc_10; BNC > bnc; DB9 > db9
+Hardware: test points > test_point; jumpers > jumper; IC sockets ! comes with the board editor, as a choice for the footprint; heatsinks ! comes with the board editor; standoffs ! comes with the board editor; mounting holes ! comes with the board editor; perfboard ! comes with the board editor; fuse holders ! comes with the board editor, as a footprint of the fuse
 
 [10.9 PCB footprints]
-Through-hole: axial ! comes in Run 3; radial ! comes in Run 3; disc ! comes in Run 3; DO-35 ! comes in Run 3; DO-41 ! comes in Run 3; DO-201AD ! comes in Run 3; TO-92 ! comes in Run 3; TO-126 ! comes in Run 3; TO-220 ! comes in Run 3; TO-247 ! comes in Run 3; TO-3 ! comes in Run 3; DIP-4 to DIP-40 ! comes in Run 3; SIP ! comes in Run 3; HC-49 ! comes in Run 3
-SMD passives: 0201 ! comes in Run 3; 0402 ! comes in Run 3; 0603 ! comes in Run 3; 0805 ! comes in Run 3; 1206 ! comes in Run 3; 1210 ! comes in Run 3; 2010 ! comes in Run 3; 2512 ! comes in Run 3; tantalum A to D ! comes in Run 3; electrolytic cans ! comes in Run 3
-SMD discretes: SOD-123 ! comes in Run 3; SOD-323 ! comes in Run 3; SMA ! comes in Run 3; SMB ! comes in Run 3; SMC ! comes in Run 3; SOT-23 ! comes in Run 3; SOT-23-5 ! comes in Run 3; SOT-23-6 ! comes in Run 3; SOT-223 ! comes in Run 3; SOT-89 ! comes in Run 3; DPAK ! comes in Run 3; D2PAK ! comes in Run 3
-SMD ICs: SOIC ! comes in Run 3; SSOP ! comes in Run 3; TSSOP ! comes in Run 3; MSOP ! comes in Run 3; QFP ! comes in Run 3; LQFP ! comes in Run 3; QFN ! comes in Run 3; DFN ! comes in Run 3; BGA ! comes in Run 3
+Through-hole: axial ! comes with the board editor (0.5.0); radial ! comes with the board editor (0.5.0); disc ! comes with the board editor (0.5.0); DO-35 ! comes with the board editor (0.5.0); DO-41 ! comes with the board editor (0.5.0); DO-201AD ! comes with the board editor (0.5.0); TO-92 ! comes with the board editor (0.5.0); TO-126 ! comes with the board editor (0.5.0); TO-220 ! comes with the board editor (0.5.0); TO-247 ! comes with the board editor (0.5.0); TO-3 ! comes with the board editor (0.5.0); DIP-4 to DIP-40 ! comes with the board editor (0.5.0); SIP ! comes with the board editor (0.5.0); HC-49 ! comes with the board editor (0.5.0)
+SMD passives: 0201 ! comes with the board editor (0.5.0); 0402 ! comes with the board editor (0.5.0); 0603 ! comes with the board editor (0.5.0); 0805 ! comes with the board editor (0.5.0); 1206 ! comes with the board editor (0.5.0); 1210 ! comes with the board editor (0.5.0); 2010 ! comes with the board editor (0.5.0); 2512 ! comes with the board editor (0.5.0); tantalum A to D ! comes with the board editor (0.5.0); electrolytic cans ! comes with the board editor (0.5.0)
+SMD discretes: SOD-123 ! comes with the board editor (0.5.0); SOD-323 ! comes with the board editor (0.5.0); SMA ! comes with the board editor (0.5.0); SMB ! comes with the board editor (0.5.0); SMC ! comes with the board editor (0.5.0); SOT-23 ! comes with the board editor (0.5.0); SOT-23-5 ! comes with the board editor (0.5.0); SOT-23-6 ! comes with the board editor (0.5.0); SOT-223 ! comes with the board editor (0.5.0); SOT-89 ! comes with the board editor (0.5.0); DPAK ! comes with the board editor (0.5.0); D2PAK ! comes with the board editor (0.5.0)
+SMD ICs: SOIC ! comes with the board editor (0.5.0); SSOP ! comes with the board editor (0.5.0); TSSOP ! comes with the board editor (0.5.0); MSOP ! comes with the board editor (0.5.0); QFP ! comes with the board editor (0.5.0); LQFP ! comes with the board editor (0.5.0); QFN ! comes with the board editor (0.5.0); DFN ! comes with the board editor (0.5.0); BGA ! comes with the board editor (0.5.0)
 
 [10.10 Getting beyond this list]
-Feature: Import SPICE .lib, .mod, .sub, .cir, LTspice .asy symbols, KiCad symbols and footprints, and STEP bodies ! comes in Run 3
-Part creator: enter datasheet values, preview the curves, and compare them with the datasheet ! comes in Run 3
-Feature: "Similar part" suggestions, with every difference listed ! comes in Run 3
-Feature: Import and export part packs as files ! comes in Run 3
+Feature: Import SPICE .lib, .mod, .sub, .cir, LTspice .asy symbols, KiCad symbols and footprints, and STEP bodies ! comes in 0.6.0
+Part creator: enter datasheet values, preview the curves, and compare them with the datasheet ! comes in 0.6.0
+Feature: "Similar part" suggestions, with every difference listed ! comes in 0.6.0
+Feature: Import and export part packs as files ! comes in 0.6.0

@@ -486,8 +486,8 @@ Added on request:
 - [x] 2.15 Multimeter
 - [x] 2.16 4-channel oscilloscope with triggering
 - [x] 2.17 Function generator; adjustable supply with current limit
-- [ ] 2.18 Logic analyser
-- [ ] 2.19 Bode plotter
+- [x] 2.18 Logic analyser
+- [x] 2.19 Bode plotter
 
 **2D. Staying in sync**
 - [ ] 2.20 Differences screen: exact pins, fix either side
@@ -506,7 +506,7 @@ Added on request:
 - [x] 2.31 Serial monitor and plotter
 - [x] 2.32 Breakpoints and register view
 - [x] 2.33 ~~Laptop compile script~~ replaced by a compiler on the tablet (DECISIONS.md 58)
-- [ ] 2.34 Programmable parallel EEPROM
+- [x] 2.34 Programmable parallel EEPROM
 - [ ] 2.35 Blink and PWM example, with PWM frequency and duty checked on the simulated scope
 
 **2F. Close Run 2**

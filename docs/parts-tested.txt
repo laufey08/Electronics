@@ -1,17 +1,206 @@
+1N34A	diode forward voltage
+1N4001	diode forward voltage
+1N4002	diode forward voltage
+1N4003	diode forward voltage
+1N4004	diode forward voltage
+1N4005	diode forward voltage
+1N4006	diode forward voltage
+1N4007	diode forward voltage
+1N4148	diode forward voltage
+1N4728A	zener voltage and impedance
+1N4729A	zener voltage and impedance
+1N4730A	zener voltage and impedance
+1N4731A	zener voltage and impedance
+1N4732A	zener voltage and impedance
+1N4733A	zener voltage and impedance
+1N4734A	zener voltage and impedance
+1N4735A	zener voltage and impedance
+1N4736A	zener voltage and impedance
+1N4737A	zener voltage and impedance
+1N4738A	zener voltage and impedance
+1N4739A	zener voltage and impedance
+1N4740A	zener voltage and impedance
+1N4741A	zener voltage and impedance
+1N4742A	zener voltage and impedance
+1N4743A	zener voltage and impedance
+1N4744A	zener voltage and impedance
+1N4745A	zener voltage and impedance
+1N4746A	zener voltage and impedance
+1N4747A	zener voltage and impedance
+1N4748A	zener voltage and impedance
+1N4749A	zener voltage and impedance
+1N4750A	zener voltage and impedance
+1N4751A	zener voltage and impedance
+1N4752A	zener voltage and impedance
+1N4753A	zener voltage and impedance
+1N4754A	zener voltage and impedance
+1N4755A	zener voltage and impedance
+1N4756A	zener voltage and impedance
+1N4757A	zener voltage and impedance
+1N4758A	zener voltage and impedance
+1N4759A	zener voltage and impedance
+1N4760A	zener voltage and impedance
+1N4761A	zener voltage and impedance
+1N4762A	zener voltage and impedance
+1N4763A	zener voltage and impedance
+1N4764A	zener voltage and impedance
+1N5400	diode forward voltage
+1N5401	diode forward voltage
+1N5402	diode forward voltage
+1N5403	diode forward voltage
+1N5404	diode forward voltage
+1N5405	diode forward voltage
+1N5406	diode forward voltage
+1N5407	diode forward voltage
+1N5408	diode forward voltage
+1N5817	diode forward voltage
+1N5818	diode forward voltage
+1N5819	diode forward voltage
+1N5822	diode forward voltage
+1N914	diode forward voltage
+2N2222A	BJT gain, base voltage and transition frequency
+2N2907A	BJT gain, base voltage and transition frequency
+2N3055	BJT gain, base voltage and transition frequency
+2N3819	JFET saturation current and cut-off
+2N3904	BJT gain, base voltage and transition frequency
+2N3906	BJT gain, base voltage and transition frequency
+2N5060	thyristors latch and release
+2N5401	BJT gain, base voltage and transition frequency
+2N5457	JFET saturation current and cut-off
+2N5460	JFET saturation current and cut-off
+2N5551	BJT gain, base voltage and transition frequency
+2N7000	MOSFET threshold and on-resistance
+4N25	optocoupler transfer ratio
+4N35	optocoupler transfer ratio
+7805	regulator output and dropout
+7806	regulator output and dropout
+7809	regulator output and dropout
+7812	regulator output and dropout
+7815	regulator output and dropout
+7905	regulator output and dropout
+7912	regulator output and dropout
+7915	regulator output and dropout
+A1015	BJT gain, base voltage and transition frequency
 A3144	Hall switch comes and goes with the magnet
 ACS712_20A	current sensor
 ACS712_30A	current sensor
 ACS712_5A	current sensor
+AMS1117-3.3	regulator output and dropout
+AMS1117-5.0	regulator output and dropout
+AMS1117-ADJ	regulator output and dropout
+AO3400	MOSFET threshold and on-resistance
+AO3401	MOSFET threshold and on-resistance
+BAT85	diode forward voltage
+BC327	BJT gain, base voltage and transition frequency
+BC337	BJT gain, base voltage and transition frequency
+BC547	BJT gain, base voltage and transition frequency
+BC549	BJT gain, base voltage and transition frequency
+BC557	BJT gain, base voltage and transition frequency
+BD139	BJT gain, base voltage and transition frequency
+BD140	BJT gain, base voltage and transition frequency
+BF245	JFET saturation current and cut-off
+BPW34	diode forward voltage
+BS170	MOSFET threshold and on-resistance
+BS250	MOSFET threshold and on-resistance
+BSS138	MOSFET threshold and on-resistance
+BT136	thyristors latch and release
+BT151	thyristors latch and release
+BTA16	thyristors latch and release
+BZX55C10	zener voltage and impedance
+BZX55C11	zener voltage and impedance
+BZX55C12	zener voltage and impedance
+BZX55C13	zener voltage and impedance
+BZX55C15	zener voltage and impedance
+BZX55C16	zener voltage and impedance
+BZX55C18	zener voltage and impedance
+BZX55C20	zener voltage and impedance
+BZX55C22	zener voltage and impedance
+BZX55C24	zener voltage and impedance
+BZX55C27	zener voltage and impedance
+BZX55C2V4	zener voltage and impedance
+BZX55C2V7	zener voltage and impedance
+BZX55C30	zener voltage and impedance
+BZX55C33	zener voltage and impedance
+BZX55C3V0	zener voltage and impedance
+BZX55C3V3	zener voltage and impedance
+BZX55C3V6	zener voltage and impedance
+BZX55C3V9	zener voltage and impedance
+BZX55C4V3	zener voltage and impedance
+BZX55C4V7	zener voltage and impedance
+BZX55C5V1	zener voltage and impedance
+BZX55C5V6	zener voltage and impedance
+BZX55C6V2	zener voltage and impedance
+BZX55C6V8	zener voltage and impedance
+BZX55C7V5	zener voltage and impedance
+BZX55C8V2	zener voltage and impedance
+BZX55C9V1	zener voltage and impedance
+C106	thyristors latch and release
+C1815	BJT gain, base voltage and transition frequency
+IRF4905	MOSFET threshold and on-resistance
+IRF520N	MOSFET threshold and on-resistance
+IRF540N	MOSFET threshold and on-resistance
+IRF640N	MOSFET threshold and on-resistance
+IRF840	MOSFET threshold and on-resistance
+IRF9520	MOSFET threshold and on-resistance
+IRF9540N	MOSFET threshold and on-resistance
+IRFZ44N	MOSFET threshold and on-resistance
+IRLB8721	MOSFET threshold and on-resistance
+IRLZ44N	MOSFET threshold and on-resistance
+J201	JFET saturation current and cut-off
+J310	JFET saturation current and cut-off
+LM317	regulator output and dropout
+LM324	op-amp bandwidth, slew rate and swing
+LM337	regulator output and dropout
 LM35	temperature as a voltage
+LM358	op-amp bandwidth, slew rate and swing
+LM741	op-amp bandwidth, slew rate and swing
+LM833	op-amp bandwidth, slew rate and swing
+LMV358	op-amp bandwidth, slew rate and swing
+LP2950	regulator output and dropout
+MCP6002	op-amp bandwidth, slew rate and swing
+MJE2955	BJT gain, base voltage and transition frequency
 MQ-2	boards with a threshold
+NE5532	op-amp bandwidth, slew rate and swing
+NE5534	op-amp bandwidth, slew rate and swing
+NE555	555 family frequency
+OP07	op-amp bandwidth, slew rate and swing
+OP27	op-amp bandwidth, slew rate and swing
+OPA2134	op-amp bandwidth, slew rate and swing
+PC817	optocoupler transfer ratio
+RC4558	op-amp bandwidth, slew rate and swing
+S8050	BJT gain, base voltage and transition frequency
+S8550	BJT gain, base voltage and transition frequency
+S9012	BJT gain, base voltage and transition frequency
+S9013	BJT gain, base voltage and transition frequency
+S9014	BJT gain, base voltage and transition frequency
+S9015	BJT gain, base voltage and transition frequency
+SS14	diode forward voltage
+SS34	diode forward voltage
 TCRT5000	light that comes back
+TIP31C	BJT gain, base voltage and transition frequency
+TIP32C	BJT gain, base voltage and transition frequency
+TIP41C	BJT gain, base voltage and transition frequency
+TIP42C	BJT gain, base voltage and transition frequency
+TL071	op-amp bandwidth, slew rate and swing
+TL072	op-amp bandwidth, slew rate and swing
+TL074	op-amp bandwidth, slew rate and swing
+TL081	op-amp bandwidth, slew rate and swing
+TL082	op-amp bandwidth, slew rate and swing
+TLC555	555 family frequency
 TMP36	temperature as a voltage
+TYN612	thyristors latch and release
+UF4007	diode forward voltage
 audio_jack	plugs and sockets leave their pins alone
+bargraph	displays drop their forward voltage in every segment
+bargraph_green	displays drop their forward voltage in every segment
 barrel_jack	supplies through a plug
 bnc	plugs and sockets leave their pins alone
+buzzer_active	buzzers and speakers
+buzzer_passive	buzzers and speakers
 db9	plugs and sockets leave their pins alone
 dip_4	switches join the pins they should
 dip_8	switches join the pins they should
+fan_dc	motors draw their figures free and held
 header_1	plugs and sockets leave their pins alone
 header_10	plugs and sockets leave their pins alone
 header_2	plugs and sockets leave their pins alone
@@ -29,12 +218,42 @@ jst_xh_3	plugs and sockets leave their pins alone
 jst_xh_4	plugs and sockets leave their pins alone
 jumper	switches join the pins they should
 keypad_4x4	switches join the pins they should
+lamp	a lamp takes its rated power, and ten times as much when cold
+led_blue	diode forward voltage
+led_green	diode forward voltage
+led_ir	diode forward voltage
+led_orange	diode forward voltage
+led_red	diode forward voltage
+led_uv	diode forward voltage
+led_white	diode forward voltage
+led_yellow	diode forward voltage
 level_shifter	level shifter both ways
 load_cell	load cell
+matrix_8x8_ca	displays drop their forward voltage in every segment
+matrix_8x8_cc	displays drop their forward voltage in every segment
+motor_dc	motors draw their figures free and held
+photodiode	diode forward voltage
+piezo	buzzers and speakers
+relay	relays pull in and drop out where they say
+relay_12v	relays pull in and drop out where they say
+relay_dpdt	relays pull in and drop out where they say
+relay_dpdt_12v	relays pull in and drop out where they say
 relay_module	relay module and solenoid
+relay_spst	relays pull in and drop out where they say
+relay_spst_12v	relays pull in and drop out where they say
 screw_2	plugs and sockets leave their pins alone
 screw_3	plugs and sockets leave their pins alone
 screw_4	plugs and sockets leave their pins alone
+seg7_1_ca	displays drop their forward voltage in every segment
+seg7_1_ca_blue	displays drop their forward voltage in every segment
+seg7_1_ca_green	displays drop their forward voltage in every segment
+seg7_1_cc	displays drop their forward voltage in every segment
+seg7_1_cc_blue	displays drop their forward voltage in every segment
+seg7_1_cc_green	displays drop their forward voltage in every segment
+seg7_2_ca	displays drop their forward voltage in every segment
+seg7_2_cc	displays drop their forward voltage in every segment
+seg7_4_ca	displays drop their forward voltage in every segment
+seg7_4_cc	displays drop their forward voltage in every segment
 socket_10	plugs and sockets leave their pins alone
 socket_2	plugs and sockets leave their pins alone
 socket_3	plugs and sockets leave their pins alone
@@ -43,6 +262,7 @@ socket_6	plugs and sockets leave their pins alone
 socket_8	plugs and sockets leave their pins alone
 soil_sensor	boards with a threshold
 solenoid	relay module and solenoid
+speaker	buzzers and speakers
 stepper_28byj	steppers count their steps
 stepper_nema17	steppers count their steps
 supply_module	supplies through a plug
@@ -58,3 +278,4 @@ test_point	plugs and sockets leave their pins alone
 usb_a	supplies through a plug
 usb_c	supplies through a plug
 usb_micro	supplies through a plug
+varactor	diode forward voltage
