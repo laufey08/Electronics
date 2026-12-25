@@ -72,6 +72,7 @@ class Trace private constructor(private val src: String, private val from: Trace
             "sin" -> map(::sin); "cos" -> map(::cos); "tan" -> map(::tan); "atan" -> map(::atan); "sgn" -> map(::sign); "u" -> map { if (it > 0) 1.0 else 0.0 }
             "min", "max" -> { if (a.size != 2) fail("$name needs two values"); join(a[0], a[1]) { p, _, q, _, o -> o(if (f == "min") min(p, q) else max(p, q), 0.0) } }
             "pow" -> { if (a.size != 2) fail("pow needs two values"); join(a[0], a[1]) { p, _, q, _, o -> o(p.pow(q), 0.0) } }
+            "lp", "hp" -> { if (a.size != 2) fail("$name needs a signal and a frequency"); val y = full(v); val low = lowpass(y, realPart(a[1]).re[0]); if (f == "lp") low else Vec(DoubleArray(n) { y.re[it] - low.re[it] }) }
             "d", "deriv" -> derivative(full(v))
             "integ", "idt" -> integral(full(v))
             "gd" -> phase(v).let { p -> derivative(full(p)).let { d -> Vec(DoubleArray(n) { i -> -d.re[i] / 360 }) } }
@@ -83,6 +84,8 @@ class Trace private constructor(private val src: String, private val from: Trace
     /** Phase in degrees without the ±180° jumps. */
     private fun phase(v: Vec): Vec { val p = DoubleArray(v.size) { v.phaseDeg(it) }; for (i in 1 until p.size) p[i] += 360 * round((p[i - 1] - p[i]) / 360); return Vec(p) }
     private fun derivative(v: Vec) = Vec(DoubleArray(n) { i -> val a = max(i - 1, 0); val b = min(i + 1, n - 1); val dx = from.x[b] - from.x[a]; if (dx == 0.0) 0.0 else (v.re[b] - v.re[a]) / dx })
+    /** What one resistor and one capacitor would let through. */
+    private fun lowpass(v: Vec, hertz: Double): Vec { if (hertz <= 0) fail("The frequency must be above zero"); val o = DoubleArray(n); if (n > 0) o[0] = v.re[0]; for (i in 1 until n) o[i] = o[i - 1] + ((v.re[i] + v.re[i - 1]) / 2 - o[i - 1]) * (1 - exp(-2 * PI * hertz * (from.x[i] - from.x[i - 1]))); return Vec(o) }
     private fun integral(v: Vec): Vec { val o = DoubleArray(n); for (i in 1 until n) o[i] = o[i - 1] + (v.re[i] + v.re[i - 1]) / 2 * (from.x[i] - from.x[i - 1]); return Vec(o) }
 
     private inline fun join(a: Vec, b: Vec, f: (Double, Double, Double, Double, (Double, Double) -> Unit) -> Unit): Vec {

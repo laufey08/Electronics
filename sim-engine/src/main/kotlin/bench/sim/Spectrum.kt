@@ -17,6 +17,8 @@ object Fourier {
         fun at(i: Int, n: Int): Double { var s = 0.0; for (k in a.indices) s += (if (k % 2 == 0) 1 else -1) * a[k] * cos(2 * PI * k * i / n); return s }
         /** What the window does to the height of a peak; dividing by it restores the true amplitude. */
         val gain get() = a[0]
+        /** How many steps of frequency one pure tone is spread over, in energy. */
+        val spread get() = 1 + a.drop(1).sumOf { it * it } / 2 / (a[0] * a[0])
     }
 
     /** In-place radix-2 transform. The length must be a power of two. */

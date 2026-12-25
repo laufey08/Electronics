@@ -1,0 +1,138 @@
+package bench.app.board
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.unit.*
+import bench.app.Export
+import bench.app.design.*
+import bench.board.*
+import bench.model.Units
+import bench.sim.*
+import kotlin.math.*
+
+enum class ScopeFace(val label: String) { TIME("Over time"), TONES("Spectrum"), XY("X-Y") }
+enum class ScopePage(val label: String) { TRACE("Trace"), TRIGGER("Trigger"), MEASURE("Measure"), CURSORS("Cursors"), VIEW("View") }
+enum class Rulers(val label: String) { OFF("Off"), TIME("Time"), LEVEL("Level") }
+/** How the oscilloscope is looked at. What it records is in [ScopeSet]. */
+data class ScopeLook(val trace: Int = 0, val page: ScopePage = ScopePage.TRACE, val face: ScopeFace = ScopeFace.TIME, /** Numbers that stand on the screen. */ val pinned: Set<Gauge> = setOf(Gauge.FREQUENCY, Gauge.PP, Gauge.MEAN), val rulers: Rulers = Rulers.OFF,
+    /** The two lines, as a share of the screen from the left or the top. */ val a: Float = 0.3f, val b: Float = 0.7f, /** Runs across in the X-Y picture. */ val across: Int = 0, val decibels: Boolean = true, /** Right end of the spectrum, 0 for a fitting one. */ val upTo: Double = 0.0, val window: Fourier.Window = Fourier.Window.HANN)
+/** Formula traces, clearly unlike the probes. */
+private val MATHS = listOf(Color(0xFFFF8A4C), Color(0xFFF4F4F4), Color(0xFF8FA8FF), Color(0xFFC8E05A))
+private fun shade(i: Int) = if (i < ScopeSet.INPUTS) colour("CH${i + 1}") else MATHS[(i - ScopeSet.INPUTS) % MATHS.size]
+private val FREQUENCIES = (0..8).flatMap { e -> listOf(1, 2, 5).map { "${it}e$e".toDouble() } }
+
+@Composable internal fun ScopePanel(b: Leads, modifier: Modifier) = BoxWithConstraints(modifier) { val low = maxWidth > 760.dp && maxHeight < 420.dp; val wide = maxWidth > 1040.dp && !low; val tall = maxHeight; val across = maxWidth; val l = b.live; val s = l.set; val look = l.desk; val c = l.capture; val ch = look.trace.coerceIn(s.channels.indices); val n = s.channels.size; var adding by remember { mutableStateOf(false) }; val context = LocalContext.current
+    fun see(x: ScopeLook) { l.desk = x }; fun change(x: ScopeSet) { if (l.scope.held) l.tune(x) else { l.set = x; l.arm() } }; fun channel(f: (Channel) -> Channel) { l.tune(s.copy(channels = s.channels.mapIndexed { i, q -> if (i == ch) f(q) else q })) }
+    // Numbers change too fast to read at sixty pictures a second.
+    var seen by remember { mutableStateOf(emptyList<Measured?>()) }; LaunchedEffect(Unit) { while (true) { seen = l.capture?.let { q -> List(q.v.size) { Scope.measure(q, it) } }.orEmpty(); kotlinx.coroutines.delay(300) } }; fun m(i: Int) = seen.getOrNull(i)
+    val controls: @Composable () -> Unit = {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { for (i in 0 until n) { val k = s.channels[i]; val q = m(i); val u = s.unit(i)
+            Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(Round.group)).background(if (ch == i) Bench.c.accent.copy(alpha = 0.16f) else Bench.c.group).selectable(ch == i) { see(look.copy(trace = i)) }.padding(horizontal = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Box(Modifier.size(12.dp).clip(CircleShape).background(SCREEN).padding(1.5.dp).clip(CircleShape).background(shade(i)))
+                Column { Txt((k.math?.let { "${s.name(i)} = $it" } ?: s.name(i)) + "  ${Units.format(k.volts, u)}/div", Bench.t.smallStrong, max = 1); Txt(if (k.math == null && b.where(s.name(i)) == null) "no probe" else if (!k.on) "hidden" else if (c?.wrong?.get(i) != null) c.wrong.getValue(i) else if (q == null) "no signal" else if (q.hertz.isNaN()) Units.format(q.mean, u, 4) else "${Units.format(q.swing, u, 3)}${if (u.length == 1) "" else " "}pp  ${Units.format(q.hertz, "Hz", 4)}", Bench.t.numberSmall, Bench.c.ink2, max = 1) } } }
+            if (n < ScopeSet.MOST) Button("Add a trace", kind = Btn.TINTED, glyph = Glyph.SIGMA) { adding = true } }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 10.dp, end = 10.dp, bottom = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Button("Fit signal", kind = Btn.TINTED, enabled = c != null) { l.auto() }
+            if (l.scope.held) Button("Go on", kind = Btn.TINTED, glyph = Glyph.PLAY) { if (s.sweep == Repeat.SINGLE) l.set = s.copy(sweep = Repeat.AUTO); l.arm() } else Button("Hold", kind = Btn.TINTED, glyph = Glyph.PAUSE, enabled = c != null) { l.hold() }; Button("Once", kind = Btn.TINTED) { l.set = s.copy(sweep = Repeat.SINGLE); l.arm() }
+            Clicks("Time per square", Units.format(s.time, "s"), { change(s.copy(time = step(ScopeSet.TIMES, s.time, -1))) }, { change(s.copy(time = step(ScopeSet.TIMES, s.time, 1))) }); fun side(by: Double) { l.tune(s.copy(delay = (s.delay + by * s.time).coerceIn(l.scope.reach(s)))) }; Clicks("Sideways", Units.format(s.delay, "s", 3), { side(-1.0) }, { side(1.0) })
+            if (wide) Segmented(ScopePage.entries.map { it to it.label }, look.page, Modifier.width(420.dp)) { see(look.copy(page = it)) } }
+        if (!wide) Box(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 4.dp)) { Segmented(ScopePage.entries.map { it to it.label }, look.page, Modifier.fillMaxWidth()) { see(look.copy(page = it)) } }
+        val row = Modifier.horizontalScroll(rememberScrollState()).padding(start = 10.dp, end = 10.dp, bottom = 8.dp).heightIn(min = 48.dp); val k = s.channels[ch]; val name = s.name(ch); val u = s.unit(ch)
+        when (look.page) {
+            ScopePage.TRACE -> Row(row, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { if (k.math == null) { ProbeButton(b, name, name); if (b.where(name) != null) IconBtn(Glyph.TRASH, "Take $name away", tint = Bench.c.danger) { b.remove(name) }; Chip("Voltage", !k.amps) { l.clamp(ch, false) }; Chip("Current", k.amps) { l.clamp(ch, true) }
+                    if (k.amps) Txt(if (b.where(name) == null) "Place it on a leg or a wire" else l.around[ch] ?: if (b.drawn) "right or down is positive" else "nothing to clamp here", Bench.t.small, Bench.c.ink2) } else IconBtn(Glyph.TRASH, "Take $name away", tint = Bench.c.danger) { l.tune(s.copy(channels = s.channels.filterIndexed { i, _ -> i != ch })); see(look.copy(trace = 0)) }
+                Clicks("Per square", Units.format(k.volts, u), { channel { it.copy(volts = step(it.steps, it.volts, -1)) } }, { channel { it.copy(volts = step(it.steps, it.volts, 1)) } }); Clicks("Up and down", "%.1f".format(k.shift), { channel { it.copy(shift = Scope.shift(it, m(ch), it.shift - 0.5)) } }, { channel { it.copy(shift = Scope.shift(it, m(ch), it.shift + 0.5)) } })
+                Chip(if (k.ac) "AC" else "DC", k.ac) { channel { it.copy(ac = !it.ac) } }; Chip(if (k.on) "Shown" else "Hidden", k.on) { channel { it.copy(on = !it.on) } }
+                Chip("Ground: 0 V", !s.clip) { change(s.copy(clip = false)) }; Chip("Ground: probe", s.clip) { change(s.copy(clip = true)); if (b.where("GND") == null) b.pick("GND") }; if (s.clip) ProbeButton(b, "GND", "Ground") }
+            ScopePage.TRIGGER -> Row(row, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Txt("Starts on", Bench.t.small, Bench.c.ink2); for (i in 0 until ScopeSet.INPUTS) if (b.where(s.name(i)) != null) Chip(s.name(i), s.source == i) { change(s.copy(source = i)) }; Edge.entries.forEach { e -> Chip(if (s.pulse == Pulse.OFF) e.label else when (e) { Edge.RISING -> "High pulse"; Edge.FALLING -> "Low pulse"; else -> "Either" }, s.edge == e) { change(s.copy(edge = e)) } }
+                val v = s.channels[s.source].volts; Clicks("Level", Units.format(s.level, s.unit(s.source), 3), { change(s.copy(level = round((s.level / v - 0.1) * 10) / 10 * v)) }, { change(s.copy(level = round((s.level / v + 0.1) * 10) / 10 * v)) }); m(s.source)?.let { q -> Button("Level to the middle", kind = Btn.PLAIN) { change(s.copy(level = (q.low + q.high) / 2)) } }
+                Pulse.entries.forEach { p -> Chip(p.label, s.pulse == p) { change(s.copy(pulse = p)) } }; if (s.pulse != Pulse.OFF) Clicks("Pulse", Units.format(s.than, "s"), { change(s.copy(than = step(ScopeSet.TIMES, s.than, -1))) }, { change(s.copy(than = step(ScopeSet.TIMES, s.than, 1))) })
+                Txt("When there is none", Bench.t.small, Bench.c.ink2); Chip("Show anyway", s.sweep == Repeat.AUTO) { change(s.copy(sweep = Repeat.AUTO)) }; Chip("Wait for it", s.sweep != Repeat.AUTO) { change(s.copy(sweep = Repeat.NORMAL)) } }
+            ScopePage.MEASURE -> { val q = m(ch); val cell: @Composable (Gauge) -> Unit = { g -> Column(Modifier.width(118.dp).clip(RoundedCornerShape(Round.group)).background(if (g in look.pinned) Bench.c.accent.copy(alpha = 0.16f) else Bench.c.group).toggle(g in look.pinned) { see(look.copy(pinned = if (g in look.pinned) look.pinned - g else look.pinned + g)) }.semantics { contentDescription = "${g.name(u)}. ${g.about}" }.padding(horizontal = 10.dp, vertical = 6.dp)) { Txt(g.name(u), Bench.t.small, Bench.c.ink2, max = 1); Txt(q?.let { g.say(it, u) } ?: "—", Bench.t.numberSmall, max = 1) } }
+                val lag = m(s.source)?.takeIf { s.source != ch }?.let { q?.let(it::lag) }; val more: @Composable () -> Unit = { if (lag != null) Txt("$name comes ${Units.format(abs(lag.first), "s", 3)} ${if (lag.first < 0) "before" else "after"} ${s.name(s.source)}, ${"%.1f".format(abs(lag.second))}° of a period", Bench.t.small, Bench.c.ink2, Modifier.padding(6.dp)) }
+                if (tall < 460.dp && !low) Row(row, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { more(); Gauge.entries.forEach { cell(it) } } else FlowRow((if (low) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().heightIn(max = tall * 0.36f).verticalScroll(rememberScrollState())).padding(start = 10.dp, end = 10.dp, bottom = 8.dp), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(6.dp)) { Gauge.entries.forEach { cell(it) }; more(); Txt("Tap a number to keep it on the screen.", Bench.t.small, Bench.c.ink2, Modifier.padding(6.dp)) } }
+            ScopePage.CURSORS -> Row(row, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Rulers.entries.forEach { r -> Chip(r.label, look.rulers == r) { see(look.copy(rulers = r, face = if (r == Rulers.OFF) look.face else ScopeFace.TIME)) } }
+                if (look.rulers != Rulers.OFF && c != null) { val time = look.rulers == Rulers.TIME; fun at(f: Float) = if (time) c.delay + (f - 0.5) * s.window else ((0.5 - f) * ScopeSet.ROWS - k.shift) * k.volts + if (k.ac) m(ch)?.mean ?: 0.0 else 0.0
+                    val uu = if (time) "s" else u; val x = at(look.a); val y = at(look.b); val d = y - x
+                    Clicks("A", Units.format(x, uu, 4), { see(look.copy(a = (look.a + if (time) -0.01f else 0.01f).coerceIn(0f, 1f))) }, { see(look.copy(a = (look.a + if (time) 0.01f else -0.01f).coerceIn(0f, 1f))) }); Clicks("B", Units.format(y, uu, 4), { see(look.copy(b = (look.b + if (time) -0.01f else 0.01f).coerceIn(0f, 1f))) }, { see(look.copy(b = (look.b + if (time) 0.01f else -0.01f).coerceIn(0f, 1f))) })
+                    Txt("B − A  ${Units.format(d, uu, 4)}" + if (time && d != 0.0) "  (${Units.format(abs(1 / d), "Hz", 4)})" else "", Bench.t.numberSmall); if (time) for (i in s.channels.indices) if (c.v.getOrNull(i) != null) Txt("${s.name(i)}  ${Units.format(c.at(i, x), s.unit(i), 4)}, ${Units.format(c.at(i, y), s.unit(i), 4)}, difference ${Units.format(c.at(i, y) - c.at(i, x), s.unit(i), 4)}", Bench.t.numberSmall, Bench.c.ink2) } else if (look.rulers == Rulers.OFF) Txt("Two lines to measure with. Drag them on the screen.", Bench.t.small, Bench.c.ink2) }
+            ScopePage.VIEW -> Row(row, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { ScopeFace.entries.forEach { f -> Chip(f.label, look.face == f) { see(look.copy(face = f)) } }
+                if (look.face == ScopeFace.XY) { Txt("Across", Bench.t.small, Bench.c.ink2); for (i in s.channels.indices) if (c?.v?.getOrNull(i) != null) Chip(s.name(i), look.across == i) { see(look.copy(across = i)) }; Txt("Up: the chosen trace, $name", Bench.t.small, Bench.c.ink2) }
+                if (look.face == ScopeFace.TONES) { Chip("Decibels", look.decibels) { see(look.copy(decibels = true)) }; Chip("Plain", !look.decibels) { see(look.copy(decibels = false)) }; Clicks("Up to", if (look.upTo == 0.0) "Fitting" else Units.format(look.upTo, "Hz"), { see(look.copy(upTo = if (look.upTo == 0.0) 1e4 else step(FREQUENCIES, look.upTo, -1))) }, { see(look.copy(upTo = if (look.upTo == 0.0) 1e5 else step(FREQUENCIES, look.upTo, 1))) }); if (look.upTo != 0.0) Chip("Fitting") { see(look.copy(upTo = 0.0)) }
+                    Txt("Window", Bench.t.small, Bench.c.ink2); Fourier.Window.entries.forEach { w -> Chip(w.label, look.window == w) { see(look.copy(window = w)) } } }
+                Button("Share the numbers", kind = Btn.PLAIN, enabled = c != null) { if (c != null) Export.share(context, "oscilloscope.csv", "text/csv", csv(s, c).toByteArray()) } } } }
+    val screen = Modifier.padding(horizontal = 10.dp).clip(RoundedCornerShape(Round.group)).background(SCREEN)
+    // In a low panel the controls stand beside the screen, or nothing would be left of it.
+    if (low) Row(Modifier.fillMaxSize()) { ScopeScreen(b, seen, ch, Modifier.weight(1f).fillMaxHeight().padding(bottom = 8.dp).then(screen)); Column(Modifier.width(across * 0.46f).fillMaxHeight().verticalScroll(rememberScrollState())) { controls() } }
+    else Column(Modifier.fillMaxSize()) { ScopeScreen(b, seen, ch, Modifier.weight(1f).fillMaxWidth().then(screen)); controls() }
+    if (adding) AddMath(s, { adding = false }) { t -> adding = false; l.tune(s.copy(channels = s.channels + Channel(math = t))); see(look.copy(trace = n, page = ScopePage.TRACE)); l.fit(n) } }
+
+private fun Modifier.toggle(on: Boolean, f: () -> Unit) = selectable(on, onClick = f)
+private fun csv(s: ScopeSet, c: Capture) = buildString { val on = c.v.indices.filter { c.v[it] != null }; append("time (s)"); on.forEach { append(",\"${s.channels[it].math ?: s.name(it)}${s.unit(it).let { u -> if (u.isEmpty()) "" else " ($u)" }}\"") }; append('\n'); for (i in c.t.indices) { append(c.t[i]); on.forEach { append(',').append(c.v[it]!![i]) }; append('\n') } }
+
+/** Two waves and what to do with them, as one tap each. */
+@Composable fun Combine(waves: List<String>, onText: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { var a by remember { mutableStateOf<String?>(null) }; var op by remember { mutableStateOf("-") }; var b by remember { mutableStateOf<String?>(null) }; fun say() { val x = a; val y = b; if (x != null && y != null) onText("$x$op$y") else if (x != null) onText(x) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { waves.forEach { w -> Chip(w, a == w) { a = w; say() } } }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("+" to "+", "-" to "−", "*" to "×", "/" to "÷").forEach { (o, t) -> Chip(t, op == o) { op = o; say() } } }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { waves.forEach { w -> Chip(w, b == w) { b = w; say() } } } }
+@Composable private fun AddMath(s: ScopeSet, onClose: () -> Unit, onAdd: (String) -> Unit) { var t by remember { mutableStateOf("CH1-CH2") }; val bad = Scope.check(t); val names = List(ScopeSet.INPUTS) { s.name(it) }
+    Ask("Add a trace", "Choose two channels and what to do with them, or type any formula.", onClose) { Combine(names) { t = it }
+        Txt("Done to what stands below", Bench.t.small, Bench.c.ink2); Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { listOf("Added up" to "integ(%s)", "Slope" to "d(%s)", "Size" to "abs(%s)", "Root" to "sqrt(%s)", "Logarithm" to "log(%s)", "Only slow" to "lp(%s,1k)", "Only fast" to "hp(%s,1k)").forEach { (n, f) -> Chip(n) { if (t.isNotBlank()) t = f.format(t.trim()) } } }
+        Field(t, { t = it }, "Formula", Modifier.fillMaxWidth(), "CH1-CH2", error = bad != null && t.isNotBlank(), style = Bench.t.number); if (bad != null && t.isNotBlank()) Txt(bad, Bench.t.small, Bench.c.danger); Button("Add", Modifier.fillMaxWidth(), enabled = bad == null) { onAdd(t.trim()) } } }
+
+@Composable private fun ScopeScreen(b: Leads, seen: List<Measured?>, ch: Int, modifier: Modifier) = Box(modifier) { val l = b.live; val s = l.set; val c = l.capture; val look = l.desk; val now by rememberUpdatedState(s); val pick by rememberUpdatedState(ch); val read by rememberUpdatedState(seen); val text = rememberTextMeasurer(); val type = Bench.t.numberSmall.copy(fontSize = 11.sp, color = INK)
+    val say = seen.indices.mapNotNull { i -> seen[i]?.let { "${s.name(i)}: ${Units.format(it.swing, s.unit(i), 3)} peak to peak" + if (it.hertz.isNaN()) "" else ", ${Units.format(it.hertz, "Hz")}" } }.joinToString(". ")
+    fun y(k: Channel, v: Double, h: Float) = (h / 2 - (v / k.volts + k.shift) * h / ScopeSet.ROWS).toFloat()
+        fun off(i: Int) = if (now.channels[i].ac) read.getOrNull(i)?.mean ?: 0.0 else 0.0
+    Canvas(Modifier.fillMaxSize().padding(6.dp).semantics { contentDescription = "Oscilloscope screen. " + say.ifEmpty { "No signal" } }.pointerInput(Unit) { var zoom = 1f
+        detectTransformGestures { _, pan, z, _ -> if (l.desk.face != ScopeFace.TIME) return@detectTransformGestures; fun time(by: Int) { zoom = 1f; val x = now.copy(time = step(ScopeSet.TIMES, now.time, by)); if (l.scope.held) l.tune(x) else { l.set = x; l.arm() } }; zoom *= z; if (zoom > 1.6f) time(-1) else if (zoom < 0.62f) time(1)
+            // The hand carries the picture: up and down for the chosen channel, sideways for all of them. It never leaves the screen.
+            val at = if (l.capture?.v?.getOrNull(pick) != null) pick else l.capture?.v?.indexOfFirst { it != null }?.takeIf { it >= 0 } ?: pick; val room = l.scope.reach(l.set)
+            l.tune(l.set.copy(delay = (l.set.delay - pan.x / size.width * l.set.window).coerceIn(room), channels = l.set.channels.mapIndexed { i, q -> if (i == at) q.copy(shift = Scope.shift(q, read.getOrNull(i), q.shift - pan.y / (size.height / ScopeSet.ROWS))) else q })) } }
+        // What can be gripped goes first: the two measuring lines, and the arrow of the trigger level at the right edge.
+        .pointerInput(Unit) { awaitEachGesture { val d = awaitFirstDown(); val k = l.desk; if (k.face != ScopeFace.TIME) return@awaitEachGesture; val w = size.width.toFloat(); val h = size.height.toFloat(); val near = 22.dp.toPx(); val src = now.channels[now.source]; val level = y(src, now.level - off(now.source), h)
+            val which = if (k.rulers != Rulers.OFF) { val p = if (k.rulers == Rulers.TIME) d.position.x / w else d.position.y / h; val r = near / if (k.rulers == Rulers.TIME) w else h; val x = abs(p - k.a); val z = abs(p - k.b); if (min(x, z) > r) 0 else if (x <= z) 1 else 2 } else 0
+            if (which == 0 && !(d.position.x > w - near * 1.5f && abs(d.position.y - level) < near)) return@awaitEachGesture; d.consume()
+            while (true) { val p = awaitPointerEvent().changes.firstOrNull { it.id == d.id && it.pressed } ?: break; p.consume()
+                if (which == 0) { val q = l.set.copy(level = ((0.5 - (p.position.y / h).coerceIn(0f, 1f)) * ScopeSet.ROWS - src.shift) * src.volts + off(now.source)); if (l.scope.held) l.tune(q) else { l.set = q; l.arm() } } else { val f = (if (k.rulers == Rulers.TIME) p.position.x / w else p.position.y / h).coerceIn(0f, 1f); l.desk = if (which == 1) l.desk.copy(a = f) else l.desk.copy(b = f) } } } }) {
+        val w = size.width; val h = size.height; if (look.face == ScopeFace.TONES) { if (c != null) tones(c, ch, s, look, text, type); return@Canvas }
+        for (i in 0..ScopeSet.DIVS) { val x = w * i / ScopeSet.DIVS; drawLine(GRID, Offset(x, 0f), Offset(x, h), if (i == ScopeSet.DIVS / 2) 2f else 1f) }; for (i in 0..ScopeSet.ROWS) { val at = h * i / ScopeSet.ROWS; drawLine(GRID, Offset(0f, at), Offset(w, at), if (i == ScopeSet.ROWS / 2) 2f else 1f) }
+        if (c == null) return@Canvas
+        if (look.face == ScopeFace.XY) { val i = look.across; val a = c.v.getOrNull(i) ?: return@Canvas; val o = c.v.getOrNull(ch) ?: return@Canvas; val ki = s.channels[i]; val ko = s.channels[ch]; val cell = h / ScopeSet.ROWS; val path = Path(); val every = max(1, a.size / 6000); var pen = false; for (j in a.indices step every) { if (!a[j].isFinite() || !o[j].isFinite()) { pen = false; continue }; val px = (w / 2 + ((a[j] - off(i)) / ki.volts + ki.shift) * cell).toFloat().coerceIn(-w, 2 * w); val py = y(ko, o[j] - off(ch), h).coerceIn(-h, 2 * h); if (pen) path.lineTo(px, py) else path.moveTo(px, py); pen = true }
+            clipRect { drawPath(path, shade(ch), style = Stroke(2.dp.toPx(), join = StrokeJoin.Round)) }; return@Canvas }
+        val x0 = c.delay - s.window / 2; val zero = (-x0 / s.window * w).toFloat()
+        for (i in s.channels.indices.sortedBy { it == ch }) { val raw = c.v.getOrNull(i) ?: continue; val k = s.channels[i]; if (!k.on) continue; val mean = off(i); val d = Decimate.columns(c.t, DoubleArray(raw.size) { raw[it].toDouble() - mean }, x0, x0 + s.window, w.toInt().coerceAtLeast(1)); val path = Path(); var pen = false
+            for (j in d.indices step 2) { if (!d[j + 1].isFinite()) { pen = false; continue }; val px = ((d[j] - x0) / s.window * w).toFloat(); val py = y(k, d[j + 1], h).coerceIn(-h, 2 * h); if (pen) path.lineTo(px, py) else path.moveTo(px, py); pen = true }
+            clipRect { drawPath(path, shade(i), style = Stroke(2.dp.toPx(), join = StrokeJoin.Round)) }; val z = y(k, 0.0, h).coerceIn(6f, h - 6f); drawPath(Path().apply { moveTo(0f, z - 5.dp.toPx()); lineTo(8.dp.toPx(), z); lineTo(0f, z + 5.dp.toPx()); close() }, shade(i)) }
+        if (c.triggered) { val z = zero.coerceIn(0f, w); drawPath(Path().apply { moveTo(z - 6.dp.toPx(), 0f); lineTo(z, 9.dp.toPx()); lineTo(z + 6.dp.toPx(), 0f); close() }, INK) }
+        val t = y(s.channels[s.source], s.level - off(s.source), h).coerceIn(6f, h - 6f); drawPath(Path().apply { moveTo(w, t - 7.dp.toPx()); lineTo(w - 12.dp.toPx(), t); lineTo(w, t + 7.dp.toPx()); close() }, shade(s.source)); drawLine(INK.copy(alpha = 0.35f), Offset(0f, t), Offset(w, t), 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 8f)))
+        if (look.rulers != Rulers.OFF) for ((f, n) in listOf(look.a to "A", look.b to "B")) { val time = look.rulers == Rulers.TIME; val p = f * if (time) w else h; drawLine(INK, if (time) Offset(p, 0f) else Offset(0f, p), if (time) Offset(p, h) else Offset(w, p), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f))); word(text, n, if (time) p + 5.dp.toPx() else w - 34.dp.toPx(), if (time) 22.dp.toPx() else p - 9.dp.toPx(), type)
+            if (time) for (i in s.channels.indices) { val v = c.at(i, c.delay + (f - 0.5) * s.window); if (v.isFinite() && s.channels[i].on) drawCircle(shade(i), 4.dp.toPx(), Offset(p, y(s.channels[i], v - off(i), h))) } } }
+    Txt(if (c == null) (if (l.running) "Waiting for the trigger" else "") else if (l.scope.held) "Stopped" else if (c.triggered) "Triggered" else "Not triggered", Bench.t.small, INK, Modifier.align(Alignment.TopEnd).padding(10.dp))
+    // The numbers somebody chose to keep, one line for each trace.
+    if (look.pinned.isNotEmpty() && look.face == ScopeFace.TIME) Column(Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(6.dp)).background(SCREEN.copy(alpha = 0.72f)).padding(horizontal = 6.dp, vertical = 2.dp)) { for (i in s.channels.indices) { val q = seen.getOrNull(i) ?: continue; if (!s.channels[i].on) continue; Txt(s.name(i) + "   " + look.pinned.sorted().joinToString("   ") { "${it.name(s.unit(i))} ${it.say(q, s.unit(i))}" }, Bench.t.numberSmall.copy(fontSize = 11.sp), shade(i), max = 1) } }
+    val out = s.channels.indices.mapNotNull { i -> seen.getOrNull(i)?.takeIf { s.channels[i].on }?.let { i to Scope.out(s.channels[i], it) } }; val lost = out.firstOrNull { it.second != 0 }?.takeIf { out.all { o -> o.second != 0 } }
+    if (lost != null && look.face == ScopeFace.TIME) Txt("${s.name(lost.first)} is ${if (lost.second > 0) "above" else "below"} the screen. Tap Fit signal", Bench.t.body, INK, Modifier.align(Alignment.Center))
+    if (l.running && c != null && c.v.all { it == null }) Txt(if (s.clip && b.where("GND") == null && (0 until ScopeSet.INPUTS).any { b.where(s.name(it)) != null }) "Place the ground probe" else "Place a probe to see a signal", Bench.t.body, INK, Modifier.align(Alignment.Center))
+    else if (c != null && look.face != ScopeFace.TIME && c.v.getOrNull(ch) == null) Txt("Choose a trace that has a signal", Bench.t.body, INK, Modifier.align(Alignment.Center)) }
+
+/** How strong every frequency is in one trace. Decibels are over 1 V or 1 A effective. */
+private fun DrawScope.tones(c: Capture, ch: Int, s: ScopeSet, look: ScopeLook, text: TextMeasurer, type: TextStyle) { val p = Scope.spectrum(c, ch, look.window) ?: return; val tones = Scope.tones(p, look.window); val u = s.unit(ch); val most = p.freq.last(); val end = min(most, if (look.upTo > 0) look.upTo else nice((tones.firstOrNull()?.first ?: (most / 10)) * 10)); val left = 46.dp.toPx(); val foot = 16.dp.toPx(); val w = size.width - left; val h = size.height - foot
+    fun db(a: Double) = 20 * log10((a / sqrt(2.0)).coerceAtLeast(1e-15))
+        val peak = p.amp.max().coerceAtLeast(1e-12); val top = if (look.decibels) ceil(db(peak) / 10) * 10 else nice(peak); val low = if (look.decibels) top - 80 else 0.0; fun y(a: Double) = ((top - if (look.decibels) db(a) else a) / (top - low) * h).toFloat().coerceIn(0f, h)
+        fun x(f: Double) = left + (f / end * w).toFloat()
+    for (i in 0..8) { val v = top - (top - low) * i / 8; val at = h * i / 8; drawLine(GRID, Offset(left, at), Offset(size.width, at), 1f); word(text, if (look.decibels) "%.0f dB".format(v) else Units.format(v, u, 3), left - 4.dp.toPx(), at.coerceIn(7.dp.toPx(), h), type, 1f) }
+    val step = nice(end / (w / 90.dp.toPx())); var f = 0.0; while (f <= end * 1.0001) { drawLine(GRID, Offset(x(f), 0f), Offset(x(f), h), 1f); word(text, Units.format(f, "Hz", 4), x(f).coerceAtMost(size.width - 20.dp.toPx()), size.height - foot / 2, type, 0.5f); f += step }
+    val path = Path(); val many = p.freq.indexOfLast { it <= end }; for (i in 0..many) if (i == 0) path.moveTo(x(0.0), y(p.amp[0])) else path.lineTo(x(p.freq[i]), y(p.amp[i])); clipRect(left, 0f, size.width, h) { drawPath(path, shade(ch), style = Stroke(1.8.dp.toPx(), join = StrokeJoin.Round)) }
+    var last = Float.NEGATIVE_INFINITY; for ((hz, a) in tones.filter { it.first <= end }.sortedBy { it.first }) { val at = x(hz); drawCircle(INK, 3.dp.toPx(), Offset(at, y(a))); val words = "${Units.format(hz, "Hz", 4)}  ${if (look.decibels) "%.1f dB".format(db(a)) else Units.format(a, u, 3)}"; val wide = text.measure(words, type, maxLines = 1).size.width; val from = (at + 6.dp.toPx()).coerceAtMost(size.width - wide); if (from > last) { word(text, words, from, (y(a) - 9.dp.toPx()).coerceAtLeast(8.dp.toPx()), type); last = from + wide } } }

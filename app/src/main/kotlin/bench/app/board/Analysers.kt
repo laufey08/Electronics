@@ -23,8 +23,8 @@ import kotlinx.coroutines.delay
 import kotlin.math.*
 
 /** Round distances for a scale: 1, 2 or 5 times a power of ten, at least [least]. */
-private fun nice(least: Double): Double { val p = 10.0.pow(floor(log10(least))); return listOf(1.0, 2.0, 5.0, 10.0).first { it * p >= least * 0.999 } * p }
-private fun DrawScope.word(m: TextMeasurer, s: String, x: Float, y: Float, style: TextStyle, anchor: Float = 0f) { val l = m.measure(s, style, maxLines = 1); drawText(l, topLeft = Offset(x - l.size.width * anchor, y - l.size.height / 2f)) }
+internal fun nice(least: Double): Double { val p = 10.0.pow(floor(log10(least))); return listOf(1.0, 2.0, 5.0, 10.0).first { it * p >= least * 0.999 } * p }
+internal fun DrawScope.word(m: TextMeasurer, s: String, x: Float, y: Float, style: TextStyle, anchor: Float = 0f) { val l = m.measure(s, style, maxLines = 1); drawText(l, topLeft = Offset(x - l.size.width * anchor, y - l.size.height / 2f)) }
 
 @Composable internal fun LogicPanel(b: Leads, modifier: Modifier) = Column(modifier) { val l = b.live; val g = l.logic; val s by rememberUpdatedState(l.lines); var ch by remember { mutableIntStateOf(0) }; val text = rememberTextMeasurer(); val type = Bench.t.numberSmall.copy(fontSize = 11.sp)
     /** The right edge of the picture; null follows the newest. */ var end by remember { mutableStateOf<Double?>(null) }; var words by remember { mutableStateOf(emptyList<Word>()) }; var said by remember { mutableStateOf(List(Logic.LINES) { "" }) }

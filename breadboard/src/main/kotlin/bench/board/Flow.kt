@@ -65,6 +65,8 @@ class Flow(val tracks: Tracks) {
     fun clamp(p: V3): List<Pair<PinRef, Double>>? { var best = -1; var least = 0.6f; var way = 1.0
         for ((k, q) in paths.withIndex()) for (s in 0 until q.size - 1) { val d = q[s + 1] - q[s]; val l = d.length; if (l < 1e-6f) continue; val t = ((p - q[s]).dot(d) / (l * l)).coerceIn(0f, 1f); val off = (q[s] + d * t - p).length + if (k < mixes.size) 0f else 0.3f; if (off < least - 1e-4f) { least = off; best = k; way = if (d.x > 1e-3f || abs(d.x) <= 1e-3f && d.y > 0) 1.0 else -1.0 } }
         return if (best < 0) null else if (best < mixes.size) mixes[best].let { m -> m.tap.indices.map { tracks.taps[m.tap[it]].first to m.part[it] * way } } else listOf(tracks.through[best - mixes.size].first to way) }
+    /** What flows through one wire from its first end to its second: pins and how much of each one's current. */
+    fun through(id: String): List<Pair<PinRef, Double>>? = ofWire[id]?.let { (k, s) -> mixes[k].let { m -> m.tap.indices.map { tracks.taps[m.tap[it]].first to m.part[it] * s } } }
     /** Current through one wire, from its first end to its second. A wire with branches on it has several; this is the first. */
     fun wire(id: String, amps: FloatArray): Float? = ofWire[id]?.let { (k, s) -> amps.getOrNull(k)?.times(s) }
 }

@@ -8,6 +8,11 @@ fun Project.pinsAt(h: Hole, lib: PartSource): List<PinRef> { val on = touching(h
 val PROBES = linkedMapOf("CH1" to 0xF2C230, "CH2" to 0x35BFE0, "CH3" to 0xE066C0, "CH4" to 0x55C878, "RED" to 0xD8322A, "BLACK" to 0x26282B, /** The ground clip of the oscilloscope. */ "GND" to 0x9AA3A8, /** The clips of the logic analyser. */ "D0" to 0x9B6B43, "D1" to 0xE0524A, "D2" to 0xF08A32, "D3" to 0xF2C230, "D4" to 0x55B95B, "D5" to 0x4A90E2, "D6" to 0x9B72D8, "D7" to 0xB9BDC2)
 fun Project.probe(id: String) = breadboard.probes.firstOrNull { it.id == id }
 fun Project.probe(id: String, at: Hole?) = copy(breadboard = breadboard.copy(probes = breadboard.probes.filter { it.id != id } + listOfNotNull(at?.let { Probe(id, it) })))
+/** A current clamp at a hole goes around the leg or the wire that is plugged in there, or in the nearest hole on the same metal. Positive runs into the part, or away along the wire. Says what it is around, and which pins' currents add up to it. */
+fun Project.clamp(h: Hole, flow: Flow, lib: PartSource): Pair<String, List<Pair<PinRef, Double>>>? { val bench = Bench(breadboard); val strip = bench.strip(h); fun off(x: Hole) = if (x == h) 0 else if (strip == null || bench.strip(x) != strip) null else 1 + kotlin.math.abs(x.col - h.col) * 10 + kotlin.math.abs(x.row[0] - h.row[0])
+    val legs = breadboard.parts.flatMap { b -> val p = circuit.parts[b.part]; val pads = p?.let { lib.of(circuit, it)?.physical(it)?.pads }.orEmpty(); b.leads.mapNotNull { (pad, x) -> val t = pads[pad]; val d = off(x); if (t == null || d == null) null else d to { PinRef(b.part, t).let { "into ${said(it, lib)}" to listOf(it to 1.0) } } } }
+    val wires = breadboard.jumpers.flatMap { j -> listOf(Triple(j.a, j.b, 1.0), Triple(j.b, j.a, -1.0)).mapNotNull { (x, y, s) -> off(x)?.let { d -> d to { "along the wire to ${said(y)}" to flow.through(j.id).orEmpty().map { (p, k) -> p to k * s } } } } }
+    return (legs + wires).minByOrNull { it.first }?.second?.invoke() }
 
 /** The same on the drawing: every pin joined to a point of the main sheet. */
 fun Project.pinsAt(at: Pt, lib: PartSource): List<PinRef> { val (nets, where) = netMap(circuit, schematic, lib); val on = where[Sheet.ROOT].orEmpty(); val id = on[at] ?: schematic.wires.firstOrNull { it.sheet == Sheet.ROOT && it.contains(at) }?.let { on[it.a] }

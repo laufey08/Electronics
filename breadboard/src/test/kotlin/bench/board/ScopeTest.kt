@@ -1,4 +1,5 @@
 package bench.board
+import bench.sim.*
 import kotlin.math.*
 import kotlin.random.Random
 import kotlin.test.*
@@ -31,4 +32,26 @@ class ScopeTest {
 
     @Test fun `a new run starts a new recording`() { val s = Scope(); fill(s, 0.05, listOf(sine)); s.add(0.0) { 0f }; assertEquals(0.0, s.last) }
     @Test fun `tally weighs steps by their length`() { val t = Tally(); t.add(0.0, 0.0); t.add(3.0, 1.0); t.add(4.0, 5.0); assertEquals(2.0, t.mean); assertEquals(sqrt(3.0), t.ripple, 1e-9) }
+
+    // ---- What a bench instrument tells about a wave ----
+    private fun pulse(t: Double): Double { val x = (t * 1000).mod(1.0); return if (x < 0.05) x / 0.05 * 4 else if (x < 0.3) 4.0 else if (x < 0.4) 4 - (x - 0.3) / 0.1 * 4 else 0.0 } // 1 kHz, up in 50 µs, down in 100 µs
+    @Test fun `every number of a pulse agrees with its drawing`() { val s = Scope(); fill(s, 0.05, listOf(::pulse), 1e-6); val m = Scope.measure(s.sweep(ScopeSet(level = 2.0))!!, 0)!!; fun say(g: Gauge, x: Double, by: Double) = assertEquals(x, g.of(m), by, g.name)
+        say(Gauge.FREQUENCY, 1000.0, 0.5); say(Gauge.PERIOD, 1e-3, 1e-6); say(Gauge.PP, 4.0, 1e-3); say(Gauge.TOP, 4.0, 0.03); say(Gauge.BASE, 0.0, 0.03); say(Gauge.RISE, 40e-6, 1e-6); say(Gauge.FALL, 80e-6, 2e-6)
+        say(Gauge.PLUS, 0.325e-3, 1e-6); say(Gauge.MINUS, 0.675e-3, 1e-6); say(Gauge.DUTY, 32.5, 0.1); say(Gauge.MEAN, 1.3, 0.01); say(Gauge.RMS, 4 * sqrt(0.25 + 0.05 / 3 + 0.1 / 3), 0.01); say(Gauge.OVER, 0.0, 0.8); say(Gauge.AREA, 1.3 * 0.01, 1e-4)
+        assertEquals("Vpp", Gauge.PP.name("V")); assertEquals("Ipp", Gauge.PP.name("A")); assertEquals("32.5 %", Gauge.DUTY.say(m, "V")); assertEquals("—", Gauge.RISE.say(Measured(5.0, 5.0, 5.0, 5.0, Double.NaN), "V")) }
+    @Test fun `ringing counts as overshoot, not as the top`() { val s = Scope(); fill(s, 0.05, listOf({ t -> val x = (t * 100).mod(1.0) / 100; if (x < 5e-3) 5 * (1 - exp(-x / 2e-4) * cos(2 * PI * 5000 * x)) else 5 * exp(-(x - 5e-3) / 2e-4) * cos(2 * PI * 5000 * (x - 5e-3)) }), 1e-6); val m = Scope.measure(s.sweep(ScopeSet(time = 2e-3, level = 2.5))!!, 0)!!
+        assertEquals(5.0, m.top, 0.05); assertEquals(0.0, m.base, 0.05); assertEquals(5 * (1 + exp(-1e-4 / 2e-4)), m.high, 0.1); assertEquals(100.0, m.hertz, 0.1) }
+    @Test fun `one channel tells how much later another comes`() { val s = Scope(); fill(s, 0.05, listOf({ t -> sin(2 * PI * 500 * t) }, { t -> sin(2 * PI * 500 * t - PI / 3) }), 2e-6); val c = s.sweep(ScopeSet())!!; val (d, deg) = Scope.measure(c, 0)!!.lag(Scope.measure(c, 1)!!)!!; assertEquals(1 / 500.0 / 6, d, 2e-6); assertEquals(60.0, deg, 0.4) }
+    @Test fun `formulas are traces like the others`() { val s = Scope(); fill(s, 0.05, listOf({ t -> 3 * sin(2 * PI * 500 * t) }, { 1.0 }, { t -> 0.002 * sin(2 * PI * 500 * t) }), 2e-6)
+        val set = ScopeSet(channels = List(4) { Channel(amps = it == 2, on = it != 1) } + listOf("CH1-CH2", "CH1*CH3", "ch1/ch3", "integ(CH1)", "CH1+CH4").map { Channel(math = it) }); val c = s.sweep(set)!!; fun m(i: Int) = Scope.measure(c, 4 + i)!!
+        assertNull(c.v[1], "a hidden channel still counts in a formula"); assertEquals(-1.0, m(0).mean, 0.01); assertEquals(6.0, m(0).swing, 0.01); assertEquals(3 * 0.002 / 2, m(1).mean, 1e-5); assertEquals(1000.0, m(1).hertz, 1.0); assertEquals(3 / (PI * 500), m(3).swing, 1e-5); assertTrue("CH4" in c.wrong.getValue(8)); assertNull(c.v[8])
+        assertEquals(listOf("V", "V", "A", "V", "V", "W", "Ω", "Vs", "V"), set.channels.indices.map(set::unit)); assertEquals("M2", set.name(5)); assertNull(Scope.check("lp(CH1-CH2, 1k)")); assertNotNull(Scope.check("CH1-")); assertNotNull(Scope.check("CH7")) }
+    @Test fun `filters let through what they should`() { val s = Scope(); fill(s, 0.1, listOf({ t -> 2 + sin(2 * PI * 1000 * t) }), 1e-6); val c = s.sweep(ScopeSet(time = 5e-3, level = 2.0, channels = List(4) { Channel() } + Channel(math = "lp(CH1,1k)") + Channel(math = "hp(CH1,1k)")))!!
+        assertEquals(2 / sqrt(2.0), Scope.measure(c, 4)!!.swing, 0.4); assertEquals(0.0, Scope.measure(c, 5)!!.mean, 0.05) }
+    @Test fun `a pulse is caught by how long it lasts`() { val s = Scope(); fill(s, 0.05, listOf({ t -> if (t in 0.02..0.0201 || (t * 100).mod(1.0) in 0.3..0.7) 5.0 else 0.0 }), 2e-6)
+        val short = s.sweep(ScopeSet(level = 2.5, edge = Edge.RISING, pulse = Pulse.SHORTER, than = 1e-3))!!; assertTrue(short.triggered); assertEquals(0.0201, short.zero, 1e-5); val long = s.sweep(ScopeSet(level = 2.5, pulse = Pulse.LONGER, than = 1e-3, sweep = Repeat.NORMAL))!!; assertEquals(0.7, (long.zero * 100).mod(1.0), 0.01)
+        assertTrue(s.sweep(ScopeSet(level = 2.5, edge = Edge.BOTH))!!.triggered) }
+    @Test fun `held means nothing is overwritten, and the time scale can still change`() { val s = Scope(1000); fill(s, 0.01, listOf(sine)); val a = s.sweep(ScopeSet(time = 1e-4, level = 2.0))!!; s.hold(); fill(s, 1.0, listOf({ 0.0 })); val b = s.sweep(ScopeSet(time = 5e-4, level = 2.0))!!; assertEquals(a.zero, b.zero); assertTrue(b.t.size > a.t.size * 3); assertEquals(6.0, Scope.measure(b, 0)!!.swing, 0.05); s.arm(); s.add(2.0) { 0f }; assertEquals(2.0, s.last) }
+    @Test fun `the spectrum finds the tones and their size`() { val s = Scope(); fill(s, 0.2, listOf({ t -> 1 + 2 * sin(2 * PI * 1010 * t) + 0.5 * sin(2 * PI * 3030 * t) }), 5e-6); val c = s.sweep(ScopeSet(time = 5e-3, level = 1.0))!!; for (w in Fourier.Window.entries - Fourier.Window.RECTANGULAR) { val t = Scope.tones(Scope.spectrum(c, 0, w)!!, w)
+        assertEquals(2, t.count { it.second > 0.05 }, "$t"); assertEquals(1010.0, t[0].first, 1.0); assertEquals(2.0, t[0].second, 0.06); assertEquals(3030.0, t[1].first, 1.0); assertEquals(0.5, t[1].second, 0.02) } }
 }
