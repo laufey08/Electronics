@@ -44,7 +44,7 @@ internal class Linker(private val front: Front, private val target: Target, priv
         fun emit(r: Routine) { Registers.assign(r); code += r.label to Emitter(chip, r) { id(it) }.write() }
         ask(front.named("main")); front.functions.filter { it.interrupt >= 0 && it.needs == null }.forEach { ask(it) }
         // Objects and interrupts of the library that nobody uses cost nothing.
-        val unused = front.startup.filter { (v, _) -> v != null && front.quietly(v.pos) }.toMutableList(); val own = front.startup.filter { it !in unused }.toMutableList(); val extra = front.functions.filter { it.interrupt >= 0 && it.needs != null }.toMutableList()
+        val unused = front.startup.filter { (v, _) -> v != null && front.quietly(v.pos) }.toMutableList(); val own = front.startup.filter { it !in unused }.toMutableList(); own.forEach { (v, _) -> v?.used = true }; val extra = front.functions.filter { it.interrupt >= 0 && it.needs != null }.toMutableList()
         fun wanted(n: String): Boolean = when (val x = front.root.names[n]) { is Var -> x.used; is List<*> -> x.any { (it as Fn).label in done }; else -> false }
         for (v in front.globals.toList()) v.data?.refs?.forEach { (_, s, _) -> if (s.startsWith("()")) front.functions.firstOrNull { it.label == s.drop(2) }?.let { ask(it) } }
         var init = false; val tables = LinkedHashSet<Cls>()

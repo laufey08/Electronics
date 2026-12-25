@@ -1060,3 +1060,37 @@ brne .xo1
 pop r29
 pop r28
 ret
+; Bits for WS2812B lights at 16 MHz, 20 cycles each: high for 5 cycles is 0, for 13 is 1.
+#__pixels
+movw r26, r24
+movw r30, r22
+ld r25, X
+mov r24, r25
+or r24, r18
+com r18
+and r25, r18
+.px0:
+ld r19, Z+
+ldi r18, 8
+.px1:
+st X, r24
+nop
+nop
+sbrs r19, 7
+st X, r25
+add r19, r19
+nop
+nop
+nop
+nop
+nop
+nop
+st X, r25
+nop
+nop
+dec r18
+brne .px1
+subi r20, 1
+sbci r21, 0
+brne .px0
+ret

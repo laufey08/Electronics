@@ -10,12 +10,26 @@ class ChipOutput(val ref: String, val said: String, val remarks: List<String>)
 
 /** Microcontrollers in the deck. Their lines begin with *! and are read by us, not by ngspice, for which they are comments. */
 object Chips {
-    const val CHIP = "*!chip "; const val FLASH = "*!flash "; const val KEEP = "*!keep"; private const val MARK = "*!"
+    const val CHIP = "*!chip "; const val FLASH = "*!flash "; const val KEEP = "*!keep"; /** Any other digital part, and what is set on it. */ const val PART = "*!part "; const val SET = "*!set "; const val PULL = "*!pull "; private const val MARK = "*!"
     /** Marks the node of a pin that takes no part in the calculation: the chip itself says what voltage it has. */
     const val LOOSE = "~"
-    /** A board has many pins, and most are not used. Without them a live run is much faster. [watched] are pins that a probe touches; an edge there must be seen exactly. */
-    fun loose(p: Project, lib: PartSource, watched: Set<PinRef>): Set<PinRef> { val joined = p.circuit.nets.values.filter { it.pins.size > 1 }.flatMapTo(HashSet()) { it.pins }
-        return p.circuit.parts.values.filter { it.sheet == Sheet.ROOT }.flatMap { x -> lib.of(p.circuit, x)?.let { inside(it) }?.pins?.filterKeys { it[0] != 'Z' }?.values.orEmpty().map { PinRef(x.id, TerminalId(it)) } }.filterTo(HashSet()) { it !in joined && it !in watched && !it.terminal.v.contains("RESET") && it.terminal.v != "AREF" } }
+    /** What takes no part in the calculation of a live run: wires that join nothing but digital pins, and pins that are not used at all. Without them a run is much faster. */
+    class Free(val pins: Set<PinRef>, /** Lines about resistors that pull such a wire up. */ val lines: List<String>)
+    /** [watched] are pins that a probe touches; there every edge must be seen exactly as it is, so their wires stay in the circuit. */
+    fun loose(p: Project, lib: PartSource, watched: Set<PinRef>): Free {
+        val root = p.circuit.parts.values.filter { it.sheet == Sheet.ROOT && it.model == null }.associateBy { it.id }; val digital = root.values.associate { x -> x.id to (lib.of(p.circuit, x)?.let(::digital) ?: Digital.NONE) }
+        fun free(r: PinRef) = r !in watched && r.terminal.v in digital[r.part]?.pins.orEmpty()
+        val nets = p.circuit.nets.values.filter { it.sheet == Sheet.ROOT }; val joined = nets.filter { it.pins.size > 1 }; val netOf = nets.flatMap { n -> n.pins.map { it to n } }.toMap(); val lines = ArrayList<String>()
+        val supplies = joined.filter { n -> n.pins.any { it.terminal.v in digital[it.part]?.supply.orEmpty() } }.toSet()
+        val out = digital.flatMapTo(HashSet()) { (id, d) -> d.pins.map { PinRef(id, TerminalId(it)) } }.apply { removeAll(joined.flatMapTo(HashSet()) { it.pins }); removeAll(watched) }
+        for (n in joined) { if (n in supplies || Names.node(n.name) == "0") continue; val pulls = ArrayList<Pair<Part, Net>>()
+            if (n.pins.all { r -> free(r) || root[r.part]?.takeIf { it.definition.v == "resistor" && r !in watched }?.let { x -> val far = netOf[PinRef(r.part, TerminalId(if (r.terminal.v == "1") "2" else "1"))]; if (far != null && far != n && (far in supplies || Names.node(far.name) == "0")) { pulls += x to far; true } else false } == true } && n.pins.count(::free) > 0) {
+                out += n.pins.filter(::free); for ((x, far) in pulls) lines += "$PULL${Names.node(n.name)} ${Names.node(far.name)} ${Units.parse(x.values["value"] ?: "10k")?.value ?: 10e3}" } }
+        return Free(out, lines) }
+    /** The pins of a part that only know high and low, and its supply pins. */
+    private class Digital(val pins: Set<String>, val supply: Set<String>) { companion object { val NONE = Digital(emptySet(), emptySet()) } }
+    private fun digital(d: PartDefinition): Digital { val l = d.spice?.lines?.firstOrNull { it.startsWith(CHIP) || it.startsWith(PART) } ?: return Digital.NONE; val w = l.split(' ').filter { '=' in it }.map { it.substringBefore('=') to it.substringAfter('=') }.filter { it.second.startsWith("<") }.map { it.first to it.second.trim('<', '>') }
+        return Digital(w.filter { (k, v) -> k[0] in 'A'..'Y' && "RESET" !in v && v != "AREF" }.mapTo(HashSet()) { it.second }, w.filter { it.first == "vcc" || it.first == "gnd" }.mapTo(HashSet()) { it.second }) }
 
     /** The line `*!chip ref chip hertz name=node…`, see world.h for the names. */
     class Use(val ref: String, val chip: Chip, val hz: Double, val spec: String, private val nodes: Map<String, String>) {
@@ -24,6 +38,10 @@ object Chips {
         val pins get() = nodes.filterKeys { it.length == 2 && it[0] in 'A'..'Y' }
         companion object { fun of(line: String): Use { val w = line.removePrefix(CHIP).trim().split(' ', limit = 4); return Use(w[0], Chip.of(w[1]), w[2].toDouble(), w[3], w[3].split(' ').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }) } }
     }
+    /** The line `*!part ref kind name=node…`: a display, a sensor. Pins in capitals are digital. */
+    class Other(line: String) { private val w = line.removePrefix(PART).trim().split(' '); val ref = w[0]; val kind = w[1]; val spec = w.drop(2).joinToString(" "); private val nodes = w.drop(2).filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
+        val vcc get() = nodes["vcc"]; val gnd get() = nodes.getValue("gnd"); /** Where its outputs get their high level. */ val top get() = nodes["plus"] ?: nodes["vcc"] ?: gnd
+        val pins get() = nodes.filterKeys { it[0] in 'A'..'Z' }; /** Resistors on the part itself: pins and ohms. */ val pulls get() = nodes["pull"]?.let { p -> p.substringBefore(':').split(',').map { it to p.substringAfter(':') } }.orEmpty() }
     /** The chip inside a library part, with the names of the part's own pins in place of nodes: B5 to D13. */
     class Inside(val chip: Chip, val pins: Map<String, String>)
     fun inside(d: PartDefinition): Inside? { val l = d.spice?.lines?.firstOrNull { it.startsWith(CHIP) } ?: return null; val w = l.removePrefix(CHIP).split(' '); return Inside(Chip.of(w[1]), w.drop(3).filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=').trim('<', '>') }) }
@@ -38,11 +56,12 @@ object Chips {
         val own = lines.filter(::mine); NativeSpice.chipsClear(own.any { it == KEEP }); if (own.isEmpty()) return
         val flash = own.filter { it.startsWith(FLASH) }.associate { l -> l.removePrefix(FLASH).split(' ', limit = 2).let { it[0] to bytes(it[1]) } }
         for (l in own) if (l.startsWith(CHIP)) { val c = Use.of(l); NativeSpice.chip(c.ref, Chip.text(c.chip.id), c.hz, c.spec, flash[c.ref] ?: ByteArray(0)) }
-        own.filter { it.startsWith("${MARK}breaks ") }.forEach(::order)
+        for (l in own) if (l.startsWith(PULL)) l.removePrefix(PULL).split(' ').let { NativeSpice.pull(it[0], it[1], it[2].toDouble()) } else if (l.startsWith(PART)) { val c = Other(l); NativeSpice.part(c.ref, c.kind, c.spec) }
+        own.filter { it.startsWith("${MARK}breaks ") || it.startsWith(SET) }.forEach(::order)
     }
     internal fun output(): List<ChipOutput> = generateSequence(0) { it + 1 }.map { NativeSpice.chipSaid(it) }.takeWhile { it != null }.map { b -> val s = String(b!!, Charsets.ISO_8859_1); val (ref, rest) = s.split('\n', limit = 2); ChipOutput(ref, rest.substringAfter('\u0000'), rest.substringBefore('\u0000').lines().filter { it.isNotEmpty() }) }.toList()
     /** An order for one chip while it runs: *!type u1 48690a, *!reset u1, *!go u1. */
-    internal fun order(line: String) { val w = line.removePrefix(MARK).trim().split(' ', limit = 3); NativeSpice.chipOrder(w[1], w[0], bytes(w.getOrElse(2) { "" })) }
+    internal fun order(line: String) { val w = line.removePrefix(MARK).trim().split(' ', limit = 3); NativeSpice.chipOrder(w[1], w[0], if (line.startsWith(SET)) w.getOrElse(2) { "" }.toByteArray() else bytes(w.getOrElse(2) { "" })) }
 
     private fun bytes(hex: String) = ByteArray(hex.length / 2) { hex.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
@@ -67,6 +86,15 @@ class ChipView(memory: ByteBuffer, index: Int) {
     /** What the chip has sent since the last call. [lost] tells that more came than there was room for. */
     fun said(lost: () -> Unit = {}): ByteArray { val n = b.getInt(at); if (n < read) read = 0; if (n - read > SERIAL_SIZE) { lost(); read = n - SERIAL_SIZE }; val r = ByteArray(n - read) { b.get(at + SERIAL + (read + it) % SERIAL_SIZE) }; read = n; return r }
     private fun text(from: Int, size: Int) = ByteArray(size) { b.get(at + from + it) }.let { x -> String(x, 0, x.indexOf(0).let { if (it < 0) size else it }, Charsets.UTF_8) }
-    companion object { const val SIZE = 32768; const val COUNT = 8; private const val PINS = 64; private const val REF = 272; private const val REMARKS = 304; private const val SERIAL = 1024; private const val SERIAL_SIZE = 8192; private const val DATA = 9216; private const val EEPROM = 17920
+    companion object { const val SIZE = 32768; const val ALL = 8 * SIZE + 32 * PartView.SIZE; const val COUNT = 8; private const val PINS = 64; private const val REF = 272; private const val REMARKS = 304; private const val SERIAL = 1024; private const val SERIAL_SIZE = 8192; private const val DATA = 9216; private const val EEPROM = 17920
         fun all(memory: ByteBuffer) = List(COUNT) { ChipView(memory, it) }.filter { it.ref.isNotEmpty() } }
+}
+
+/** What another digital part shows while it runs; PartView in native/chips/world.h. [look] is described at each part's look() in native/chips/gadgets.cpp. */
+class PartView(memory: ByteBuffer, index: Int) {
+    private val b = LiveMemory(memory).b; private val at = b.capacity() - ChipView.ALL + index * SIZE
+    val ref: String get() = text(8, 32); val on get() = b.getInt(at) != 0; val remarks: List<String> get() = text(40, 472).lines().filter { it.isNotEmpty() }
+    val look: ByteArray get() = ByteArray(b.getInt(at + 4).coerceIn(0, 1536)) { b.get(at + 512 + it) }
+    private fun text(from: Int, size: Int) = ByteArray(size) { b.get(at + from + it) }.let { x -> String(x, 0, x.indexOf(0).let { if (it < 0) size else it }, Charsets.UTF_8) }
+    companion object { const val SIZE = 2048; fun all(memory: ByteBuffer) = List(32) { PartView(memory, it) }.filter { it.ref.isNotEmpty() } }
 }

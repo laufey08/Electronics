@@ -1,0 +1,1134 @@
+{
+"parts": [
+{
+"id": "lcd_16x2",
+"name": "Text display 16x2",
+"category": "Displays",
+"group": "Text",
+"prefix": "DS",
+"description": "Two lines of 16 characters (HD44780). Needs a voltage near 0 V on V0 for contrast, and current through A and K for the light behind it",
+"units": [
+{
+"left": "VDD V0 VSS - RS RW E - A K",
+"right": "D0 D1 D2 D3 D4 D5 D6 D7",
+"title": "Text display 16x2"
+}
+],
+"spice": [
+"*!part @ lcd16x2 vcc=<VDD> gnd=<VSS> vo=<V0> RS=<RS> RW=<RW> E=<E> D0=<D0> D1=<D1> D2=<D2> D3=<D3> D4=<D4> D5=<D5> D6=<D6> D7=<D7>",
+"r@v <VDD> <V0> 11k",
+"r@k <A> @_a 100",
+"d@l @_a @_k mled_back",
+"r@s @_k <K> 1"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"LCD-16X2": "VSS VDD V0 RS RW E D0 D1 D2 D3 D4 D5 D6 D7 A K"
+},
+"uses": [
+"backlight"
+],
+"keywords": [
+"hd44780",
+"1602",
+"liquidcrystal"
+],
+"shows": {
+"back": "light @_k <K>"
+}
+},
+{
+"id": "lcd_20x4",
+"name": "Text display 20x4",
+"category": "Displays",
+"group": "Text",
+"prefix": "DS",
+"description": "Four lines of 20 characters (HD44780)",
+"units": [
+{
+"left": "VDD V0 VSS - RS RW E - A K",
+"right": "D0 D1 D2 D3 D4 D5 D6 D7",
+"title": "Text display 20x4"
+}
+],
+"spice": [
+"*!part @ lcd20x4 vcc=<VDD> gnd=<VSS> vo=<V0> RS=<RS> RW=<RW> E=<E> D0=<D0> D1=<D1> D2=<D2> D3=<D3> D4=<D4> D5=<D5> D6=<D6> D7=<D7>",
+"r@v <VDD> <V0> 11k",
+"r@k <A> @_a 100",
+"d@l @_a @_k mled_back",
+"r@s @_k <K> 1"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"LCD-20X4": "VSS VDD V0 RS RW E D0 D1 D2 D3 D4 D5 D6 D7 A K"
+},
+"uses": [
+"backlight"
+],
+"keywords": [
+"hd44780",
+"2004",
+"liquidcrystal"
+],
+"shows": {
+"back": "light @_k <K>"
+}
+},
+{
+"id": "lcd_16x2_i2c",
+"name": "Text display 16x2 on I2C",
+"category": "Displays",
+"group": "Text",
+"prefix": "DS",
+"description": "The same display with a PCF8574 board on its back, so that two wires are enough",
+"fields": [
+{
+"key": "address",
+"label": "I2C address",
+"default": "0x27",
+"choices": [
+"0x20",
+"0x21",
+"0x22",
+"0x23",
+"0x24",
+"0x25",
+"0x26",
+"0x27",
+"0x38",
+"0x39",
+"0x3A",
+"0x3B",
+"0x3C",
+"0x3D",
+"0x3E",
+"0x3F"
+]
+},
+{
+"key": "contrast",
+"label": "Contrast screw",
+"default": "0.9",
+"unit": "",
+"dial": "0 1 0.01"
+}
+],
+"units": [
+{
+"left": "GND VCC",
+"right": "SDA SCL",
+"title": "Text display 16x2 on I2C"
+}
+],
+"spice": [
+"*!part @ lcd16x2i2c vcc=<VCC> gnd=<GND> SDA=<SDA> SCL=<SCL> pull=SDA,SCL:4700",
+"*!set @ address {address}",
+"*!set @ contrast {contrast}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"LCD-16X2-I2C": "GND VCC SDA SCL"
+},
+"keywords": [
+"1602",
+"2004",
+"pcf8574",
+"backpack",
+"liquidcrystal_i2c"
+]
+},
+{
+"id": "lcd_20x4_i2c",
+"name": "Text display 20x4 on I2C",
+"category": "Displays",
+"group": "Text",
+"prefix": "DS",
+"description": "The same display with a PCF8574 board on its back, so that two wires are enough",
+"fields": [
+{
+"key": "address",
+"label": "I2C address",
+"default": "0x27",
+"choices": [
+"0x20",
+"0x21",
+"0x22",
+"0x23",
+"0x24",
+"0x25",
+"0x26",
+"0x27",
+"0x38",
+"0x39",
+"0x3A",
+"0x3B",
+"0x3C",
+"0x3D",
+"0x3E",
+"0x3F"
+]
+},
+{
+"key": "contrast",
+"label": "Contrast screw",
+"default": "0.9",
+"unit": "",
+"dial": "0 1 0.01"
+}
+],
+"units": [
+{
+"left": "GND VCC",
+"right": "SDA SCL",
+"title": "Text display 20x4 on I2C"
+}
+],
+"spice": [
+"*!part @ lcd20x4i2c vcc=<VCC> gnd=<GND> SDA=<SDA> SCL=<SCL> pull=SDA,SCL:4700",
+"*!set @ address {address}",
+"*!set @ contrast {contrast}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"LCD-20X4-I2C": "GND VCC SDA SCL"
+},
+"keywords": [
+"1602",
+"2004",
+"pcf8574",
+"backpack",
+"liquidcrystal_i2c"
+]
+},
+{
+"id": "oled_ssd1306",
+"name": "OLED display 128x64",
+"category": "Displays",
+"group": "Dots",
+"prefix": "DS",
+"description": "0.96 inch display with 128 x 64 dots that shine by themselves (SSD1306) on I2C",
+"fields": [
+{
+"key": "address",
+"label": "I2C address",
+"default": "0x3C",
+"choices": [
+"0x3C",
+"0x3D"
+]
+}
+],
+"units": [
+{
+"left": "GND VCC",
+"right": "SCL SDA",
+"title": "OLED display 128x64"
+}
+],
+"spice": [
+"*!part @ ssd1306 vcc=<VCC> gnd=<GND> SDA=<SDA> SCL=<SCL> pull=SDA,SCL:4700",
+"*!set @ address {address}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"OLED-096": "GND VCC SCL SDA"
+},
+"keywords": [
+"ssd1306",
+"adafruit_ssd1306",
+"screen"
+]
+},
+{
+"id": "max7219_matrix",
+"name": "LED matrix 8x8 with MAX7219",
+"category": "Displays",
+"group": "Dots",
+"prefix": "DS",
+"description": "64 LEDs and the chip that lights them, on three wires. DOUT goes to DIN of the next one",
+"units": [
+{
+"left": "VCC GND DIN CS CLK",
+"right": "DOUT",
+"title": "LED matrix 8x8 with MAX7219"
+}
+],
+"spice": [
+"*!part @ max7219 vcc=<VCC> gnd=<GND> DIN=<DIN> CS=<CS> CLK=<CLK> DOUT=<DOUT>"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"MATRIX-7219": "VCC GND DIN CS CLK DOUT"
+},
+"keywords": [
+"ledcontrol",
+"dot"
+]
+},
+{
+"id": "max7219_matrix4",
+"name": "LED matrix 32x8 with MAX7219",
+"category": "Displays",
+"group": "Dots",
+"prefix": "DS",
+"description": "Four of them in a row on one board",
+"units": [
+{
+"left": "VCC GND DIN CS CLK",
+"right": "DOUT",
+"title": "LED matrix 32x8 with MAX7219"
+}
+],
+"spice": [
+"*!part @ max7219x4 vcc=<VCC> gnd=<GND> DIN=<DIN> CS=<CS> CLK=<CLK> DOUT=<DOUT>"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"MATRIX-7219X4": "VCC GND DIN CS CLK DOUT"
+},
+"keywords": [
+"ledcontrol",
+"dot",
+"4 in 1"
+]
+},
+{
+"id": "max7219_digits",
+"name": "8-digit display with MAX7219",
+"category": "Displays",
+"group": "7-segment",
+"prefix": "DS",
+"description": "Eight 7-segment digits and the chip that lights them, on three wires",
+"units": [
+{
+"left": "VCC GND DIN CS CLK",
+"right": "DOUT",
+"title": "8-digit display with MAX7219"
+}
+],
+"spice": [
+"*!part @ max7219 vcc=<VCC> gnd=<GND> DIN=<DIN> CS=<CS> CLK=<CLK> DOUT=<DOUT>"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"DIGITS-7219": "VCC GND DIN CS CLK DOUT"
+},
+"keywords": [
+"ledcontrol"
+]
+},
+{
+"id": "tm1637_clock",
+"name": "4-digit clock display (TM1637)",
+"category": "Displays",
+"group": "7-segment",
+"prefix": "DS",
+"description": "Four digits with a colon, on two wires",
+"units": [
+{
+"left": "CLK DIO",
+"right": "VCC GND",
+"title": "4-digit clock display (TM1637)"
+}
+],
+"spice": [
+"*!part @ tm1637 vcc=<VCC> gnd=<GND> DIO=<DIO> CLK=<CLK> pull=DIO,CLK:10000"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"CLOCK-1637": "CLK DIO VCC GND"
+},
+"keywords": [
+"tm1637display"
+]
+},
+{
+"id": "ws2812_stick",
+"name": "8 coloured lights WS2812B",
+"category": "Displays",
+"group": "Coloured lights",
+"prefix": "DS",
+"description": "A bar of eight lights, all on one wire",
+"units": [
+{
+"left": "5V GND DIN",
+"right": "DOUT",
+"title": "8 coloured lights WS2812B"
+}
+],
+"spice": [
+"*!part @ ws2812x8 vcc=<5V> gnd=<GND> DIN=<DIN> DOUT=<DOUT>"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"WS2812-8": "DIN 5V GND DOUT"
+},
+"keywords": [
+"neopixel",
+"adafruit_neopixel",
+"rgb",
+"ws2812"
+]
+},
+{
+"id": "ws2812_ring",
+"name": "Ring of 16 lights WS2812B",
+"category": "Displays",
+"group": "Coloured lights",
+"prefix": "DS",
+"description": "A ring of sixteen lights, all on one wire",
+"units": [
+{
+"left": "5V GND DIN",
+"right": "DOUT",
+"title": "Ring of 16 lights WS2812B"
+}
+],
+"spice": [
+"*!part @ ws2812x16 vcc=<5V> gnd=<GND> DIN=<DIN> DOUT=<DOUT>"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"WS2812-R16": "DIN 5V GND DOUT"
+},
+"keywords": [
+"neopixel",
+"adafruit_neopixel",
+"rgb",
+"ws2812"
+]
+},
+{
+"id": "ws2812_matrix",
+"name": "64 coloured lights WS2812B",
+"category": "Displays",
+"group": "Coloured lights",
+"prefix": "DS",
+"description": "8 x 8 lights, all on one wire. All white at full brightness they take more than 2 A",
+"units": [
+{
+"left": "5V GND DIN",
+"right": "DOUT",
+"title": "64 coloured lights WS2812B"
+}
+],
+"spice": [
+"*!part @ ws2812x64 vcc=<5V> gnd=<GND> DIN=<DIN> DOUT=<DOUT>"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"WS2812-64": "DIN 5V GND DOUT"
+},
+"keywords": [
+"neopixel",
+"adafruit_neopixel",
+"rgb",
+"ws2812"
+]
+},
+{
+"id": "servo_sg90",
+"name": "Servo SG90",
+"category": "Lamps and motors",
+"group": "Servos and steppers",
+"prefix": "M",
+"description": "Turns to an angle from 0 to 180 degrees. The length of a pulse every 20 ms says which: 0.54 ms is 0, 2.4 ms is 180",
+"units": [
+{
+"left": "SIG VCC GND",
+"right": "",
+"title": "Servo SG90"
+}
+],
+"spice": [
+"*!part @ servo vcc=<VCC> gnd=<GND> SIG=<SIG>"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"SERVO-SG90": "SIG VCC GND"
+},
+"keywords": [
+"servo",
+"rc"
+]
+},
+{
+"id": "encoder_module",
+"name": "Rotary encoder KY-040",
+"category": "Switches",
+"group": "Knobs",
+"prefix": "SW",
+"description": "A knob without end. A and B (CLK and DT) switch one after the other, 20 clicks a turn, and it can be pressed. With 10 kΩ to + on the board",
+"fields": [
+{
+"key": "position",
+"label": "Clicks",
+"default": "0",
+"unit": "",
+"dial": "-60 60 1"
+},
+{
+"key": "state",
+"label": "Button",
+"default": "Released",
+"choices": [
+"Released",
+"Pressed"
+]
+}
+],
+"units": [
+{
+"left": "CLK DT SW",
+"right": "+ GND",
+"title": "Rotary encoder KY-040"
+}
+],
+"spice": [
+"*!part @ encoder gnd=<GND> plus=<+> A=<CLK> B=<DT> pull=A,B:10000",
+"*!set @ position {position}",
+"r@s <SW> <GND> {=if(state, 0.05, 1e9)}",
+"r@w <SW> <+> 10k"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"KY-040": "GND + SW DT CLK"
+},
+"keywords": [
+"knob",
+"quadrature"
+]
+},
+{
+"id": "dht11",
+"name": "DHT11",
+"category": "Sensors",
+"group": "Temperature and humidity",
+"prefix": "U",
+"description": "Temperature (0 to 50 °C) and humidity (20 to 90 %) on one wire, whole numbers, once a second. The pull-up resistor is on the board",
+"fields": [
+{
+"key": "temperature",
+"label": "Temperature",
+"default": "25",
+"unit": "°C",
+"dial": "0 50 1"
+},
+{
+"key": "humidity",
+"label": "Humidity",
+"default": "50",
+"unit": "%",
+"dial": "20 90 1"
+}
+],
+"units": [
+{
+"left": "VCC GND",
+"right": "DATA",
+"title": "DHT11"
+}
+],
+"spice": [
+"*!part @ dht11 vcc=<VCC> gnd=<GND> DATA=<DATA> pull=DATA:10000",
+"*!set @ temperature {temperature}",
+"*!set @ humidity {humidity}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"DHT-11": "VCC DATA NC GND"
+},
+"keywords": [
+"dht"
+]
+},
+{
+"id": "dht22",
+"name": "DHT22",
+"category": "Sensors",
+"group": "Temperature and humidity",
+"prefix": "U",
+"description": "Temperature (-40 to 80 °C) and humidity on one wire, in tenths, every two seconds. The pull-up resistor is on the board",
+"fields": [
+{
+"key": "temperature",
+"label": "Temperature",
+"default": "25",
+"unit": "°C",
+"dial": "-40 80 0.5"
+},
+{
+"key": "humidity",
+"label": "Humidity",
+"default": "50",
+"unit": "%",
+"dial": "0 100 1"
+}
+],
+"units": [
+{
+"left": "VCC GND",
+"right": "DATA",
+"title": "DHT22"
+}
+],
+"spice": [
+"*!part @ dht22 vcc=<VCC> gnd=<GND> DATA=<DATA> pull=DATA:10000",
+"*!set @ temperature {temperature}",
+"*!set @ humidity {humidity}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"DHT-22": "VCC DATA NC GND"
+},
+"keywords": [
+"dht",
+"am2302"
+]
+},
+{
+"id": "ds18b20",
+"name": "DS18B20",
+"category": "Sensors",
+"group": "Temperature and humidity",
+"prefix": "U",
+"description": "Thermometer on one wire; many can share it, each with its own number. Needs 4.7 kΩ from DQ to the supply",
+"fields": [
+{
+"key": "temperature",
+"label": "Temperature",
+"default": "25",
+"unit": "°C",
+"dial": "-55 125 0.5"
+}
+],
+"units": [
+{
+"left": "VDD GND",
+"right": "DQ",
+"title": "DS18B20"
+}
+],
+"spice": [
+"*!part @ ds18b20 vcc=<VDD> gnd=<GND> DQ=<DQ>",
+"*!set @ temperature {temperature}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"TO-92": "GND DQ VDD"
+},
+"keywords": [
+"onewire",
+"dallastemperature",
+"1-wire"
+]
+},
+{
+"id": "bmp280",
+"name": "BMP280 board",
+"category": "Sensors",
+"group": "Pressure",
+"prefix": "U",
+"description": "Air pressure and temperature on I2C. A 3.3 V part: 5 V on its lines is too much. SDO to 3.3 V changes the address from 0x76 to 0x77",
+"fields": [
+{
+"key": "pressure",
+"label": "Air pressure",
+"default": "1013.25",
+"unit": "hPa",
+"dial": "300 1100 1"
+},
+{
+"key": "temperature",
+"label": "Temperature",
+"default": "25",
+"unit": "°C",
+"dial": "-40 85 0.5"
+}
+],
+"units": [
+{
+"left": "VCC GND",
+"right": "SCL SDA CSB SDO",
+"title": "BMP280 board"
+}
+],
+"spice": [
+"*!part @ bmp280 vcc=<VCC> gnd=<GND> SDA=<SDA> SCL=<SCL> SDO=<SDO> pull=SDA,SCL:10000",
+"r@o <SDO> <GND> 10k",
+"r@c <CSB> <VCC> 10k",
+"*!set @ temperature {temperature}",
+"*!set @ pressure {pressure}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"GY-BMP280": "VCC GND SCL SDA CSB SDO"
+},
+"keywords": [
+"barometer",
+"altitude",
+"adafruit_bmp280"
+]
+},
+{
+"id": "mpu6050",
+"name": "MPU6050 board (GY-521)",
+"category": "Sensors",
+"group": "Motion",
+"prefix": "U",
+"description": "Which way is down (acceleration) and how fast it turns, on I2C. It tilts toward the angles you set. The board makes its own 3.3 V",
+"fields": [
+{
+"key": "roll",
+"label": "Roll",
+"default": "0",
+"unit": "°",
+"dial": "-180 180 1"
+},
+{
+"key": "pitch",
+"label": "Pitch",
+"default": "0",
+"unit": "°",
+"dial": "-90 90 1"
+},
+{
+"key": "spin",
+"label": "Turning about its axis",
+"default": "0",
+"unit": "°/s",
+"dial": "-250 250 1"
+},
+{
+"key": "temperature",
+"label": "Temperature",
+"default": "25",
+"unit": "°C",
+"dial": "-40 125 0.5"
+}
+],
+"units": [
+{
+"left": "VCC GND",
+"right": "SCL SDA XDA XCL AD0 INT",
+"title": "MPU6050 board (GY-521)"
+}
+],
+"spice": [
+"b@r <VCC> @_3 i = min(0.5, min(uramp(3.3 - v(@_3,<GND>)), uramp(v(<VCC>,<GND>) - v(@_3,<GND>))) * 5)",
+"c@r @_3 <GND> 1u ic=0",
+"r@r @_3 <GND> 100k",
+"*!part @ mpu6050 vcc=@_3 gnd=<GND> SDA=<SDA> SCL=<SCL> AD0=<AD0> INT=<INT> pull=SDA,SCL:4700",
+"r@o <AD0> <GND> 4.7k",
+"r@x <XDA> <GND> 1e9",
+"r@y <XCL> <GND> 1e9",
+"*!set @ roll {roll}",
+"*!set @ pitch {pitch}",
+"*!set @ spin {spin}",
+"*!set @ temperature {temperature}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"GY-521": "VCC GND SCL SDA XDA XCL AD0 INT"
+},
+"keywords": [
+"accelerometer",
+"gyroscope",
+"imu",
+"tilt"
+]
+},
+{
+"id": "hc_sr04",
+"name": "HC-SR04",
+"category": "Sensors",
+"group": "Distance",
+"prefix": "U",
+"description": "Distance by sound, 2 to 400 cm. A pulse of 10 µs on TRIG, and ECHO is high for as long as the sound was on its way",
+"fields": [
+{
+"key": "distance",
+"label": "Distance",
+"default": "50",
+"unit": "cm",
+"dial": "2 450 1"
+},
+{
+"key": "air",
+"label": "Air temperature",
+"default": "20",
+"unit": "°C"
+}
+],
+"units": [
+{
+"left": "VCC GND",
+"right": "TRIG ECHO",
+"title": "HC-SR04"
+}
+],
+"spice": [
+"*!part @ hcsr04 vcc=<VCC> gnd=<GND> TRIG=<TRIG> ECHO=<ECHO>",
+"*!set @ distance {distance}",
+"*!set @ air {air}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"HC-SR04": "VCC TRIG ECHO GND"
+},
+"keywords": [
+"ultrasonic",
+"sonar",
+"newping"
+]
+},
+{
+"id": "pir_sr501",
+"name": "Motion sensor HC-SR501",
+"category": "Sensors",
+"group": "Motion",
+"prefix": "U",
+"description": "The output goes to 3.3 V for a while when somebody moves in front of it. Tap it to move. (A real one also needs up to a minute after switching on)",
+"fields": [
+{
+"key": "state",
+"label": "In front of it",
+"default": "Nobody moves",
+"choices": [
+"Nobody moves",
+"Somebody moves"
+]
+},
+{
+"key": "hold",
+"label": "Stays on for",
+"default": "3",
+"unit": "s"
+}
+],
+"units": [
+{
+"left": "VCC GND",
+"right": "OUT",
+"title": "Motion sensor HC-SR501"
+}
+],
+"spice": [
+"b@r <VCC> @_3 i = min(0.5, min(uramp(3.3 - v(@_3,<GND>)), uramp(v(<VCC>,<GND>) - v(@_3,<GND>))) * 5)",
+"c@r @_3 <GND> 1u ic=0",
+"r@r @_3 <GND> 100k",
+"*!part @ pir vcc=<VCC> gnd=<GND> plus=@_3 OUT=<OUT>",
+"*!set @ hold {hold}",
+"*!set @ motion {=state}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"HC-SR501": "VCC OUT GND"
+},
+"keywords": [
+"pir",
+"infrared"
+]
+},
+{
+"id": "hx711",
+"name": "HX711 board",
+"category": "Sensors",
+"group": "Weight",
+"prefix": "U",
+"description": "Amplifier and 24-bit converter for load cells. Join E+, E-, A+ and A- to the cell",
+"fields": [
+{
+"key": "rate",
+"label": "Readings",
+"default": "10 a second",
+"choices": [
+"10 a second",
+"80 a second"
+]
+}
+],
+"units": [
+{
+"left": "E+ E- A- A+ B- B+",
+"right": "GND DT SCK VCC",
+"title": "HX711 board"
+}
+],
+"spice": [
+"b@r <VCC> @_3 i = min(0.5, min(uramp(4.3 - v(@_3,<GND>)), uramp(v(<VCC>,<GND>) - v(@_3,<GND>))) * 5)",
+"c@r @_3 <GND> 1u ic=0",
+"r@r @_3 <GND> 100k",
+"v@e @_3 <E+> 0",
+"r@e <E-> <GND> 0.05",
+"*!part @ hx711 vcc=<VCC> gnd=<GND> a+=<A+> a-=<A-> e+=<E+> SCK=<SCK> DOUT=<DT>",
+"r@a <A+> <GND> 10meg",
+"r@b <A-> <GND> 10meg",
+"r@c <B+> <GND> 1e9",
+"r@d <B-> <GND> 1e9",
+"*!set @ rate {=rate}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"HX711-BOARD": "E+ E- A- A+ B- B+ GND DT SCK VCC"
+},
+"keywords": [
+"load cell",
+"scale"
+]
+},
+{
+"id": "ds3231",
+"name": "Clock DS3231",
+"category": "Modules",
+"group": "Clock",
+"prefix": "U",
+"description": "Clock with a battery and a good crystal, on I2C. Time as 2026-12-24 08:30:00, or now for the tablet's own time. It also knows the temperature",
+"fields": [
+{
+"key": "time",
+"label": "Time at the start",
+"default": "now",
+"unit": "words"
+},
+{
+"key": "temperature",
+"label": "Temperature",
+"default": "25",
+"unit": "°C",
+"dial": "-40 125 0.5"
+}
+],
+"units": [
+{
+"left": "GND VCC SDA SCL",
+"right": "SQW 32K",
+"title": "Clock DS3231"
+}
+],
+"spice": [
+"*!part @ ds3231 vcc=<VCC> gnd=<GND> SDA=<SDA> SCL=<SCL> SQW=<SQW> pull=SDA,SCL,SQW:4700",
+"r@k <32K> <VCC> 4.7k",
+"*!set @ time {time}",
+"*!set @ temperature {temperature}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"DS3231-BOARD": "32K SQW SCL SDA VCC GND"
+},
+"keywords": [
+"rtc",
+"rtclib"
+]
+},
+{
+"id": "ds1307",
+"name": "Clock DS1307",
+"category": "Modules",
+"group": "Clock",
+"prefix": "U",
+"description": "Clock with a battery on I2C. Time as 2026-12-24 08:30:00, or now for the tablet's own time",
+"fields": [
+{
+"key": "time",
+"label": "Time at the start",
+"default": "now",
+"unit": "words"
+}
+],
+"units": [
+{
+"left": "GND VCC SDA SCL",
+"right": "SQ",
+"title": "Clock DS1307"
+}
+],
+"spice": [
+"*!part @ ds1307 vcc=<VCC> gnd=<GND> SDA=<SDA> SCL=<SCL> SQW=<SQ> pull=SDA,SCL:4700",
+"*!set @ time {time}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"DS1307-BOARD": "SQ SCL SDA VCC GND"
+},
+"keywords": [
+"rtc",
+"rtclib"
+]
+},
+{
+"id": "hc05",
+"name": "Bluetooth module HC-05",
+"category": "Modules",
+"group": "Radio",
+"prefix": "U",
+"description": "A serial line without wire. What you type as the phone comes out of TXD at 9600 baud; what the circuit sends is shown. The radio itself is not simulated",
+"fields": [
+{
+"key": "phone",
+"label": "The phone sends",
+"default": "",
+"unit": "words"
+},
+{
+"key": "baud",
+"label": "Baud",
+"default": "9600",
+"unit": ""
+}
+],
+"units": [
+{
+"left": "VCC GND",
+"right": "TXD RXD EN STATE",
+"title": "Bluetooth module HC-05"
+}
+],
+"spice": [
+"b@r <VCC> @_3 i = min(0.5, min(uramp(3.3 - v(@_3,<GND>)), uramp(v(<VCC>,<GND>) - v(@_3,<GND>))) * 5)",
+"c@r @_3 <GND> 1u ic=0",
+"r@r @_3 <GND> 100k",
+"*!part @ hc05 vcc=<VCC> gnd=<GND> plus=@_3 RXD=<RXD> TXD=<TXD>",
+"r@e <EN> <GND> 100k",
+"r@s <STATE> @_3 1k",
+"*!set @ baud {baud}",
+"*!set @ phone {phone}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"HC-05": "EN VCC GND TXD RXD STATE"
+},
+"keywords": [
+"bluetooth",
+"serial"
+]
+},
+{
+"id": "nrf24l01",
+"name": "Radio module nRF24L01",
+"category": "Modules",
+"group": "Radio",
+"prefix": "U",
+"description": "Sends packets of up to 32 bytes to others of its kind in the same circuit. Range, noise and loss are not simulated. Its supply is 3.3 V; its inputs bear 5 V",
+"units": [
+{
+"left": "GND VCC CE CSN",
+"right": "SCK MOSI MISO IRQ",
+"title": "Radio module nRF24L01"
+}
+],
+"spice": [
+"*!part @ nrf24 vcc=<VCC> gnd=<GND> CS=<CSN> SCK=<SCK> MOSI=<MOSI> MISO=<MISO> CE=<CE> IRQ=<IRQ>"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"NRF24-MODULE": "GND VCC CE CSN SCK MOSI MISO IRQ"
+},
+"keywords": [
+"rf24",
+"2.4 ghz",
+"wireless"
+]
+},
+{
+"id": "rc522",
+"name": "Card reader RC522",
+"category": "Modules",
+"group": "Radio",
+"prefix": "U",
+"description": "Reads and writes cards held near it, on SPI. Tap it to hold a MIFARE Classic card there. A 3.3 V part. The radio field itself is not simulated",
+"fields": [
+{
+"key": "state",
+"label": "Card",
+"default": "Away",
+"choices": [
+"Away",
+"Held near"
+]
+},
+{
+"key": "card",
+"label": "Number of the card",
+"default": "DE AD BE EF",
+"unit": "hex"
+}
+],
+"units": [
+{
+"left": "3.3V GND RST",
+"right": "SDA SCK MOSI MISO IRQ",
+"title": "Card reader RC522"
+}
+],
+"spice": [
+"*!part @ rc522 vcc=<3.3V> gnd=<GND> CS=<SDA> SCK=<SCK> MOSI=<MOSI> MISO=<MISO> RST=<RST>",
+"r@q <IRQ> <GND> 1e9",
+"*!set @ near {=state}",
+"*!set @ card {card}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"RC522-BOARD": "SDA SCK MOSI MISO IRQ GND RST 3.3V"
+},
+"keywords": [
+"rfid",
+"nfc",
+"mfrc522",
+"mifare"
+]
+},
+{
+"id": "sd_module",
+"name": "SD card module",
+"category": "Modules",
+"group": "Memory",
+"prefix": "U",
+"description": "A card of 32 MB, formatted, on SPI. The board makes 3.3 V and shifts the levels. A file can be on it at the start (\\n in its text begins a new line)",
+"fields": [
+{
+"key": "file",
+"label": "File on the card",
+"default": "",
+"unit": "words"
+},
+{
+"key": "text",
+"label": "What is in it",
+"default": "",
+"unit": "words"
+}
+],
+"units": [
+{
+"left": "GND VCC",
+"right": "MISO MOSI SCK CS",
+"title": "SD card module"
+}
+],
+"spice": [
+"b@r <VCC> @_3 i = min(0.5, min(uramp(3.3 - v(@_3,<GND>)), uramp(v(<VCC>,<GND>) - v(@_3,<GND>))) * 5)",
+"c@r @_3 <GND> 1u ic=0",
+"r@r @_3 <GND> 100k",
+"*!part @ sdcard vcc=@_3 gnd=<GND> CS=<CS> SCK=<SCK> MOSI=<MOSI> MISO=<MISO> bears=5.5",
+"r@c <CS> @_3 10k",
+"*!set @ file {file}",
+"*!set @ text {text}"
+],
+"quality": "FUNCTIONAL",
+"packages": {
+"SD-MODULE": "GND VCC MISO MOSI SCK CS"
+},
+"keywords": [
+"micro sd",
+"storage",
+"fat"
+]
+}
+],
+"subcircuits": {
+"backlight": [
+".model mled_back d(is=1e-20 n=2.6 rs=4)"
+]
+}
+}

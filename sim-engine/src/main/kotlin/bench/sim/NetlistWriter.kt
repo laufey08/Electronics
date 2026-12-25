@@ -105,7 +105,7 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
             if (sub) {
                 val s = circuit.sheets.getValue(SheetId(part.definition.v.removePrefix(Sheet.PREFIX)))
                 out += "x_${Names.element(part.refDes)} ${s.ports.filter { it.isNotEmpty() }.joinToString(" ") { inner.getValue(TerminalId(it)) }} ${sheetName(s)}"
-            } else element(part, def, inner.mapValues { (t, n) -> if (PinRef(part.id, t) in loose) Chips.LOOSE + n else n }, scope, v).forEach { l -> if (l.startsWith(Chips.CHIP)) { if (id == Sheet.ROOT) out += chip(l, part) else problems += "${part.refDes}: a microcontroller can only be simulated on the main sheet" } else out += l }
+            } else element(part, def, inner.mapValues { (t, n) -> if (PinRef(part.id, t) in loose) Chips.LOOSE + n else n }, scope, v).forEach { l -> if (l.startsWith(Chips.CHIP) || l.startsWith(Chips.PART)) { if (id == Sheet.ROOT) out += if (l.startsWith(Chips.PART)) digital(l) else chip(l, part) else problems += "${part.refDes}: ${def.name} can only be simulated on the main sheet" } else out += l }
         }
         return out
     }
@@ -119,6 +119,11 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
         val code = try { f?.let { IntelHex.read(it.hex, c.chip.flash) } } catch (e: IllegalArgumentException) { problems += "${part.refDes}: ${e.message}"; null }
         out += "${Chips.FLASH}$ref ${code?.joinToString("") { "%02x".format(it) }.orEmpty()}"; return out
     }
+
+    /** A display, sensor or module does the same, with the resistors that sit on it. */
+    private fun digital(line: String): List<String> { val c = Chips.Other(line); val out = arrayListOf(line)
+        for ((pin, node) in c.pins) if (!node.startsWith(Chips.LOOSE)) { val n = pin.lowercase(); out += "rh_${c.ref}_$n ${c.top} $node 1e8"; out += "rl_${c.ref}_$n $node ${c.gnd} 1e8"; c.pulls.firstOrNull { it.first == pin }?.let { out += "rp_${c.ref}_$n ${c.top} $node ${it.second}" } }
+        c.vcc?.let { out += "rcc_${c.ref} $it ${c.gnd} 1e8" }; return out }
 
     private fun element(part: Part, def: PartDefinition, node: Map<TerminalId, String>, scope: ParamScope, v: RunVariation): List<String> {
         val ref = Names.element(part.refDes)
@@ -185,7 +190,7 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
         /** Marks a field whose value is SPICE text (a waveform, for example) and not a number. */
         const val TEXT = "text"
         /** Fields that are neither numbers nor waveforms: a table of hex digits, or the name of another part. */
-        val PLAIN = setOf("hex", "part")
+        val PLAIN = setOf("hex", "part", "words")
         private val table = Regex("""\{bits (\w+) (\d+) (\d+)\}""")
         private val power = Regex("""\{power (\w+)\}""")
         private val only = Regex("""^([?!])(?:(\w+)|<([^>]+)>) """)

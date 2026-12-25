@@ -70,11 +70,11 @@ class Show(val kind: String, val plus: String, val minus: String, val scale: Dou
 
 /** What to simulate for a circuit that is plugged together, and how to change it while it runs. [project] is `Project.built`. */
 class LivePlan(val project: Project, private val lib: PartSource, /** Shorter steps than needed (below 1) show more, longer ones run faster. */ private val fineness: Double = 1.0, /** Pins that a probe touches. */ watched: Set<PinRef> = emptySet()) {
-    private val loose = Chips.loose(project, lib, watched)
+    private val free: Chips.Free = Chips.loose(project, lib, watched); private val loose: Set<PinRef> = free.pins
     private val deck = write(project)
     /** No supply on a bench gives endless current. Without a limit of its own it stops at [BENCH_AMPS], so a short circuit is a warning and not a circuit without a solution. */
     private fun limited(p: Project) = p.copy(circuit = p.circuit.copy(parts = p.circuit.parts.mapValues { (_, x) -> if (x.definition.v !in SOURCES || lib.of(p.circuit, x)?.fields?.none { it.key == "limit" } != false || Units.parse(x.values["limit"] ?: "0")?.value != 0.0) x else x.copy(values = x.values + ("limit" to "$BENCH_AMPS")) }))
-    private fun write(q: Project) = limited(q).let { p -> NetlistWriter(p, lib, loose = loose).write(DirectiveParser.parse(p.schematic.directives.map { it.text }.filter { !it.trim().startsWith(".ic", true) })) }
+    private fun write(q: Project): SpiceDeck = limited(q).let { p -> NetlistWriter(p, lib, loose = loose).write(DirectiveParser.parse(p.schematic.directives.map { it.text }.filter { !it.trim().startsWith(".ic", true) })).let { d -> if (free.lines.isEmpty()) d else SpiceDeck(d.lines.take(1) + free.lines + d.lines.drop(1), d.problems, d.notes, d.usesImported) } }
     val problems get() = deck.problems; val notes get() = deck.notes; val lines get() = deck.lines
     private val nets = project.circuit.nets.values.filter { it.sheet == Sheet.ROOT }; private val netOf = nets.flatMap { n -> n.pins.map { it to Names.node(n.name) } }.toMap()
     /** What the running parts show, by part and by name. */
@@ -116,7 +116,7 @@ class LivePlan(val project: Project, private val lib: PartSource, /** Shorter st
         /** The orders that turn a running [old] into [new], or null when the circuit itself changed and a new run is needed. */
         fun change(old: LivePlan, new: LivePlan): List<String>? { if (old.lines.size != new.lines.size || old.wanted != new.wanted) return null; if (new.step < old.step * 0.99) return null
             return old.lines.zip(new.lines).drop(1).filter { (a, b) -> a != b }.map { (a, b) -> alter(a, b) ?: return null } }
-        private fun alter(a: String, b: String): String? { if (b.startsWith(Chips.FLASH)) return b.takeIf { it.length < 200_000 }; val x = a.trim().split(Regex("\\s+"), 4); val y = b.trim().split(Regex("\\s+"), 4); if (x.size < 4 || y.size < 4 || x.take(3) != y.take(3)) return null; val name = y[0].lowercase(); val v = y[3].trim()
+        private fun alter(a: String, b: String): String? { if (b.startsWith(Chips.FLASH) || b.startsWith(Chips.SET)) return b.takeIf { it.length < 200_000 && it.split(' ').take(if (it.startsWith(Chips.SET)) 3 else 2) == a.split(' ').take(if (it.startsWith(Chips.SET)) 3 else 2) }; val x = a.trim().split(Regex("\\s+"), 4); val y = b.trim().split(Regex("\\s+"), 4); if (x.size < 4 || y.size < 4 || x.take(3) != y.take(3)) return null; val name = y[0].lowercase(); val v = y[3].trim()
             return when (name[0]) { 'r', 'c', 'l' -> { val p = x[3].split(' ', limit = 2); val q = v.split(' ', limit = 2); if (p.drop(1) != q.drop(1)) null else q[0].toDoubleOrNull()?.let { "alter $name = $it" } }
                 'v', 'i' -> v.toDoubleOrNull()?.takeIf { x[3].trim().toDoubleOrNull() != null }?.let { "alter $name dc = $it" } ?: source.matchEntire(v)?.let { m -> val k = m.groupValues[1].lowercase(); if (source.matchEntire(x[3].trim())?.let { it.groupValues[1].lowercase() == k && it.groupValues[3] == m.groupValues[3] } != true) null else "alter $name $k = [ ${m.groupValues[2].trim().replace(',', ' ')} ]" }
                 else -> null } }

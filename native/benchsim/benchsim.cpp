@@ -38,7 +38,7 @@ int onExit(int, bool, bool, int, void*) { dead = true; return 0; }
 // Live simulation. Every accepted step becomes one record in memory that the app reads: the time as a double, then one float per wanted signal.
 // The layout of the first bytes is repeated in Live.kt.
 struct Head { int64_t written; double time; double rate; int32_t state, slots, record, capacity; };
-constexpr size_t kHead = 4096, kChips = 8 * sizeof(bench::ChipView);   // the chips have their place at the end of the memory
+constexpr size_t kHead = 4096, kChips = bench::kViews;   // the chips and the other digital parts have their place at the end of the memory
 bench::World world; char* views = nullptr; double shown = 0;
 Head* live = nullptr;
 std::vector<std::string> wanted;
@@ -52,7 +52,7 @@ double wall() { return std::chrono::duration<double>(std::chrono::steady_clock::
 void nap(double s) { std::this_thread::sleep_for(std::chrono::duration<double>(s)); }
 
 int onSync(double t, double* delta, double, int redo, int, int loc, void*) { if (world.empty()) return 0; if (loc == 0) { world.before(t, delta); return 0; } return world.after(t, delta, redo != 0); }
-void show(bool now) { if (views && !world.empty()) { const double w = wall(); const bool all = now || w - shown > 0.03; if (all) shown = w; world.publish(views, 8, all); } }
+void show(bool now) { if (views && !world.empty()) { const double w = wall(); const bool all = now || w - shown > 0.03; if (all) shown = w; world.publish(views, all); } }
 
 // Keeps simulated time next to real time. A circuit that is too slow is never made up for by racing afterwards.
 void pace(double t) {
@@ -163,6 +163,9 @@ FN(void, liveClose)(JNIEnv*, jobject) { live = nullptr; views = nullptr; }
 static std::vector<uint8_t> bytes(JNIEnv* e, jbyteArray a) { std::vector<uint8_t> b(static_cast<size_t>(e->GetArrayLength(a))); e->GetByteArrayRegion(a, 0, static_cast<jsize>(b.size()), reinterpret_cast<jbyte*>(b.data())); return b; }
 FN(void, chipsClear)(JNIEnv*, jobject, jboolean keep) { world.clear(keep); bench_steered = 0; }
 FN(void, chip)(JNIEnv* e, jobject, jstring ref, jstring info, jdouble hz, jstring spec, jbyteArray flash) { world.add(str(e, ref), str(e, info), hz, str(e, spec), bytes(e, flash)); bench_steered = 1; }
+/** Any other digital part: a display, a sensor. */
+FN(void, part)(JNIEnv* e, jobject, jstring ref, jstring kind, jstring spec) { world.add(str(e, ref), str(e, kind), str(e, spec)); bench_steered = 1; }
+FN(void, pull)(JNIEnv* e, jobject, jstring node, jstring rail, jdouble ohms) { world.pull(str(e, node), str(e, rail), ohms); }
 FN(void, chipOrder)(JNIEnv* e, jobject, jstring ref, jstring what, jbyteArray data) { world.order(str(e, ref), str(e, what), bytes(e, data)); show(true); }
 /** After a run: what a chip has sent, or null when there is no such chip. */
 FN(jbyteArray, chipSaid)(JNIEnv* e, jobject, jint i) { const std::string r = world.refOf(static_cast<size_t>(i)); if (r.empty()) return nullptr; const std::string s = r + "\n" + world.remarks(static_cast<size_t>(i)) + std::string(1, '\0') + world.said(static_cast<size_t>(i)); jbyteArray a = e->NewByteArray(static_cast<jsize>(s.size())); e->SetByteArrayRegion(a, 0, static_cast<jsize>(s.size()), reinterpret_cast<const jbyte*>(s.data())); return a; }

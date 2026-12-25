@@ -36,8 +36,9 @@ void Avr::load(const std::vector<uint8_t>& image) {
 
 void Avr::run(uint64_t until) {
     stop = false;
-    while (cycles < until && !stop && !halted) {
-        if (cycles >= nextEvent) { service(); if (stop) return; }
+    // An instruction may run past until. What happens inside the chip meanwhile (a clock edge of SPI, say) still comes at its own time, one after the other, and may stop the run each time.
+    while (!stop && !halted) {
+        if (nextEvent <= cycles && nextEvent <= until) { service(); continue; } if (cycles >= until) return;
         if (irqCheck) { if (irqWait) irqWait = false; else if (interrupt()) continue; }
         if (sleeping) { const uint64_t c = nextEvent < until ? nextEvent : until; if (c > cycles) cycles = c; continue; }
         if (atBreak && !goOn) { stop = true; return; } if (anyBreak && breaks[pc] && !goOn) { atBreak = true; stop = true; return; }

@@ -27,7 +27,7 @@ tasks.test {
     dependsOn(hostBridge)
     systemProperty("java.library.path", layout.buildDirectory.dir("host").get().asFile.path)
     systemProperty("bench.codemodels", native.dir("out/linux/lib").asFile.path)
-    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    maxHeapSize = "2g"; jvmArgs("--enable-native-access=ALL-UNNAMED")
     // ngspice keeps global state; separate JVMs would hide leaks between runs that the app would suffer from.
     maxParallelForks = 1
     doFirst { layout.buildDirectory.file("tested.txt").get().asFile.delete() }

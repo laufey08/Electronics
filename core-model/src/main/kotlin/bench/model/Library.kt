@@ -27,7 +27,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class PinoutSource(val document: String, val url: String? = null, val checked: String)
 
 /** An editable value. [unit] is for display; [choices] limits it to a list. */
-@Serializable data class Field(val key: String, val label: String, val default: String, val unit: String = "", val choices: List<String> = emptyList())
+@Serializable data class Field(val key: String, val label: String, val default: String, val unit: String = "", val choices: List<String> = emptyList(),
+    /** A knob from the first number to the second in steps of the third; "log" at the end spreads it evenly over the decades. */ val dial: String = "")
 
 @Serializable data class PartDefinition(
     val id: PartDefId,

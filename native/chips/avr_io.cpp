@@ -70,8 +70,7 @@ void Avr::wake() {
 }
 
 void Avr::service() {
-    const uint64_t c = cycles;
-    for (int e = 0; e < E_COUNT; e++) { if (when[e] > c) continue; now = when[e]; when[e] = NEVER;
+    const uint64_t c = cycles; const int e = static_cast<int>(std::min_element(when.begin(), when.end()) - when.begin()); now = when[static_cast<size_t>(e)]; when[static_cast<size_t>(e)] = NEVER; {
         if (e < 6) { for (auto& t : timers) if (t.index == e) { timerSync(t, c); timerPlan(t); } }
         else if (e == E_ADC) adcEvent(); else if (e < E_RX) txEvent(e - E_TX); else if (e < E_SPI) rxEvent(e - E_RX); else if (e == E_SPI) spiEvent(); else if (e == E_TWI) twEvent(); else if (e == E_EE) { data[eecr] &= ~2; irqCheck = true; } else wdEvent(); }
     at(E_WDT, when[E_WDT]); now = c;

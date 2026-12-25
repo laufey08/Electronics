@@ -11,6 +11,7 @@ void __copy(void* to, const void* from, uint16_t n); void __copyflash(void* to, 
 void __delay32(uint32_t cycles); void __delay16(uint16_t rounds);
 void __sei(); void __cli(); void __nop(); void __sleep(); void __wdr(); void* __varargs();
 uint8_t __lpm1(const void* p); uint16_t __lpm2(const void* p); uint32_t __lpm4(const void* p); float __lpmf(const void* p); uint8_t __elpm1(uint16_t bank, uint16_t p);
+void __pixels(volatile uint8_t* port, const uint8_t* data, uint16_t n, uint8_t mask);
 const char* __pstr(const char* text);
 // Numbers of 64 bits: r, a and b point at them; r may be the same as a or b.
 void __add64(void* r, const void* a, const void* b); void __sub64(void* r, const void* a, const void* b); void __and64(void* r, const void* a, const void* b); void __or64(void* r, const void* a, const void* b); void __xor64(void* r, const void* a, const void* b);

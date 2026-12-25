@@ -19,6 +19,8 @@ object NativeSpice {
     external fun liveClose()
     external fun chipsClear(keep: Boolean)
     external fun chip(ref: String, info: String, hz: Double, spec: String, flash: ByteArray)
+    external fun part(ref: String, kind: String, spec: String)
+    external fun pull(node: String, rail: String, ohms: Double)
     external fun chipOrder(ref: String, what: String, data: ByteArray)
     external fun chipSaid(index: Int): ByteArray?
 }
