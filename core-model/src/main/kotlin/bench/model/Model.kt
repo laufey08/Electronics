@@ -111,14 +111,17 @@ import kotlinx.serialization.Serializable
 // ---- PCB: whole nanometres ----
 
 @Serializable data class Nm(val x: Long, val y: Long)
-@Serializable data class PcbPart(val part: PartId, val at: Nm, val rotMilliDeg: Int = 0, val bottom: Boolean = false)
+@Serializable data class PcbPart(val part: PartId, val at: Nm, val rotMilliDeg: Int = 0, val bottom: Boolean = false, val locked: Boolean = false)
 @Serializable data class Track(val id: String, val net: NetId?, val layer: String, val width: Long, val points: List<Nm>)
 @Serializable data class Via(val id: String, val net: NetId?, val at: Nm, val drill: Long, val diameter: Long)
 @Serializable data class Pour(val id: String, val net: NetId?, val layer: String, val outline: List<Nm>)
+/** A hole for a screw, without copper. */ @Serializable data class BoardHole(val id: String, val at: Nm, val drill: Long)
+/** Writing on the paint. [size] is the height of a capital letter. */ @Serializable data class BoardText(val id: String, val text: String, val at: Nm, val size: Long, val rotMilliDeg: Int = 0, val bottom: Boolean = false)
 @Serializable data class PcbLayout(
     val copperLayers: Int = 2, val outline: List<Nm> = emptyList(), val parts: List<PcbPart> = emptyList(),
     val tracks: List<Track> = emptyList(), val vias: List<Via> = emptyList(), val pours: List<Pour> = emptyList(),
-    val rules: Map<String, Long> = emptyMap(),
+    val rules: Map<String, Long> = emptyMap(), val holes: List<BoardHole> = emptyList(), val texts: List<BoardText> = emptyList(),
+    /** Faults that may stay, each with the reason someone wrote. */ val excused: Map<String, String> = emptyMap(),
 )
 
 // ---- Project ----

@@ -22,7 +22,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class SpiceBinding(val lines: List<String>, val models: List<String> = emptyList(), val quality: ModelQuality)
 
 /** Pad number to terminal. A null terminal is a pad with no connection. */
-@Serializable data class PackageMap(val id: String, val pads: Map<String, TerminalId?>, val smd: Boolean = false)
+@Serializable data class PackageMap(val id: String, val pads: Map<String, TerminalId?>)
 
 @Serializable data class PinoutSource(val document: String, val url: String? = null, val checked: String)
 
@@ -43,7 +43,6 @@ import kotlinx.serialization.Serializable
     val ratings: Map<String, Double> = emptyMap(),
     val pinoutSource: PinoutSource? = null,
     val datasheet: String? = null,
-    val footprintReady: Boolean = false,
     val keywords: List<String> = emptyList(),
     /** Heading inside the category, or empty. */
     val group: String = "",
@@ -56,7 +55,7 @@ import kotlinx.serialization.Serializable
     val badges: Set<Badge> get() = buildSet {
         if (spice != null) add(Badge.SIMULATE)
         if (packages.isNotEmpty()) add(Badge.BREADBOARD)
-        if (footprintReady && packages.isNotEmpty() && pinoutSource != null) add(Badge.PCB)
+        if (packages.isNotEmpty() && pinoutSource != null) add(Badge.PCB)
     }
 }
 

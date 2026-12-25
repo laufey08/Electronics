@@ -107,6 +107,11 @@ object ProjectFile {
         need(p.schematic.probes.size <= 40 && p.schematic.probes.all { it.at.x in -9_999_999..9_999_999 && it.at.y in -9_999_999..9_999_999 }, "schematic probes")
         need(p.firmware.map { it.part }.distinct().size == p.firmware.size && p.firmware.all { f -> f.part in c.parts && f.hex.length <= 1_500_000 && f.name.length <= 100 && f.more.size <= Firmware.MOST && f.more.all { it.name.matches(Firmware.NAME) } && f.files.sumOf { it.text.length } <= Firmware.LONGEST }, "program")
         p.pcb.parts.forEach { need(it.part in c.parts, "PCB part") }
+        val b = p.pcb; fun near(n: Nm) = n.x in -METRE..METRE && n.y in -METRE..METRE
+            fun wide(v: Long) = v in 1..METRE / 10
+        need(b.copperLayers in listOf(1, 2, 4) && b.parts.distinctBy { it.part }.size == b.parts.size && b.parts.all { near(it.at) } && b.outline.size <= 20_000 && b.outline.all(::near) && b.rules.values.all { it in 0..METRE / 10 }, "circuit board")
+        need(b.tracks.size <= 100_000 && b.tracks.all { t -> t.points.size in 2..10_000 && wide(t.width) && t.points.all(::near) } && b.vias.size <= 100_000 && b.vias.all { near(it.at) && wide(it.drill) && wide(it.diameter) }, "tracks")
+        need(b.pours.size <= 200 && b.pours.all { a -> a.outline.size in 3..10_000 && a.outline.all(::near) } && b.holes.size <= 2000 && b.holes.all { near(it.at) && wide(it.drill) } && b.texts.size <= 500 && b.texts.all { near(it.at) && wide(it.size) && it.text.length <= 200 } && b.excused.values.all { it.length <= 1000 }, "copper areas, holes and texts")
     }
 }
 
@@ -145,3 +150,5 @@ class ProjectStore(private val dir: File, private val keep: Int = 5) {
 
     data class Loaded(val project: Project, val recovered: Boolean)
 }
+
+private const val METRE = 1_000_000_000L

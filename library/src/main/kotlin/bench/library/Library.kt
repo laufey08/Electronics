@@ -73,7 +73,7 @@ class PartLibrary(files: List<RawFile>, private val checked: Set<String> = empty
             val packs = p.packages.orEmpty().flatMap { (names, order) ->
                 val pads = words(order).mapIndexed { i, t -> "${i + 1}" to if (t == "NC") null else TerminalId(t) }.toMap()
                 pads.values.filterNotNull().firstOrNull { it !in terms }?.let { error("package $names uses unknown terminal ${it.v}") }
-                names.split(",").map { PackageMap(it, pads, smd = !it.startsWith("DIP") && SMD.containsMatchIn(it)) }
+                names.split(",").map { PackageMap(it, pads) }
             }
             return PartDefinition(PartDefId(p.id), p.name ?: p.id, p.category ?: error("no category"), p.prefix ?: error("no prefix"), p.description.orEmpty(), p.fields.orEmpty(), units,
                 lines?.let { SpiceBinding(it, texts + listOfNotNull(logic?.text), p.quality ?: error("a model needs a quality label")) }, packs, p.ratings, p.pinout ?: SECOND_SOURCE.takeIf { p.id in checked }, p.datasheet, keywords = p.keywords,
@@ -102,7 +102,6 @@ class PartLibrary(files: List<RawFile>, private val checked: Set<String> = empty
     companion object {
         /** Logic chips are told apart by family first. */
         private val LOGIC = Regex("^(74HCT|74HC|74LS|CD4)(?=\\d)")
-        private val SMD = Regex("^(SO|TSSOP|SSOP|MSOP|SM|DPAK|D2PAK|QF|LQFP|TQFP|DFN|0|1|2)")
         private val json = Json { ignoreUnknownKeys = false }
         /** Order does not matter; parts may refer to anything in any file. */
         val FILES = listOf("symbols", "basic", "discrete", "analog", "mixed", "logic", "io", "digital", "devices")
