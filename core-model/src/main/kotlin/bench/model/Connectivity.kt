@@ -17,7 +17,7 @@ class UnionFind<T> {
 
 const val GROUND = "0"
 
-private fun isGround(name: String) = name == GROUND || name.equals("gnd", true)
+fun isGround(name: String) = name == GROUND || name.equals("gnd", true)
 
 fun Wire.contains(p: Pt): Boolean {
     val d = b - a; val e = p - a

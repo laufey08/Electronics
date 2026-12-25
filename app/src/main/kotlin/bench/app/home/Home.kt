@@ -18,8 +18,8 @@ import bench.app.*
 import bench.app.design.*
 import bench.app.editor.CalculatorList
 import bench.model.*
+import bench.pcb.Foreign
 import bench.schematic.*
-import bench.sim.ModelIndex
 import kotlinx.coroutines.*
 
 @Composable fun HomeScreen(s: Services, onOpen: (String) -> Unit, onSettings: () -> Unit) {
@@ -28,13 +28,13 @@ import kotlinx.coroutines.*
     var sums by remember { mutableStateOf(false) }
     fun saving(f: suspend () -> Unit) = scope.launch { try { f() } catch (e: java.io.IOException) { error = "That could not be saved" to (e.message ?: "The storage is full") } catch (e: android.database.SQLException) { error = "That could not be saved" to "The storage is full" } }
     fun open(p: Project) = saving { s.save(p, folder); onOpen(p.id) }
-    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) saving { when (val r = importFile(s, context, uri)) { is Import.Ok -> { s.save(r.project, folder); if (r.note != null) error = "Opened with some lines left out" to r.note; if (r.note == null) onOpen(r.project.id) }; is Import.Bad -> error = "This file cannot be opened" to r.why } } }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) saving { when (val r = importFile(s, context, uri)) { is Import.Ok -> { s.save(r.project, folder); if (r.note != null) error = "Opened, with notes" to r.note; if (r.note == null) onOpen(r.project.id) }; is Import.Bad -> error = "This file cannot be opened" to r.why } } }
     androidx.activity.compose.BackHandler(folder != null || q.isNotEmpty()) { if (q.isNotEmpty()) q = "" else folder = null }
     BoxWithConstraints(Modifier.fillMaxSize().background(Bench.c.mat)) { val wide = maxWidth > 700.dp; val pad = if (wide) 32.dp else 16.dp
         val list = rows.orEmpty().filter { (q.isNotBlank() || folder == null || it.folder == folder) && q.trim().lowercase() in it.name.lowercase() }
         LazyVerticalGrid(GridCells.Adaptive(if (wide) 232.dp else 156.dp), Modifier.fillMaxSize(), contentPadding = WindowInsets.safeDrawing.asPaddingValues().let { PaddingValues(pad, it.calculateTopPadding() + 20.dp, pad, it.calculateBottomPadding() + 40.dp) }, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) { if (folder != null) IconBtn(Glyph.CHEVRON_LEFT, "All projects") { folder = null }; Txt(folder ?: "Projects", Bench.t.large, modifier = Modifier.weight(1f).semantics { heading() }, max = 1); IconBtn(Glyph.CALCULATOR, "Calculators") { sums = true }; IconBtn(Glyph.FOLDER_PLUS, "New folder") { naming = "" to null }; IconBtn(Glyph.FILE_INPUT, "Import a project or netlist") { pick.launch(arrayOf("*/*")) }; IconBtn(Glyph.SETTINGS, "Settings", onClick = onSettings) }
+                Row(verticalAlignment = Alignment.CenterVertically) { if (folder != null) IconBtn(Glyph.CHEVRON_LEFT, "All projects") { folder = null }; Txt(folder ?: "Projects", Bench.t.large, modifier = Modifier.weight(1f).semantics { heading() }, max = 1); IconBtn(Glyph.CALCULATOR, "Calculators") { sums = true }; IconBtn(Glyph.FOLDER_PLUS, "New folder") { naming = "" to null }; IconBtn(Glyph.FILE_INPUT, "Import a project, netlist, LTspice or KiCad file") { pick.launch(arrayOf("*/*")) }; IconBtn(Glyph.SETTINGS, "Settings", onClick = onSettings) }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Field(q, { q = it }, "Search projects", Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Bench.c.surface), "Search", glyph = Glyph.SEARCH, trailing = if (q.isEmpty()) null else ({ IconBtn(Glyph.X, "Clear search") { q = "" } })); Button(if (wide) "New project" else "New", glyph = Glyph.PLUS) { open(Project(s.newId(), "Untitled ${(rows?.count { it.name.startsWith("Untitled") } ?: 0) + 1}")) } }
                 if (folder == null && q.isBlank() && folders.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { folders.sorted().forEach { f -> Chip("$f  ${rows.orEmpty().count { it.folder == f }}", glyph = Glyph.FOLDER) { folder = f } } }
                 if (folder != null && rows.orEmpty().none { it.folder == folder }) Row(verticalAlignment = Alignment.CenterVertically) { Txt("This folder is empty. Hold a project and choose Move to put it here.", Bench.t.body, Bench.c.ink2, Modifier.weight(1f)); Button("Remove folder", kind = Btn.PLAIN) { val f = folder!!; folder = null; scope.launch { s.settings.folder(f, false) } } }
@@ -63,11 +63,8 @@ private suspend fun load(s: Services, id: String) = withContext(Dispatchers.IO) 
 private fun ago(t: Long): String { val m = (System.currentTimeMillis() - t) / 60_000; return when { m < 1 -> "just now"; m < 60 -> "$m min ago"; m < 1440 -> "${m / 60} h ago"; m < 2880 -> "yesterday"; else -> java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(t) } }
 
 sealed interface Import { class Ok(val project: Project, val note: String?) : Import; class Bad(val why: String) : Import }
-/** Opens a BENCH project or a SPICE netlist. The file may be broken or hostile, so every failure ends in a sentence, never a crash. */
+/** Opens a BENCH project, a SPICE netlist, an LTspice drawing or a KiCad project. The file may be broken or hostile, so every failure ends in a sentence, never a crash. */
 suspend fun importFile(s: Services, c: android.content.Context, uri: android.net.Uri): Import = withContext(Dispatchers.IO) { try { val (name, b) = Export.read(c, uri)
-    if (b.size > 3 && b[0] == 'P'.code.toByte() && b[1] == 'K'.code.toByte()) Import.Ok(ProjectFile.read(b.inputStream()).copy(id = s.newId()), null)
-    else { val t = ModelIndex.decode(b); if (t.trimStart().startsWith("Version 4", true)) return@withContext Import.Bad("This is an LTspice drawing (.asc). In LTspice, choose View, SPICE Netlist, save that text and import it here.")
-        if (t.any { it == '\u0000' }) return@withContext Import.Bad("$name is not a BENCH project or a SPICE netlist.")
-        val i = Netlists(s.library).import(t, name.substringBeforeLast('.').take(60)); if (i.project.circuit.parts.isEmpty()) Import.Bad("No parts were found in $name. A SPICE netlist has lines such as R1 in out 1k.")
-        else Import.Ok(i.project.copy(id = s.newId()), i.notConverted.takeIf { it.isNotEmpty() }?.let { l -> l.take(12).joinToString("\n") + if (l.size > 12) "\nand ${l.size - 12} more" else "" }) }
+    val i = Foreign(s.library).open(name, b); if (i == null) Import.Ok(ProjectFile.read(b.inputStream()).copy(id = s.newId()), null)
+    else Import.Ok(i.project.copy(id = s.newId()), i.notConverted.takeIf { it.isNotEmpty() }?.let { l -> l.take(40).joinToString("\n") + if (l.size > 40) "\nand ${l.size - 40} more" else "" })
 } catch (e: BadProjectException) { Import.Bad(e.message ?: "It is damaged.") } catch (e: OutOfMemoryError) { Import.Bad("The file is too large for this device.") } catch (e: Exception) { Import.Bad(e.message ?: "It could not be read.") } }

@@ -75,7 +75,9 @@ class UseTest {
         val good = java.io.ByteArrayOutputStream().also { ProjectFile.write(Examples.all.first().build(s.library), it) }.toByteArray()
         assertIs<Import.Ok>(import("a.bench", good)); val r = java.util.Random(4)
         for (i in 0 until 60) { val b = good.copyOf(if (i % 2 == 0) good.size else r.nextInt(good.size)); repeat(6) { if (b.isNotEmpty()) b[r.nextInt(b.size)] = r.nextInt(256).toByte() }; import("b.bench", b) } // any answer, but never an exception
-        assertIs<Import.Bad>(import("c.bin", ByteArray(5000) { r.nextInt(256).toByte() })); assertIs<Import.Bad>(import("d.txt", ByteArray(0))); assertTrue("LTspice" in (import("e.asc", "Version 4\nSHEET 1 880 680".toByteArray()) as Import.Bad).why)
+        assertIs<Import.Bad>(import("c.bin", ByteArray(5000) { r.nextInt(256).toByte() })); assertIs<Import.Bad>(import("d.txt", ByteArray(0))); assertTrue((import("e.asc", "Version 4\nSHEET 1 880 680".toByteArray()) as Import.Bad).why.isNotBlank())
+        assertEquals(1, (import("g.asc", "Version 4\nSHEET 1 880 680\nWIRE 96 96 0 96\nFLAG 0 96 in\nFLAG 96 176 0\nSYMBOL res 80 80 R0\nSYMATTR InstName R1\nSYMATTR Value 1k\n".toByteArray()) as Import.Ok).project.circuit.parts.size)
+        assertTrue("KiCad 6" in (import("h.sch", "EESchema Schematic File Version 4\n".toByteArray()) as Import.Bad).why)
         val n = import("f.cir", "* divider\nV1 in 0 10\nR1 in out 1k\nR2 out 0 1k\nX9 a b nothere\n.op\n.end\n".toByteArray()) as Import.Ok; assertEquals(3, n.project.circuit.parts.values.count { it.refDes in setOf("V1", "R1", "R2") }); assertNotNull(n.note) }
 
     @Test fun `pictures are made`() { val p = Examples.all.first { it.id == "psu" }.build(s.library)

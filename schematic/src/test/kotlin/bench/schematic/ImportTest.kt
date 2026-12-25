@@ -61,3 +61,25 @@ TEXT 64 320 Left 2 ;A low-pass filter
     @Test fun `a damaged drawing never does worse than an explanation`() { val rnd = kotlin.random.Random(3); repeat(300) { n -> val c = StringBuilder(rc); repeat(1 + n % 8) { when (rnd.nextInt(3)) { 0 -> c.deleteCharAt(rnd.nextInt(c.length)); 1 -> c.insert(rnd.nextInt(c.length), rnd.nextInt(32, 255).toChar()); else -> { val i = rnd.nextInt(c.length); c.delete(i, minOf(c.length, i + rnd.nextInt(60))) } } }
         try { LtSpice(lib).import(c.toString(), "x") } catch (_: IllegalArgumentException) {} } }
 }
+
+/** What BENCH writes for KiCad, read again by BENCH. With BENCH_OUT the files are kept, so that KiCad itself can be asked (tools/ask_kicad.py). */
+class KiCadOutTest {
+    private val lib = bench.library.PartLibrary.bundled()
+    private fun nets(p: Project, names: Map<String, String> = emptyMap()) = p.circuit.nets.values.filter { it.sheet == Sheet.ROOT && it.pins.size > 1 }.map { n -> n.pins.map { p.circuit.parts.getValue(it.part).let { q -> (names[q.refDes] ?: q.refDes) + "." + it.terminal.v } }.toSortedSet().toString() }.toSortedSet()
+    @kotlin.test.Test fun `every example survives the way to KiCad and back`() { val dir = java.io.File("build/kicadout").also { it.deleteRecursively(); it.mkdirs() }; val bad = ArrayList<String>()
+        for (e in Examples.all) { val p = e.build(lib).withNets(lib); val o = KiCadOut(lib, p); val files = o.files(); val here = java.io.File(dir, e.id).also { it.mkdirs() }; files.forEach { (n, t) -> java.io.File(here, n).writeText(t) }
+            java.io.File(here, "nets.txt").writeText(p.circuit.nets.values.filter { it.sheet == Sheet.ROOT }.joinToString("\n") { n -> o.netName(n.id) + "\t" + n.pins.flatMap { x -> val q = p.circuit.parts.getValue(x.part); KiCadOut.numbers(lib.of(p.circuit, q)!!, q).filterValues { it == x.terminal }.keys.map { "${q.refDes}.$it" } }.joinToString(" ") })
+            if (p.circuit.sheets.size > 1) continue; val b = KiCad(lib).import(files, files.keys.first(), "back").project.withNets(lib)
+            val x = nets(p); val y = nets(b); if (x != y) bad += "${e.id}: ${(x - y).take(2)} became ${(y - x).take(2)}"; val def = { q: Project -> q.circuit.parts.values.map { "${it.refDes} ${it.definition.v} ${lib.of(q.circuit, it)!!.fields.map { f -> it.values[f.key] ?: f.default }}" }.toSortedSet() }; if (def(p) != def(b)) bad += "${e.id}: ${(def(p) - def(b)).take(2)} became ${(def(b) - def(p)).take(2)}" }
+        kotlin.test.assertTrue(bad.isEmpty(), bad.joinToString("\n")) }
+
+    @kotlin.test.Test fun `a sheet that is used twice becomes a file with two sets of names`() { val main = Sheet.ROOT; val sub = SheetId("half"); fun part(n: String, def: String, s: SheetId) = PartId(n).let { it to Part(it, n, PartDefId(def), s) }
+        val parts = mapOf(part("V1", "vsource", main), part("X1", "sheet:half", main), part("X2", "sheet:half", main), part("R1", "resistor", sub), part("R2", "resistor", sub)); val at = mapOf("V1" to Pt(0, 0), "X1" to Pt(20, 0), "X2" to Pt(50, 0), "R1" to Pt(0, 0), "R2" to Pt(0, 10))
+        var p = Project("two", "Two halves", Circuit(LinkedHashMap(parts), emptyMap(), mapOf(main to Sheet(main, "Main"), sub to Sheet(sub, "Half", listOf("in", "out")))), SchematicLayout(parts.values.map { SchSymbol(it.id, 0, it.sheet, Placement(at.getValue(it.refDes))) }))
+        var k = 0; fun put(r: String, t: String, name: String, kind: LabelKind = LabelKind.NET) { val part = p.circuit.parts.getValue(PartId(r)); val (_, q) = pinPositions(p.circuit, p.schematic, lib, part.sheet).first { it.first == PinRef(part.id, TerminalId(t)) }; p = p.copy(schematic = p.schematic.copy(labels = p.schematic.labels + Label("l${k++}", part.sheet, q, name, kind))) }
+        put("V1", "+", "Vcc", LabelKind.POWER); put("V1", "-", "0", LabelKind.GROUND); put("X1", "in", "VCC", LabelKind.POWER); put("X1", "out", "mid"); put("X2", "in", "mid"); put("X2", "out", "last"); put("R1", "1", "in", LabelKind.PORT); put("R1", "2", "out", LabelKind.PORT); put("R2", "1", "out"); put("R2", "2", "GND", LabelKind.GROUND)
+        val files = KiCadOut(lib, p).files(); val dir = java.io.File("build/kicadsheets/two").also { it.mkdirs() }; files.forEach { (n, t) -> java.io.File(dir, n).writeText(t) }
+        // R3 and R4 are R1 and R2 of the second half.
+        java.io.File(dir, "nets.txt").writeText("Vcc\tV1.1 R1.1\nGND\tV1.2 R2.2 R4.2\n/mid\tR1.2 R2.1 R3.1\n/last\tR3.2 R4.1"); val b = KiCad(lib).import(files, files.keys.first(), "back").project.withNets(lib)
+        kotlin.test.assertEquals(setOf("[R1.1, V1.+]", "[R2.2, R4.2, V1.-]", "[R1.2, R2.1, R3.1]", "[R3.2, R4.1]"), nets(b)) }
+}

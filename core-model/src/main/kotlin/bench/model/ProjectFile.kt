@@ -85,7 +85,7 @@ object ProjectFile {
     } catch (e: IllegalArgumentException) { throw BadProjectException("The file is damaged: ${e.message?.lineSequence()?.first()}", e) }
 
     /** Rejects references to things that do not exist, so no editor ever has to cope with them. */
-    private fun check(p: Project) {
+    fun check(p: Project) {
         fun need(ok: Boolean, what: String) { if (!ok) throw BadProjectException("The file is damaged: $what") }
         need(p.id.matches(Regex("[A-Za-z0-9_-]{1,64}")), "bad project id")
         val c = p.circuit
@@ -111,7 +111,7 @@ object ProjectFile {
             fun wide(v: Long) = v in 1..METRE / 10
         need(b.copperLayers in listOf(1, 2, 4) && b.parts.distinctBy { it.part }.size == b.parts.size && b.parts.all { near(it.at) } && b.outline.size <= 20_000 && b.outline.all(::near) && b.rules.values.all { it in 0..METRE / 10 } && b.paint in 0..0xFFFFFF, "circuit board")
         need(b.tracks.size <= 100_000 && b.tracks.all { t -> t.points.size in 2..10_000 && wide(t.width) && t.points.all(::near) } && b.vias.size <= 100_000 && b.vias.all { near(it.at) && wide(it.drill) && wide(it.diameter) }, "tracks")
-        need(b.pours.size <= 200 && b.pours.all { a -> a.outline.size in 3..10_000 && a.outline.all(::near) } && b.holes.size <= 2000 && b.holes.all { near(it.at) && wide(it.drill) } && b.texts.size <= 500 && b.texts.all { near(it.at) && wide(it.size) && it.text.length <= 200 } && b.excused.values.all { it.length <= 1000 }, "copper areas, holes and texts")
+        need(b.pours.size <= 2000 && b.pours.all { a -> a.outline.size in 3..10_000 && a.outline.all(::near) } && b.holes.size <= 2000 && b.holes.all { near(it.at) && wide(it.drill) } && b.texts.size <= 500 && b.texts.all { near(it.at) && wide(it.size) && it.text.length <= 200 } && b.excused.values.all { it.length <= 1000 }, "copper areas, holes and texts")
     }
 }
 
