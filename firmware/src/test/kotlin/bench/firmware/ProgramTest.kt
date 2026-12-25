@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 /** Whole programs, compiled by our compiler and run on the simulated chip. */
 class ProgramTest {
     /** What avr-gcc's version of the same program prints is kept in resources/expected. */
-    private fun same(name: String, vararg chips: String) { val (a, b) = Run.program(name); for (c in chips) assertEquals(Run.expected(name).trimEnd(), Run.world(6000, listOf(c to Run.build(c, listOf(a, b)))).removePrefix("[0] ").trimEnd(), "$name on $c") }
+    private fun same(name: String, vararg chips: String) { val (a, b) = Run.program(name); for (c in chips) assertEquals(Run.expected(name).trimEnd(), Run.world(9000, listOf(c to Run.build(c, listOf(a, b)))).removePrefix("[0] ").trimEnd(), "$name on $c") }
     @Test fun numbers() = same("numbers", "atmega328p", "atmega2560", "atmega32a")
     @Test fun floats() = same("floats", "atmega328p", "atmega2560")
     @Test fun language() = same("language", "atmega328p", "atmega2560", "atmega32a")
@@ -34,6 +34,11 @@ class ProgramTest {
         }
     }
     @Test fun everyLibraryOnEveryChip() { for (c in listOf("atmega328p", "atmega2560", "atmega32a", "attiny85")) assertTrue(Run.build(c, listOf(Source("a.ino", Run.sketch("libraries")))).flash.size > 1000) }
+
+    /** The libraries for modules, on the chips that have room for them. */
+    @Test fun everyModule() { for (c in listOf("atmega328p", "atmega2560", "atmega32a")) assertTrue(Run.build(c, listOf(Source("a.ino", Run.sketch("modules")))).flash.size > 10000, c) }
+    /** The screen keeps its picture in memory, a full kilobyte, so it gets a program of its own. */
+    @Test fun screen() { for (c in listOf("atmega328p", "atmega2560", "atmega32a")) Run.build(c, listOf(Source("a.ino", "#include <Adafruit_SSD1306.h>\nAdafruit_SSD1306 d(128, 64, &Wire, -1);\nvoid setup() { d.begin(SSD1306_SWITCHCAPVCC, 0x3C); d.clearDisplay(); d.drawCircle(20, 20, 9, WHITE); d.display(); }\nvoid loop() { }"))) }
 
     @Test fun hexFile() { val i = Run.build("atmega328p", listOf(Source("a.ino", Run.sketch("servo")))); assertContentEquals(i.flash, IntelHex.read(i.hex, 32768).copyOf(i.flash.size)) }
     /** Every header is in the list that #include looks at. */

@@ -37,7 +37,7 @@ internal class Generator(private val front: Front, private val chip: Chip) {
             if (x.byRef) refs[x] = d else if (x.taken || x.type.vol) { val s = alloc(size); slots[x] = s; late += { store(Mem(slot = s), d, size) } } else regs[x] = d
         }
         r.stackArgs = stack; if (inRegs.isNotEmpty()) put(I(Op.ENTRY, args = inRegs, pos = pos)); late.forEach { it() }; scope { (f.tree as Block).let { t -> t.l.forEach { s -> stmt(s) }; pos = t.end } }
-        if (b.l.lastOrNull()?.op != Op.RET) put(if (f.retVar != null && f.ret.ref) I(Op.RET, a = C(0), n = 2, pos = pos) else I(Op.RET, pos = pos)); return r
+        if (b.l.lastOrNull()?.op != Op.RET) put(I(Op.RET, pos = pos)); return r
     }
     /** What has to run before main: the variables that need more than bytes. */
     fun startup(steps: List<E>): Routine { r = Routine(null, "__init"); regs.clear(); slots.clear(); refs.clear(); places.clear(); top = 0; scopes = ArrayList(); temps = ArrayList(); depth = 0; at(blk()); scope { for (e in steps) { pos = e.pos; whole { effect(e) } } }; put(I(Op.RET, pos = pos)); return r }

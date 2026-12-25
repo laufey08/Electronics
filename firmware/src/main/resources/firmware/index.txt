@@ -19,6 +19,7 @@ OneWire.h
 Print.h
 RF24.h
 RTClib.h
+SD.h
 SPI.h
 Servo.h
 SoftwareSerial.h

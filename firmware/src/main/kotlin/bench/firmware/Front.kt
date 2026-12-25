@@ -173,7 +173,7 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
         val r = Type.ref(me.q(true, false))
         if (rich && c.ctors.none { it.copies }) c.ctors += made(c.name, Type(TK.FUN, of = Type.VOID, params = listOf(r))) { Block(emptyList(), pos) }.also { it.isCtor = true }
         if (rich && c.methods["operator="].let { l -> l == null || l.none { it.type.params.singleOrNull()?.let { x -> x.ref && x.of!!.cls === c } == true } }) {
-            val f = made("operator=", Type(TK.FUN, of = Type.ref(me), params = listOf(r))) { f -> val self = Deref(VarE(f.thisVar!!, f.thisVar!!.type, pos), me); val o = Deref(VarE(f.params[0], Type.ptr(r.of!!), pos), r.of!!); val l = ArrayList<S>(); if (b != null) l += ExprS(assign(base(self, b), "", base(o, b), pos)); for (x in c.fields) if (x.name.isNotEmpty()) each(MemberE(self, x, x.type), MemberE(o, x, x.type.q(true, false)), x.type.plain) { u, v -> l += ExprS(if (u.type.isCls) assign(u, "", v, pos) else Assign("", u, value(v), u.type.plain, pos)) }; Block(l + Return(listOf(Assign("", VarE(f.retVar!!, Type.ptr(me), pos), AddrOf(self, Type.ptr(me)), Type.ptr(me), pos)), pos), pos) }
+            val f = made("operator=", Type(TK.FUN, of = Type.ref(me), params = listOf(r))) { f -> val self = Deref(VarE(f.thisVar!!, f.thisVar!!.type, pos), me); val o = Deref(VarE(f.params[0], Type.ptr(r.of!!), pos), r.of!!); val l = ArrayList<S>(); if (b != null) l += ExprS(assign(base(self, b), "", base(o, b), pos)); for (x in c.fields) if (x.name.isNotEmpty()) each(MemberE(self, x, x.type), MemberE(o, x, x.type.q(true, false)), x.type.plain) { u, v -> l += ExprS(if (u.type.isCls) assign(u, "", v, pos) else Assign("", u, value(v), u.type.plain, pos)) }; Block(l + Return(listOf(AddrOf(self, Type.ptr(me))), pos), pos) }
             c.methods.getOrPut("operator=") { ArrayList() } += f
         }
     }
@@ -214,7 +214,7 @@ internal class Front(chip: Chip, files: Files, problems: MutableList<Problem>) :
     /** Reads the body of a function. */
     fun check(f: Fn) {
         if (f.checked) return; f.checked = true; if (!f.defined) return; val s = Scope(f.scope ?: root, fn = f); val c = f.cls; if (c != null && !f.static) f.thisVar = Var("this", Type.ptr(Type.cls(c).q(f.const, false)), f.pos)
-        val r = f.ret; if (r.big) f.retVar = Var("(result)", Type.ptr(r), f.pos) else if (f.synth != null && r.ref) f.retVar = Var("(result)", Type.ptr(r.of!!), f.pos)
+        val r = f.ret; if (r.big) f.retVar = Var("(result)", Type.ptr(r), f.pos)
         if (r.isCls && !r.cls!!.done) throw Stop(f.pos, "${r.cls.name} is not described yet")
         f.params = f.type.params.mapIndexed { i, x -> Var(f.names.getOrNull(i) ?: "", x, f.pos).also { v -> v.byRef = x.big; if (v.name.isNotEmpty()) { if (s.names.put(v.name, v) != null) problem(f.pos, "Two values of ${f.name} are called ${v.name}") } } }
         try { reading(f.body ?: emptyList(), s, f) { val l = ArrayList<S>(); if (f.isCtor) l += construction(f, c!!); if (f.synth != null) l += f.synth!!(f) else statements(l); if (f.isDtor) l += destruction(f, c!!); val e = f.body?.let { t.lastOrNull()?.pos } ?: f.pos; if (problems.none { !it.warning } && f.synth == null && !r.void && f.name != "main" && !f.naked && !leaves(l)) problem(e, "${f.name} must give back ${say(r)}, but it can reach its end without a return", true); f.tree = Block(l, f.pos, e).also { Walk.each(it) { x -> Walk.mark(x) } } } } catch (e: Stop) { problem(e.pos, e.message!!) }
