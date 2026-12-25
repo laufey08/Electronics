@@ -182,6 +182,7 @@ class ScreensTest {
 const val TABLET = "w1147dp-h766dp-land-mdpi"; /** The same at the double sharpness, for pictures of fine things. */ const val SHARP = "w1147dp-h766dp-land-xhdpi"; const val UPRIGHT = "w766dp-h1147dp-port-mdpi"; const val HALF = "w569dp-h766dp-port-mdpi"; const val PHONE = "w393dp-h851dp-port-xhdpi"
 
 /** The desktop build of the same engine, in this process instead of the app's ":sim" process. */
-class HostEngine : DeckRunner, LiveRunner { private val e by lazy { System.loadLibrary("benchsim"); SpiceEngine(File(System.getProperty("bench.codemodels")!!).listFiles()!!.filter { it.name.endsWith(".so") && it.name.startsWith("libcm_") || it.name.endsWith(".cm") }.map { it.path }.sorted()) }
-    override fun run(lines: List<String>, commands: List<String>, ltspice: Boolean) = synchronized(this) { e.run(lines, commands, ltspice) }
-    override fun live(job: LiveJob): LiveLink = LiveRun(e, job, java.nio.ByteBuffer.allocateDirect(4 shl 20), this) }
+class HostEngine : DeckRunner, LiveRunner {
+    /** One for the whole process, as in the app, because the engine keeps its state in one place. */ private companion object { val e by lazy { System.loadLibrary("benchsim"); SpiceEngine(File(System.getProperty("bench.codemodels")!!).listFiles()!!.filter { it.name.endsWith(".so") && it.name.startsWith("libcm_") || it.name.endsWith(".cm") }.map { it.path }.sorted()) } }
+    override fun run(lines: List<String>, commands: List<String>, ltspice: Boolean) = synchronized(e) { e.run(lines, commands, ltspice) }
+    override fun live(job: LiveJob): LiveLink = LiveRun(e, job, java.nio.ByteBuffer.allocateDirect(4 shl 20), e) }

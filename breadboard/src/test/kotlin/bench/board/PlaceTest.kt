@@ -10,7 +10,7 @@ class PlaceTest {
     private fun Project.put(id: String, x: Float, z: Float, rot: Int = 0): Project { val s = Placer(this, lib).find(circuit.parts.getValue(PartId(id)), x, z, rot)!!; assertNull(s.why, id); return copy(breadboard = breadboard.copy(parts = breadboard.parts.filter { it.part.v != id } + s.part)) }
     private fun Project.spot(id: String, x: Float, z: Float, rot: Int = 0) = Placer(this, lib).find(circuit.parts.getValue(PartId(id)), x, z, rot)!!
 
-    @Test fun `holes and cells are each other's opposite`() { for (t in BoardType.entries) { val b = Board("b", t, 7, -3, true); var n = 0; for (r in t.rows) for (c in 1..t.columns) { val h = Hole("b", r, c); if (b.strip(h) != null) { n++; assertEquals(h, b.hole(b.cell(h))) } }; assertEquals(listOf(170, 400, 830)[t.ordinal], n) } }
+    @Test fun `holes and cells are each other's opposite`() { for (t in BoardType.entries) { val b = Board("b", t, 7, -3, true); var n = 0; for (r in t.rows) for (c in 1..t.columns) { val h = Hole("b", r, c); if (b.strip(h) != null) { n++; assertEquals(h, b.hole(b.cell(h))) } }; assertEquals(listOf(170, 400, 830, 400)[t.ordinal], n) } }
 
     @Test fun `a chip bridges the groove and its pins are numbered as on the real one`() {
         val p = bench(Triple("U1", "NE555", "DIP-8")).put("U1", 6.5f, 5.5f); val l = p.breadboard.parts[0].leads

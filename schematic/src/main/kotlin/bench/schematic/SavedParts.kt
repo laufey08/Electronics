@@ -11,8 +11,8 @@ import java.io.File
     /** Applies this to a part that was just placed. */
     fun fill(p: Project, part: PartId): Project {
         val f = file; val old = f?.let { n -> p.models.firstOrNull { it.file == n.file } }
-        require(f == null || old == null || old.text == f.text) { "This project already holds a different file called ${f!!.file}" }
-        require(old != null || model == null || ModelIndex.kindOf(p.models, model.name) == null) { "This project already holds a different model called ${model!!.name}" }
+        require(f == null || old == null || old.text == f.text) { "This project already holds a different model file called ${f!!.file}. Rename one of the two" }
+        require(old != null || model == null || ModelIndex.kindOf(p.models, model.name) == null) { "This project already holds a different model called ${model!!.name}. Rename one of the two" }
         val q = if (f == null || old != null) p else p.copy(models = p.models + f)
         return q.copy(circuit = q.circuit.copy(parts = q.circuit.parts + (part to q.circuit.parts.getValue(part).copy(values = values, tolerance = tolerance, pkg = pkg, model = model))))
     }

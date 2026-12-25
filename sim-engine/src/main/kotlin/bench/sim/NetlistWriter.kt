@@ -145,7 +145,7 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
             val text = part.values[f.key] ?: f.default
             values[f.key] = when {
                 f.choices.isNotEmpty() -> text
-                f.unit == TEXT -> waveText(text, scope)
+                f.unit == TEXT -> try { waveText(text, scope) } catch (e: ExprException) { problems += "${part.refDes} ${f.label}: ${e.message}"; "0" }
                 f.unit in PLAIN -> text
                 else -> try {
                     val x = scope.value(text)

@@ -22,8 +22,10 @@ fun Project.mark(parts: Set<PartId>, color: Int): Project { val whole = circuit.
     return groups { l -> l.map { if (it in whole) it.copy(color = color) else it } }.let { p -> p.copy(circuit = p.circuit.copy(marks = p.circuit.marks - parts + if (color == 0) emptyMap() else single.associateWith { color })) } }
 /** The circuit alone, without what is only there for the eye. */
 val Circuit.bare get() = if (groups.isEmpty() && marks.isEmpty()) this else copy(groups = emptyList(), marks = emptyMap())
-/** Without groups and highlights of parts that are gone. A single part is no group. */
-fun Project.pruned(): Project { val c = circuit; if (c.groups.isEmpty() && c.marks.isEmpty() && breadboard.notes.isEmpty()) return this; val words = schematic.labels.map { it.id } + schematic.directives.map { it.id }; val placed = breadboard.parts.mapTo(HashSet()) { it.part }
+/** Without what belongs to parts that are gone: places on the circuit board, programs, groups and highlights. A single part is no group. */
+fun Project.pruned(): Project { val c = circuit
+    if (pcb.parts.any { it.part !in c.parts } || firmware.any { it.part !in c.parts }) return copy(pcb = pcb.copy(parts = pcb.parts.filter { it.part in c.parts }), firmware = firmware.filter { it.part in c.parts }).pruned()
+    if (c.groups.isEmpty() && c.marks.isEmpty() && breadboard.notes.isEmpty()) return this; val words = schematic.labels.map { it.id } + schematic.directives.map { it.id }; val placed = breadboard.parts.mapTo(HashSet()) { it.part }
     val g = c.groups.map { it.copy(parts = it.parts.filterTo(LinkedHashSet()) { q -> q in c.parts }, labels = it.labels.filterTo(LinkedHashSet()) { q -> q in words }) }.filter { it.parts.isNotEmpty() && it.parts.size + it.labels.size > 1 }
     val r = copy(circuit = c.copy(groups = g, marks = c.marks.filterKeys { it in c.parts }), breadboard = breadboard.copy(notes = breadboard.notes.filter { it.part == null || it.part in placed })); return if (r == this) this else r }
 

@@ -72,7 +72,7 @@ class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: S
     /** Puts a probe into a hole, or takes it away. */
     fun probe(id: String, at: Hole?) = m.edit(if (at == null) "Take a probe away" else "Place a probe") { it.probe(id, at) }
 
-    fun choose(t: BoardTool) { tool = t; from = null; held = null; spot = null; if (t != BoardTool.Hand) clear(); if (t is BoardTool.Place && legs == null || t is BoardTool.Stamp) begin() }
+    fun choose(t: BoardTool) { if (t is BoardTool.Place) try { made(t) } catch (e: IllegalArgumentException) { m.message = e.message; return }; tool = t; from = null; held = null; spot = null; if (t != BoardTool.Hand) clear(); if (t is BoardTool.Place && legs == null || t is BoardTool.Stamp) begin() }
     fun clear() { wire = null; hole = null; probe = null; note = null; m.selection = emptySet() }
     fun select(t: Thing?) { clear(); when (t) { is Thing.OfPart -> m.selection = mates(t.id); is Thing.OfNote -> note = t.id; is Thing.OfWire -> wire = t.id; is Thing.OfProbe -> probe = t.id; else -> {} } }
     /** A part with its group. Something that is already picked stays as it is. */

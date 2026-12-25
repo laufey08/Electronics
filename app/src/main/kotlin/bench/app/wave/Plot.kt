@@ -20,12 +20,12 @@ class CanvasInk(private val cv: Canvas, face: Typeface?) : Ink2 {
 }
 class SvgInk(private val w: Int, private val h: Int, private val back: Color) : Ink2 {
     private val o = StringBuilder(); private var clips = 0
-    private fun hex(c: Color) = "#%06X".format(c.toArgb() and 0xFFFFFF) + "\"" + if (c.alpha < 1f) " stroke-opacity=\"${c.alpha}\"" else ""
+    private fun hex(c: Color) = "#%06X".format(c.toArgb() and 0xFFFFFF) + "\"" + if (c.alpha < 1f) " opacity=\"${c.alpha}\"" else ""
     override fun poly(p: FloatArray, n: Int, c: Color, w: Float, dash: FloatArray?) { o.append("<polyline fill=\"none\" stroke=\"${hex(c)} stroke-width=\"$w\"${dash?.let { " stroke-dasharray=\"${it.joinToString(" ")}\"" } ?: ""} points=\""); for (i in 0 until n step 2) o.append("%.1f,%.1f ".format(java.util.Locale.ROOT, p[i], p[i + 1])); o.append("\"/>\n") }
     override fun line(x0: Float, y0: Float, x1: Float, y1: Float, c: Color, w: Float) { o.append("<line x1=\"$x0\" y1=\"$y0\" x2=\"$x1\" y2=\"$y1\" stroke=\"${hex(c)} stroke-width=\"$w\"/>\n") }
-    override fun text(x: Float, y: Float, s: String, c: Color, size: Float, anchor: Int) { o.append("<text x=\"$x\" y=\"${y + size * 0.35f}\" font-size=\"$size\" fill=\"#%06X\" text-anchor=\"${listOf("start", "middle", "end")[anchor + 1]}\">${s.replace("&", "&amp;").replace("<", "&lt;")}</text>\n".format(c.toArgb() and 0xFFFFFF)) }
+    override fun text(x: Float, y: Float, s: String, c: Color, size: Float, anchor: Int) { o.append("<text x=\"$x\" y=\"${y + size * 0.35f}\" font-size=\"$size\" fill=\"${hex(c)} text-anchor=\"${listOf("start", "middle", "end")[anchor + 1]}\">${s.replace("&", "&amp;").replace("<", "&lt;")}</text>\n") }
     override fun clip(l: Float, t: Float, r: Float, b: Float, f: () -> Unit) { clips++; o.append("<clipPath id=\"c$clips\"><rect x=\"$l\" y=\"$t\" width=\"${r - l}\" height=\"${b - t}\"/></clipPath><g clip-path=\"url(#c$clips)\">\n"); f(); o.append("</g>\n") }
-    fun document() = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 $w $h\" width=\"$w\" height=\"$h\" font-family=\"Inter, sans-serif\"><rect width=\"100%\" height=\"100%\" fill=\"#%06X\"/>\n".format(back.toArgb() and 0xFFFFFF) + o + "</svg>\n"
+    fun document() = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 $w $h\" width=\"$w\" height=\"$h\" font-family=\"Inter, sans-serif\"><rect width=\"100%\" height=\"100%\" fill=\"${hex(back)}/>\n" + o + "</svg>\n"
 }
 
 /** One pane laid out in pixels. Logarithmic axes are handled by drawing the logarithm. */

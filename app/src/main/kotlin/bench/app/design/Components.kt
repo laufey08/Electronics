@@ -124,7 +124,7 @@ enum class Btn { FILLED, TINTED, PLAIN, DANGER }
     val c = Bench.c; var w by remember { mutableIntStateOf(1) }; val change by rememberUpdatedState(onChange); val done by rememberUpdatedState(onDone)
     fun at(x: Float, pad: Float): Float { val f = ((x - pad) / (w - 2 * pad)).coerceIn(0f, 1f); return if (steps > 0) (f * steps).roundToInt() / steps.toFloat() else f }
     Canvas(modifier.fillMaxWidth().height(Space.touch).onSizeChanged { w = it.width }.pointerInput(steps) { val pad = 14.dp.toPx(); detectTapGestures { change(at(it.x, pad)); done() } }.pointerInput(steps) { val pad = 14.dp.toPx(); detectHorizontalDragGestures(onDragEnd = { done() }) { p, _ -> p.consume(); change(at(p.position.x, pad)) } }
-        .semantics { contentDescription = label; progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f, steps); setProgress { change(it); done(); true } }) {
+        .semantics { contentDescription = label; progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f, steps); setProgress { change(it.coerceIn(0f, 1f)); done(); true } }) {
         val pad = 14.dp.toPx(); val x = pad + value.coerceIn(0f, 1f) * (size.width - 2 * pad); val y = size.height / 2; val t = 4.dp.toPx()
         if (track != null) drawLine(Brush.horizontalGradient(track, pad, size.width - pad), Offset(pad, y), Offset(size.width - pad, y), 10.dp.toPx(), StrokeCap.Round)
         else { drawLine(c.line, Offset(pad, y), Offset(size.width - pad, y), t, StrokeCap.Round); drawLine(c.accent, Offset(pad, y), Offset(x, y), t, StrokeCap.Round) }
@@ -163,9 +163,9 @@ class MenuItem(val label: String, val glyph: Glyph? = null, val danger: Boolean 
             content() } }
 }
 
-/** A question that needs an answer before carrying on. */
+/** A question that needs an answer before carrying on. It scrolls when large letters or a low screen leave no room. */
 @Composable fun Ask(title: String, text: String, onClose: () -> Unit, buttons: @Composable ColumnScope.() -> Unit) = Dialog(onClose) {
-    Column(Modifier.widthIn(max = 400.dp).clip(RoundedCornerShape(Round.sheet)).background(Bench.c.surface).padding(Space.xl), Arrangement.spacedBy(Space.m)) { Txt(title, Bench.t.title, modifier = Modifier.semantics { heading() }); if (text.isNotEmpty()) Txt(text, Bench.t.body, Bench.c.ink2); buttons() } }
+    Column(Modifier.widthIn(max = 400.dp).clip(RoundedCornerShape(Round.sheet)).background(Bench.c.surface).verticalScroll(rememberScrollState()).padding(Space.xl), Arrangement.spacedBy(Space.m)) { Txt(title, Bench.t.title, modifier = Modifier.semantics { heading() }); if (text.isNotEmpty()) Txt(text, Bench.t.body, Bench.c.ink2); buttons() } }
 
 /** Engineering keypad: digits plus the size letters, with the value it will be read as shown in words. */
 @Composable fun Keypad(value: String, onChange: (String) -> Unit, unit: String, onDone: () -> Unit, modifier: Modifier = Modifier, /** Buttons to the next value that is sold, for resistors and the like. */ series: Boolean = true) {

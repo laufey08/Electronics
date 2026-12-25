@@ -79,7 +79,7 @@ object ProjectFile {
             doc("breadboard", BreadboardLayout.serializer()), doc("pcb", PcbLayout.serializer()),
             doc("analyses", ListSerializer(Analysis.serializer())), doc("models", ListSerializer(ImportedModel.serializer())),
             doc("firmware", ListSerializer(Firmware.serializer())),
-        ).also(::check)
+        ).pruned().also(::check) /* Up to 0.5.1 a part that was only on the breadboard left its program behind when it was taken off. */
     } catch (e: BadProjectException) { throw e
     } catch (e: IOException) { throw BadProjectException("The file is damaged", e)
     } catch (e: IllegalArgumentException) { throw BadProjectException("The file is damaged: ${e.message?.lineSequence()?.first()}", e) }
