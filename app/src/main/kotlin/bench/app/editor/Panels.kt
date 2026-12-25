@@ -162,7 +162,7 @@ fun signalOf(p: Part) = bench.board.panelOf(p)
 @Composable fun DialNumber(m: EditorModel, part: Part, label: String, dial: Dial, v: String) = NumberBox(dial.label(v), "Type the ${label.lowercase()}") { m.prompt = Prompt.Number("${part.refDes}, ${label.lowercase()}", dial.unit, dial.label(v), dial.range) { m.value(part.id, dial.key, dial.typed(it)) } }
 
 @Composable private fun ValueRow(m: EditorModel, part: Part, f: bench.model.Field) {
-    val dial = dialOf(m.lib.of(m.project.circuit, part), part)?.takeIf { it.key == f.key }; var typing by remember(part.id, f.key) { mutableStateOf(false) }
+    val dial = dialsOf(m.lib.of(m.project.circuit, part), part).firstOrNull { it.key == f.key }; var typing by remember(part.id, f.key) { mutableStateOf(false) }
     if (dial != null && !typing) { val v = part.values[f.key] ?: f.default; var n by remember { mutableIntStateOf(0) }
         Column(Modifier.padding(start = Space.m, end = 4.dp, top = 6.dp)) { Row(verticalAlignment = Alignment.CenterVertically) { Txt(f.label, Bench.t.small, Bench.c.ink2, Modifier.weight(1f)); DialNumber(m, part, f.label, dial, v); IconBtn(Glyph.KEYBOARD, "Write a formula for ${f.label.lowercase()}", tint = Bench.c.ink2) { typing = true } }
             Slide((dial.turn(v) ?: 0.0).toFloat(), { m.turn(part.id, dial, it.toDouble(), "slide$n") }, f.label, Modifier.padding(end = 8.dp), onDone = { n++ }) }; return }

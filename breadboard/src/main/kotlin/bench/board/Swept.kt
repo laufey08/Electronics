@@ -14,7 +14,7 @@ private val between = Regex("""^([rcib])@?\w* <([^>]+)> <([^>]+)> .*?\{=([^}]*)\
  * Read from the very lines that the simulator is given, so what is shown cannot differ from what is calculated.
  * Empty when nothing between two pins depends on [key].
  */
-fun swept(d: PartDefinition, part: Part, key: String): List<Swept> { val dial = dialOf(d, part)?.takeIf { it.key == key }
+fun swept(d: PartDefinition, part: Part, key: String): List<Swept> { val dial = dialsOf(d, part).firstOrNull { it.key == key }
     fun number(name: String, set: String?): Double { val f = d.fields.firstOrNull { it.key == name } ?: throw ExprException("No field $name"); val v = if (name == key && set != null) set else part.values[name] ?: f.default; return if (f.choices.isNotEmpty()) f.choices.indexOf(v).coerceAtLeast(0).toDouble() else Units.parse(v)?.value ?: throw ExprException("$v is not a number") }
     return d.spice?.lines.orEmpty().mapNotNull { l -> val m = between.matchEntire(l) ?: return@mapNotNull null; val (kind, a, b, e) = m.destructured; if (!Regex("\\b$key\\b").containsMatchIn(e)) return@mapNotNull null
         try { fun at(set: String?) = Expr.eval(e) { number(it, set) }

@@ -64,7 +64,7 @@ private enum class Mode { WAIT, PAN, MOVE, BOX, WIRE, PLACE, DONE, TURN, PROBE }
     val dragging = drag != null; val sel = m.selection; val going = m.loose; val p = m.project; val detail = if (v.scale < 3.2f * density.density) 0 else if (v.scale < 5f * density.density) 1 else 2
     val lit = remember(p, sel, m.sheet) { litWires(m, sel) }
     // Where the simulation has put switches, and what turns by itself. This changes rarely, unlike the angles.
-    val states by remember(p, m.sheet) { derivedStateOf { val l = m.live; if (!l.running || !l.look.parts || m.sheet != Sheet.ROOT) emptyMap() else buildMap { for (y in p.schematic.symbols) { val live = l.looks[y.part] ?: continue; live["state"]?.let { put(y.part, if (it > 0.5f) 1 else 0) }; if ("turn" in live && m.draw.unit(p, y)?.let(m.draw::moves) == true) put(y.part, SchematicDrawing.MOVING) } } } }
+    val states by remember(p, m.sheet) { derivedStateOf { val l = m.live; if (!l.running || !l.look.parts || m.sheet != Sheet.ROOT) emptyMap() else buildMap { for (y in p.schematic.symbols) { val live = l.looks[y.part] ?: continue; live["state"]?.let { put(y.part, if (it > 0.5f) 1 else 0) }; if (("turn" in live || "angle" in live) && m.draw.unit(p, y)?.let(m.draw::moves) == true) put(y.part, SchematicDrawing.MOVING) } } } }
     // The sheet is recorded once and replayed while panning and zooming, so only edits cost drawing time.
     val sheetPicture = remember(p, sel, lit, m.sheet, dragging, detail, c, states) { record { m.draw.draw(p, m.sheet, CanvasPen(it, c, face), selected = sel, lit = lit, detail = detail, junctions = if (dragging) emptyList() else m.junctions, skip = if (dragging) going else emptySet(), controls = true, states = states) } }
     val moving = remember(p, sel, dragging, c, detail) { if (!dragging) null else record { m.draw.draw(p, m.sheet, CanvasPen(it, c, face), selected = sel, detail = detail, junctions = emptyList(), skip = m.draw.inside(p, m.sheet, Box(-1e7, -1e7, 1e7, 1e7)) - going, controls = true) } }
@@ -170,8 +170,8 @@ private suspend fun AwaitPointerEventScope.gesture(m: EditorModel, v: Viewport, 
 }
 
 private fun tap(m: EditorModel, o: Offset, g: Pt, item: Item?, add: Boolean, v: Viewport, h: Haptics) {
-    val lever = (item as? Item.Sym)?.takeIf { !add && !m.adding && (m.tool == Tool.Select || m.tool == Tool.Probe) }?.let { m.lever(it.part) }
-    if (lever != null) { m.flip((item as Item.Sym).part, lever); if (m.tool == Tool.Select) m.pick(item); h.done(); return }
+    val lever = (item as? Item.Sym)?.takeIf { !add && !m.adding && (m.tool == Tool.Select || m.tool == Tool.Probe) }?.let { s -> m.levers(s.part).firstOrNull { it.key != "state" }?.let { _ -> m.project.schematic.symbols.firstOrNull { it.part == s.part && it.unit == s.unit }?.let { m.draw.tapped(m.project, it, v.x(o.x), v.y(o.y)) }?.let { (key, k) -> m.levers(s.part).firstOrNull { it.key == key }?.to(k) } } ?: m.lever(s.part)?.to(-1) }
+    if (lever != null) { m.flip((item as Item.Sym).part, lever.first, lever.second); if (m.tool == Tool.Select) m.pick(item); h.done(); return }
     when (val t = m.tool) {
         Tool.Select -> { if (item == null) m.selection = emptySet() else m.pick(item, add || m.adding); if (item != null) h.tick() }
         Tool.Probe -> { m.probe(item, g); h.tick() }

@@ -13,7 +13,7 @@ import bench.schematic.*
 import kotlin.math.*
 
 /** A knob or switch that somebody moved: which way, and when. */
-class Turned(val part: PartId, /** 1 up, -1 down, 0 for a switch. */ val way: Int, val at: Long)
+class Turned(val part: PartId, /** 1 up, -1 down, 0 for a switch. */ val way: Int, val at: Long, /** Which knob or switch. */ val key: String)
 private const val STAYS = 2.6f
 
 /** Seconds since something was turned, or null when that is long enough ago. Without motion it stays put and just disappears. */
@@ -22,7 +22,8 @@ private const val STAYS = 2.6f
     return age }
 
 /** The part to explain now: the one being turned, or else a single selected one. */
-fun explained(m: EditorModel): Triple<Part, PartDefinition, List<Swept>>? { val id = m.turned?.part ?: m.selectedParts.singleOrNull()?.id ?: return null; val part = m.project.circuit.parts[id] ?: return null; val d = m.lib.of(m.project.circuit, part) ?: return null; val key = dialOf(d, part)?.key ?: leverOf(d, part)?.key ?: return null; return Triple(part, d, swept(d, part, key).ifEmpty { return null }) }
+class Explained(val part: Part, val d: PartDefinition, val s: List<Swept>, val dial: Dial?)
+fun explained(m: EditorModel): Explained? { val id = m.turned?.part ?: m.selectedParts.singleOrNull()?.id ?: return null; val part = m.project.circuit.parts[id] ?: return null; val d = m.lib.of(m.project.circuit, part) ?: return null; val dials = dialsOf(d, part); val key = m.turned?.key ?: dials.firstOrNull()?.key ?: leverOf(d, part)?.key ?: return null; return Explained(part, d, swept(d, part, key).ifEmpty { return null }, dials.firstOrNull { it.key == key }) }
 /** The two sides of a slider that share their contact, or null. */
 fun sides(s: List<Swept>) = if (s.size == 2 && s[0].to == s[1].from && s.all { it.unit == "Ω" && it.rises != 0 }) s else null
 fun share(s: List<Swept>) = (s[0].value / (s[0].value + s[1].value)).toFloat()
@@ -31,8 +32,8 @@ fun share(s: List<Swept>) = (s[0].value / (s[0].value + s[1].value)).toFloat()
  * A little plate that says what turning does: the track with its contact, chevrons that run the way it moves, and what each side amounts to.
  * ▼ marks what shrinks and ▲ what grows. [flip] puts the first pin on the right, when it is on the right of the part.
  */
-fun DrawScope.sweepPlate(text: TextMeasurer, style: TextStyle, c: Palette, part: Part, d: PartDefinition, s: List<Swept>, way: Int, age: Float?, at: Offset, flip: Boolean) {
-    val dial = dialOf(d, part); val field = dial?.let { q -> d.fields.first { it.key == q.key } }; val set = field?.let { part.values[it.key] ?: it.default }; val two = sides(s); val fall = c.accent; val rise = c.warn; val pad = 10.dp.toPx()
+fun DrawScope.sweepPlate(text: TextMeasurer, style: TextStyle, c: Palette, e: Explained, way: Int, age: Float?, at: Offset, flip: Boolean) {
+    val part = e.part; val d = e.d; val s = e.s; val dial = e.dial; val field = dial?.let { q -> d.fields.first { it.key == q.key } }; val set = field?.let { part.values[it.key] ?: it.default }; val two = sides(s); val fall = c.accent; val rise = c.warn; val pad = 10.dp.toPx()
     fun arrow(w: Int) = when (w * way) { 1 -> " ▲"; -1 -> " ▼"; else -> "" }
     fun tint(w: Int) = when (w * way) { 1 -> rise; -1 -> fall; else -> c.ink }
     val say = if (dial == null) s.map { Triple("${it.pins} ${it.say}", if (it.say == "closed") fall else c.ink2, 0) } else if (two != null) two.map { Triple("${it.pins}  ${it.say}${arrow(it.rises)}", tint(it.rises), 0) } else listOf(Triple("${field!!.label} ${dial.label(set!!)}${arrow(1)}", if (way == 0) c.ink else c.ink2, 0)) + s.map { Triple("${it.say}${arrow(it.rises)}", tint(it.rises), 0) }
@@ -50,7 +51,7 @@ fun DrawScope.chevrons(at: Offset, way: Offset, ink: Color, age: Float, gap: Flo
     drawPath(Path().apply { val i = p - way * r + side * r; val j = p - way * r - side * r; moveTo(i.x, i.y); lineTo(p.x, p.y); lineTo(j.x, j.y) }, ink.copy(alpha = a), style = Stroke(gap * 0.24f, cap = StrokeCap.Round, join = StrokeJoin.Round)) } }
 
 /** On the symbol of a potentiometer: where its contact stands, which side shrinks and which way it goes. Then the plate. */
-fun DrawScope.sheetSweep(m: EditorModel, v: Viewport, c: Palette, text: TextMeasurer, style: TextStyle, age: Float?) { val (part, d, s) = explained(m) ?: return; val y = m.project.schematic.symbols.firstOrNull { it.part == part.id && it.sheet == m.sheet && it.unit == 0 } ?: return; val way = if (age != null) m.turned?.way ?: 0 else 0; fun at(p: Pair<Double, Double>) = Offset(v.px(p.first), v.py(p.second))
+fun DrawScope.sheetSweep(m: EditorModel, v: Viewport, c: Palette, text: TextMeasurer, style: TextStyle, age: Float?) { val e = explained(m) ?: return; val part = e.part; val d = e.d; val s = e.s; val y = m.project.schematic.symbols.firstOrNull { it.part == part.id && it.sheet == m.sheet && it.unit == 0 } ?: return; val way = if (age != null) m.turned?.way ?: 0 else 0; fun at(p: Pair<Double, Double>) = Offset(v.px(p.first), v.py(p.second))
     val b = m.draw.box(m.project, y); val pins = d.units[0].pins
     var flip = false
     sides(s)?.let { two -> fun pin(n: String) = pins.first { it.t.v == n }
@@ -58,4 +59,4 @@ fun DrawScope.sheetSweep(m: EditorModel, v: Viewport, c: Palette, text: TextMeas
         fun ink(w: Int) = if (w * way < 0) c.accent else c.warn
         if (way != 0) { drawLine(ink(two[0].rises).copy(alpha = 0.35f), a, on, k * 1.7f); drawLine(ink(two[1].rises).copy(alpha = 0.35f), on, z, k * 1.7f) }
         val dir = (z - a).let { it / max(it.getDistance(), 1f) }; if (way != 0) chevrons(on, dir * way.toFloat(), c.ink, age ?: 0f, k * 0.8f); drawCircle(c.surface, k * 0.42f, on); drawCircle(c.accent, k * 0.42f, on, style = Stroke(max(k * 0.16f, 2f))) }
-    sweepPlate(text, style, c, part, d, s, way, age, Offset(v.px(b.cx), v.py(b.y0) - 10.dp.toPx()), flip) }
+    sweepPlate(text, style, c, e, way, age, Offset(v.px(b.cx), v.py(b.y0) - 10.dp.toPx()), flip) }

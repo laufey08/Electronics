@@ -23,14 +23,28 @@ private val dials = listOf(
 
 private fun Part.value(f: Field) = values[f.key] ?: f.default
 
-/** What can be turned on this part, if anything. Null when a formula sets the position, because turning would overwrite the formula. */
-fun dialOf(d: PartDefinition?, part: Part): Dial? { if (d == null || part.model != null) return null; val f = d.fields.firstOrNull { it.key in dials } ?: return null; return dials.getValue(f.key).takeIf { it.turn(part.value(f)) != null } }
+private val made = java.util.concurrent.ConcurrentHashMap<String, Dial>()
+/** Units that take a prefix, as in 2.2 kHz. The others are shown as they are: 0.3 mm, not 300 µmm. */ private val prefixed = setOf("Hz", "lx", "V", "A", "Ω")
+private fun dial(f: Field): Dial? = dials[f.key] ?: if (f.dial.isEmpty() || f.choices.isNotEmpty()) null else made.getOrPut("${f.key} ${f.dial} ${f.unit}") { val w = f.dial.split(' '); fun n(i: Int) = Units.parse(w[i])!!.value
+    Dial(f.key, n(0), n(1), n(2), w.getOrNull(3) == "log", f.unit) { v -> if (f.unit in prefixed) Units.format(v, f.unit) else java.math.BigDecimal(v).round(java.math.MathContext(4)).stripTrailingZeros().toPlainString() + if (f.unit.isEmpty()) "" else " ${f.unit}" } }
+
+/** What can be turned on this part. Without those whose position comes from a formula, because turning would overwrite the formula. */
+fun dialsOf(d: PartDefinition?, part: Part): List<Dial> = if (d == null || part.model != null) emptyList() else d.fields.mapNotNull { f -> dial(f)?.takeIf { it.turn(part.value(f)) != null } }
+fun dialOf(d: PartDefinition?, part: Part): Dial? = dialsOf(d, part).firstOrNull()
 
 /** A switch or button: the field that holds its position. */
 class Lever(private val field: Field) { val key get() = field.key
     fun at(part: Part) = field.choices.indexOf(part.value(field)).coerceAtLeast(0)
-    fun next(part: Part) = field.choices[(at(part) + 1) % field.choices.size] }
-fun leverOf(d: PartDefinition?, part: Part): Lever? = d?.fields?.firstOrNull { it.key == "state" && it.choices.size > 1 }?.takeIf { part.model == null }?.let(::Lever)
+    val label get() = field.label; val choices get() = field.choices
+    fun next(part: Part) = field.choices[(at(part) + 1) % field.choices.size]
+    /** What a tap on the place that belongs to choice [k] does: a switch flips, a key goes down or comes up again. */
+    fun tap(part: Part, k: Int) = if (choices.size == 2) next(part) else choices[if (at(part) == k) 0 else k] }
+/** Everything on the part that flips: its own position first, then switches and keys that are tapped one by one. */
+fun leversOf(d: PartDefinition?, part: Part): List<Lever> = if (d == null || part.model != null) emptyList() else d.fields.filter { it.choices.size > 1 && (it.key == "state" || it.dial == "tap") }.sortedByDescending { it.key == "state" }.map(::Lever)
+/** The one that moves when the part as a whole is tapped. */
+fun leverOf(d: PartDefinition?, part: Part): Lever? = leversOf(d, part).firstOrNull { it.key == "state" }
+/** The position of every setting that a drawing can depend on: which choice, or the number itself. */
+fun positions(d: PartDefinition?, part: Part): Map<String, Int> = d?.fields.orEmpty().mapNotNull { f -> (if (f.choices.isNotEmpty()) f.choices.indexOf(part.value(f)).coerceAtLeast(0) else if (f.dial.isEmpty()) null else Units.parse(part.value(f))?.value?.roundToInt())?.let { f.key to it } }.toMap()
 
 /** A knob on the sheet, in grid units. */
-class Knob(val part: Part, val dial: Dial, val x: Double, val y: Double, val value: String) { val turn get() = dial.turn(value) ?: 0.0 }
+class Knob(val part: Part, val dial: Dial, val x: Double, val y: Double, val value: String, /** Written to the right of it, or null for its value underneath. */ val name: String? = null) { val turn get() = dial.turn(value) ?: 0.0 }

@@ -128,13 +128,14 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
     fun turn(id: PartId, dial: Dial, to: Double, gesture: Any = "slide"): Boolean { val v = dial.text(to); if (project.circuit.parts[id]?.values?.get(dial.key) == v) return false
         // Which way it goes, for the picture. Small steps back, as a finger makes them, count as well.
         fun now(p: Project) = p.circuit.parts[id]?.let { q -> dial.turn(q.values[dial.key] ?: lib.of(p.circuit, q)?.fields?.firstOrNull { it.key == dial.key }?.default ?: "") } ?: 0.0
-        val way = (dial.turn(v) ?: 0.0).compareTo(now(project)); if (way != 0) turned = Turned(id, way, System.nanoTime() - (turned?.takeIf { it.part == id && it.way == way }?.let { (System.nanoTime() - it.at) % 1_363_636_363L } ?: 0L))
+        val way = (dial.turn(v) ?: 0.0).compareTo(now(project)); if (way != 0) turned = Turned(id, way, System.nanoTime() - (turned?.takeIf { it.part == id && it.way == way }?.let { (System.nanoTime() - it.at) % 1_363_636_363L } ?: 0L), dial.key)
         edit("Turn", "turn:${id.v}:$gesture") { ed.setValue(it, id, dial.key, v) }; follow(); return true }
     /** Sets the front panel of a supply. True when that changed it. */
     fun signal(id: PartId, s: Signal, gesture: Any): Boolean { val p = project.circuit.parts[id] ?: return false; if (s.text() == (p.values["value"] ?: "5")) return false; edit("Set ${p.refDes}", "signal:${id.v}:$gesture") { ed.setValue(it, id, "value", s.text()) }; return true }
     /** What was turned or flipped last. */ var turned by mutableStateOf<Turned?>(null)
     fun lever(id: PartId) = project.circuit.parts[id]?.let { leverOf(lib.of(project.circuit, it), it) }
-    fun flip(id: PartId, l: Lever) { turned = Turned(id, 0, System.nanoTime()); edit("Switch") { ed.setValue(it, id, l.key, l.next(it.circuit.parts.getValue(id))) }; follow() }
+    fun levers(id: PartId) = project.circuit.parts[id]?.let { leversOf(lib.of(project.circuit, it), it) }.orEmpty()
+    fun flip(id: PartId, l: Lever, /** Which key was tapped. */ k: Int = -1) { turned = Turned(id, 0, System.nanoTime(), l.key); edit("Switch") { val q = it.circuit.parts.getValue(id); ed.setValue(it, id, l.key, if (k < 0) l.next(q) else l.tap(q, k)) }; follow() }
 
     fun part(id: PartId, label: String, group: Any? = null, f: (Part) -> Part) = edit(label, group) { ed.setPart(it, id, f) }
     fun rename(id: PartId, ref: String): String? { val r = ref.trim(); if (!Regex("[A-Za-z][A-Za-z0-9_]*").matches(r)) return "Use a letter followed by letters or digits"

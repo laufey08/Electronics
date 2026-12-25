@@ -150,6 +150,11 @@ fun handlesOf(def: PartDefinition, part: Part): List<Handle> = if (panelOf(part)
 private fun handleOf(def: PartDefinition, part: Part): Handle? { val turn = (part.values["wiper"] ?: def.fields.firstOrNull { it.key == "wiper" }?.default ?: return null).let { Units.parse(it)?.value } ?: 0.5; val s = shapeOf(def, part)
     return when (def.physical(part).id) { "POT-9MM" -> Handle(V3(PITCH * 2, 17f, -5.2f), 4.6f); "TRIM-3386" -> Handle(V3(PITCH, 5.9f, -2.75f), 2.9f); "TRIM-3296" -> Handle(V3(PITCH + 3.4f, 11.3f, 1f), 1.2f)
         "SLIDE-60" -> Handle(V3((turn.toFloat().coerceIn(0f, 1f) - 0.5f) * 56f, 14f, 0f), 6f, V3(56f, 0f, 0f)); else -> Handle(V3(s.centre.x, s.size.y, s.centre.z), min(s.size.x, s.size.z) * 0.35f) } }
+/** A key or switch that can be pressed by itself: the setting it belongs to and which choice. */
+class Tap(val key: String, val choice: Int, val at: V3)
+fun tapsOf(def: PartDefinition, part: Part): List<Tap> { val id = def.physical(part).id; return when { id.startsWith("SW-DIP-") -> List(id.substringAfterLast('-').toInt() / 2) { Tap("s${it + 1}", 1, V3(it * PITCH, 7f, -1.5f * PITCH)) }
+    id == "KEYPAD-4X4" -> List(16) { Tap("key", it + 1, key(it)) }; else -> emptyList() } }
+/** The middle of a key on the 4x4 keypad. */ internal fun key(i: Int) = V3(-25.5f + 17f * (i % 4), 6f, -27f + 16f * (i / 4))
 /** Where a wire can be clipped onto a part on the table. */
 internal fun Mesher.post(p: V3, floor: Float = 0f) { paint(GOLD, 0.3f, 1f); at(p.x, 0f, p.z) { cylinder(1.1f, max(floor, p.y - 3f), p.y, 0.2f, 12) } }
 

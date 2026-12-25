@@ -86,6 +86,8 @@ class Alive(private val project: Project, private val lib: PartSource, private v
         "hot" -> steps(((x - 0.45) / 0.55).coerceIn(0.0, 1.0).pow(1.6))
         // [x] is in turns a second. Fast ones are slowed down, or the eye would see them stand still or run backwards.
         "turn" -> { val was = glow[id to name] ?: 0.0; val now = (was + dt * 2 * PI * x / (1 + abs(x) / 2.5)).mod(2 * PI); glow[id to name] = now; now.toFloat() }
+        // [x] is where it points, in radians.
+        "angle" -> ((x.mod(2 * PI) * 500).roundToInt() / 500f)
         "sound" -> steps(sqrt(x.coerceIn(0.0, 1.0)))
         else -> steps(x.coerceIn(0.0, 1.0)) }
     private fun steps(x: Double) = (x * 24).roundToInt() / 24f

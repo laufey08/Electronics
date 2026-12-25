@@ -13,7 +13,7 @@ import bench.app.design.*
 import bench.app.editor.*
 import bench.board.*
 import bench.model.*
-import bench.schematic.dialOf
+import bench.schematic.dialsOf
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -41,10 +41,10 @@ import kotlin.math.abs
         wire != null -> { note("${b.project.named(wire.a, m.lib)} to ${b.project.named(wire.b, m.lib)}. Drag the wire to bend it, an end to move it"); for ((x, n) in listOf(Axis.FREE to "Free", Axis.ALONG to "Along", Axis.ACROSS to "Across", Axis.HEIGHT to "Height")) Chip(n, b.axis == x) { b.axis = x }; IconBtn(Glyph.CORNER_DOWN_RIGHT, "Square corner, then the other way") { b.corner() }
             if (wire.bends.isNotEmpty()) { IconBtn(Glyph.SPLINE, "Straighten") { b.straighten() }; var n by remember { mutableIntStateOf(0) }; Slide((wire.height - 1) / 39f, { b.raise((1 + it * 39).toInt(), "raise$n") }, "Height above the board", Modifier.width(130.dp), onDone = { n++ }); Txt("${wire.height} mm", Bench.t.numberSmall, Bench.c.ink2, Modifier.width(48.dp)) }
             colours(); IconBtn(Glyph.TRASH, "Remove the wire", tint = Bench.c.danger) { b.lift() } }
-        part != null -> { val dial = dialOf(m.lib.of(b.project.circuit, part), part); val lever = m.lever(part.id); val fixed = b.parts.single().locked; note(part.refDes + if (fixed) ", locked in place" else "")
-            if (dial != null) { val f = m.lib.of(b.project.circuit, part)!!.fields.first { it.key == dial.key }; val v = part.values[dial.key] ?: f.default; var n by remember { mutableIntStateOf(0) }; Slide((dial.turn(v) ?: 0.0).toFloat(), { m.turn(part.id, dial, it.toDouble(), "bar$n") }, "Turn ${part.refDes}", Modifier.width(170.dp), onDone = { n++ }); DialNumber(m, part, f.label, dial, v) }
+        part != null -> { val def = m.lib.of(b.project.circuit, part); val dials = dialsOf(def, part); val fixed = b.parts.single().locked; note(part.refDes + if (fixed) ", locked in place" else "")
+            for (dial in dials) key(dial.key) { val f = def!!.fields.first { it.key == dial.key }; val v = part.values[dial.key] ?: f.default; var n by remember { mutableIntStateOf(0) }; Column(Modifier.width(if (dials.size > 1) 140.dp else 170.dp)) { if (dials.size > 1) Txt(f.label, Bench.t.small, Bench.c.ink2, Modifier.padding(start = 6.dp), 1); Slide((dial.turn(v) ?: 0.0).toFloat(), { m.turn(part.id, dial, it.toDouble(), "bar$n") }, "${if (dials.size > 1) f.label + " of" else "Turn"} ${part.refDes}", onDone = { n++ }) }; DialNumber(m, part, f.label, dial, v) }
             signalOf(part)?.let { SignalPanel(m, part, it, true) }
-            if (lever != null) IconBtn(Glyph.TOGGLE_RIGHT, "Switch ${part.refDes}") { m.flip(part.id, lever) }
+            for (l in m.levers(part.id)) if (l.key == "state") IconBtn(Glyph.TOGGLE_RIGHT, "Switch ${part.refDes}") { m.flip(part.id, l) } else if (l.choices.size == 2) Chip(l.label, l.at(part) == 1) { m.flip(part.id, l) } else for (k in 1 until l.choices.size) Chip(l.choices[k], l.at(part) == k) { m.flip(part.id, l, k) }
             if (part.id in b.live.broken) Button("Replace", kind = Btn.PLAIN, glyph = Glyph.REFRESH_CCW) { b.live.replace(part.id) } else if (b.parts.single().leads.size > 1) Button("Measure", kind = Btn.PLAIN, glyph = Glyph.GAUGE) { b.across(part.id) }
             Together(m); IconBtn(Glyph.TYPE, "Add text to ${part.refDes}") { b.write() }; IconBtn(Glyph.COPY, "Duplicate ${part.refDes}") { b.duplicate() }; Lock(fixed, part.refDes) { b.lock(setOf(Thing.OfPart(part.id)), !fixed) }; if (!fixed) { IconBtn(Glyph.ROTATE_CW, "Rotate") { b.rotate() }; IconBtn(Glyph.TRASH, "Take ${part.refDes} off the breadboard", tint = Bench.c.danger) { b.lift() } }; if (!wide) IconBtn(Glyph.SLIDERS_HORIZONTAL, "Inspector", onClick = onInspector) }
         b.parts.isNotEmpty() -> { val fixed = b.parts.all { it.locked }; note(m.group?.name ?: "${b.parts.size} parts"); Together(m); IconBtn(Glyph.TYPE, "Add text to them") { b.write() }; IconBtn(Glyph.COPY, "Duplicate them") { b.duplicate() }; if (b.parts.none { it.locked }) IconBtn(Glyph.ROTATE_CW, "Rotate them together") { b.rotate() }; Lock(fixed, "them") { b.lock(b.parts.mapTo(HashSet()) { Thing.OfPart(it.part) }, !fixed) }; if (b.parts.none { it.locked }) IconBtn(Glyph.TRASH, "Take them off the breadboard", tint = Bench.c.danger) { b.lift() } }

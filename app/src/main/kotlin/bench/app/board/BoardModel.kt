@@ -1,6 +1,7 @@
 package bench.app.board
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Offset
 import bench.app.editor.*
 import bench.board.*
 import bench.model.*
@@ -41,6 +42,10 @@ class Held(val hide: Set<Thing>, val ghosts: List<Drawn>, val at: V3, val why: S
     var room by mutableStateOf(bench.app.Studio())
     /** The knobs of a part, where they are on the bench. */
     fun handles(p: BbPart): List<Handle> { val part = project.circuit.parts[p.part]?.takeIf { it.model == null } ?: return emptyList(); val at = placer.pose(p); return m.lib.of(project.circuit, part)?.let { handlesOf(it, part) }.orEmpty().map { it.moved(at) } }
+    /** Presses what is under the finger: one key or switch of several, or else the switch that the part is. False when there is nothing to press. */
+    fun press(id: PartId, o: Offset): Boolean { val part = project.circuit.parts[id] ?: return false; val on = project.breadboard.parts.firstOrNull { it.part == id } ?: return false; val at = placer.pose(on); val def = m.lib.of(project.circuit, part) ?: return false
+        val (key, k) = tapsOf(def, part).minByOrNull { t -> orbit.screen(at.point(t.at))?.let { hypot(it.x - o.x, it.y - o.y) } ?: 1e9f }?.let { it.key to it.choice } ?: ("state" to -1)
+        m.flip(id, m.levers(id).firstOrNull { it.key == key } ?: return false, k); return true }
     val jumper get() = project.breadboard.jumpers.firstOrNull { it.id == wire }
     /** Selected parts that are on the bench. */
     val parts by derivedStateOf { val s = m.selectedParts.mapTo(HashSet()) { it.id }; project.breadboard.parts.filter { it.part in s } }

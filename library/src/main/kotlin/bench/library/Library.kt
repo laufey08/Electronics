@@ -104,7 +104,7 @@ class PartLibrary(files: List<RawFile>, private val checked: Set<String> = empty
         private val SMD = Regex("^(SO|TSSOP|SSOP|MSOP|SM|DPAK|D2PAK|QF|LQFP|TQFP|DFN|0|1|2)")
         private val json = Json { ignoreUnknownKeys = false }
         /** Order does not matter; parts may refer to anything in any file. */
-        val FILES = listOf("symbols", "basic", "discrete", "analog", "mixed", "logic", "io", "digital")
+        val FILES = listOf("symbols", "basic", "discrete", "analog", "mixed", "logic", "io", "digital", "devices")
 
         /** Pin numbers that tools/check_pinouts.py found to agree with an independent list. */
         private val SECOND_SOURCE = PinoutSource("memory, and it agrees with KiCad's symbol library. Check the datasheet of the exact part you buy", checked = "2026-12-24")
