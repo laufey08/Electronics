@@ -41,7 +41,7 @@ public:
     void read(void* to, uint8_t n) { uint8_t* p = (uint8_t*)to; on(); SPI.transfer(0x61); for (uint8_t i = 0; i < size; i++) { uint8_t v = SPI.transfer(0xFF); if (i < n) p[i] = v; } off(); put(NRF_STATUS, 0x40); }
     // Sends and waits: true when it was heard and answered (or when no answer was asked for).
     bool write(const void* from, uint8_t n, const bool quiet = false) {
-        const uint8_t* p = (const uint8_t*)from; put(NRF_STATUS, 0x70); on(); SPI.transfer(0xA0); for (uint8_t i = 0; i < size; i++) SPI.transfer(i < n ? p[i] : 0); off(); digitalWrite(ce, HIGH); unsigned long t = millis(); uint8_t s; do { s = say(0xFF); } while (!(s & 0x30) && millis() - t < 95); digitalWrite(ce, LOW); put(NRF_STATUS, 0x70); if (s & 0x10) say(0xE1); return s & 0x20;
+        const uint8_t* p = (const uint8_t*)from; put(NRF_STATUS, 0x70); on(); SPI.transfer(0xA0); for (uint8_t i = 0; i < size; i++) SPI.transfer(i < n ? p[i] : 0); off(); digitalWrite(ce, HIGH); unsigned long t = millis(); uint8_t s; do { delayMicroseconds(50); s = say(0xFF); } while (!(s & 0x30) && millis() - t < 95); digitalWrite(ce, LOW); put(NRF_STATUS, 0x70); if (s & 0x10) say(0xE1); return s & 0x20;
     }
     void flush_tx() { say(0xE1); }
     void flush_rx() { say(0xE2); }

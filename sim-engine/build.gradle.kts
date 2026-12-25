@@ -24,7 +24,7 @@ val hostBridge by tasks.registering(Exec::class) {
 }
 tasks.test {
     inputs.dir(rootProject.file("native/out/linux/lib")) // a rebuilt engine must be tested again
-    dependsOn(hostBridge)
+    inputs.files(hostBridge)
     systemProperty("java.library.path", layout.buildDirectory.dir("host").get().asFile.path)
     systemProperty("bench.codemodels", native.dir("out/linux/lib").asFile.path)
     maxHeapSize = "2g"; jvmArgs("--enable-native-access=ALL-UNNAMED")

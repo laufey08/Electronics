@@ -129,7 +129,7 @@ void World::settle(int n, double t) {
         if (u > m->tolerates + 0.4) { char c[120]; snprintf(c, sizeof c, "%.1f V on %s is more than this part allows (%.1f V)", u, p.name.c_str(), m->tolerates); m->remark(c); } }
 }
 double World::nextEvent() const { double n = crossings.empty() ? NONE : crossings.front().t; for (auto& m : all) n = std::min(n, m->next()); return n; }
-void World::Chip::drive(int pin, Drive d) { if (!avr || !on || inReset) return; push(pin, d, std::max(w.t1, avr->time(avr->now))); if (w.due < NONE || w.nextEvent() < w.goal) avr->stop = true; }
+void World::Chip::drive(int pin, Drive d) { if (!avr || !on || inReset) return; push(pin, d, std::max(w.t1, avr->time(avr->now))); if (w.due < w.goal || w.nextEvent() < w.goal) avr->stop = true; }
 void World::begin() { running = true; small = false; due = NONE; t1 = t2 = ran = edge = 0; busy = -1; old.clear(); wires.clear(); for (auto& m : all) m->begin(); for (auto& m : all) m->read(true); accept(0); apply(); due = NONE; }
 void World::apply() { jumped = true; for (auto& m : all) m->apply(); due = NONE; small = true; for (auto& m : all) for (Pin& p : m->pins) if (!p.quiet && p.want != p.set) due = std::min(due, p.at_);   // of two chips one may have run a little ahead
     // The first step after an edge: fine where edges follow each other quickly, coarser where there is time. ngspice shortens it by itself where a capacitor needs that.
@@ -139,23 +139,21 @@ void World::before(double t, double* delta) {
     if (all.empty() || t != bench_time()) return; if (t == 0) begin(); if (!running) return;
     if (due < NONE && t + *delta > due) *delta = std::max(due - t, tiny(t)); if (small) { small = false; bench_first_order(); *delta = std::min(*delta, first); }
 }
-/** Lives on until t, or until a pin that is in the circuit has to change. */
+/** Lives on until t, or until a pin that is in the circuit has to change. All chips get that far, also when the change of one of them is already waiting. */
 void World::live(double t) {
-    while (ran < t && due == NONE) {
-        goal = std::max(ran, std::min(t, nextEvent())); if (chips > 1) goal = std::min(goal, ran + (ran - busy < 20e-6 ? 125e-9 : 1e-6));   // several chips stay close to each other, closer still while there is traffic
-        for (auto& m : all) if (m->chip) { if (due < goal) goal = due; while (!m->run(goal) && due == NONE) goal = std::max(ran, std::min(goal, nextEvent())); }
-        if (due < NONE) { ran = due; return; } ran = goal;
-        while (!crossings.empty() && crossings.front().t <= ran && due == NONE) { const Crossing c = crossings.front(); crossings.erase(crossings.begin()); c.pin->cross = -1; c.member->see(*c.pin, !c.member->levelOf(*c.pin), c.t); }
-        for (auto& m : all) if (!m->chip && due == NONE) m->run(ran);
+    while (ran < t && ran < due) {
+        goal = std::max(ran, std::min({t, due, nextEvent()})); if (chips > 1) goal = std::min(goal, ran + (ran - busy < 20e-6 ? 125e-9 : 1e-6));   // several chips stay close to each other, closer still while there is traffic
+        for (auto& m : all) if (m->chip) { while (!m->run(goal) && due >= goal) goal = std::max(ran, std::min(goal, nextEvent())); goal = std::min(goal, due); }
+        ran = goal; if (due <= ran) return;
+        while (!crossings.empty() && crossings.front().t <= ran && due > ran) { const Crossing c = crossings.front(); crossings.erase(crossings.begin()); c.pin->cross = -1; c.member->see(*c.pin, !c.member->levelOf(*c.pin), c.t); }
+        for (auto& m : all) if (!m->chip && due > ran) m->run(ran);
     }
 }
 int World::after(double t, double* delta, bool redo) {
     if (!running || redo || t != bench_time()) return 0; t2 = t; crossings.clear();
     for (auto& m : all) { m->read(false); for (Pin& p : m->pins) if (p.cross >= 0) crossings.push_back({p.cross, m.get(), &p}); } std::stable_sort(crossings.begin(), crossings.end(), [](const Crossing& a, const Crossing& b) { return a.t < b.t; });
-    if (due == NONE) {
-        live(t);
-        if (due < t - tiny(t)) { if (due > t1 + 1e-10) { *delta = due - t1; return 1; } apply(); small = false; *delta = due < NONE ? std::clamp(due - t1, tiny(t1), first) : first; return 1; }
-    }
+    live(t);
+    if (due < t - tiny(t)) { if (due > t1 + 1e-10) { *delta = due - t1; return 1; } apply(); small = false; *delta = due < NONE ? std::clamp(due - t1, tiny(t1), first) : first; return 1; }
     const bool now = due <= t + tiny(t); accept(t); if (now || due <= t) apply(); return 0;
 }
 void World::publish(char* memory, bool whole) {
