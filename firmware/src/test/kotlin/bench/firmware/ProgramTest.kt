@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 /** Whole programs, compiled by our compiler and run on the simulated chip. */
 class ProgramTest {
     /** What avr-gcc's version of the same program prints is kept in resources/expected. */
-    private fun same(name: String, vararg chips: String) { val (a, b) = Run.program(name); for (c in chips) assertEquals(Run.expected(name).trimEnd(), Run.world(9000, listOf(c to Run.build(c, listOf(a, b)))).removePrefix("[0] ").trimEnd(), "$name on $c") }
+    private fun same(name: String, vararg chips: String) { val (a, b) = Run.program(name); for (c in chips) assertEquals(Run.expected(name).trimEnd(), Run.world(6000, listOf(c to Run.build(c, listOf(a, b)))).removePrefix("[0] ").trimEnd(), "$name on $c") }
     @Test fun numbers() = same("numbers", "atmega328p", "atmega2560", "atmega32a")
     @Test fun floats() = same("floats", "atmega328p", "atmega2560")
     @Test fun language() = same("language", "atmega328p", "atmega2560", "atmega32a")

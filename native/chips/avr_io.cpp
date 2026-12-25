@@ -7,7 +7,7 @@ namespace bench {
 using std::to_string;
 
 Avr::Avr(ChipInfo info, AvrHost& h, double f) : chip(std::move(info)), host(h), hz(f) {
-    data.assign(65536, 0); eeprom.assign(chip.eeprom, 0xFF); flash.assign(chip.flash / 2, 0xFFFF); breaks.assign(chip.flash / 2, 0); flashMask = chip.flash / 2 - 1; pageBuffer.assign(chip.page / 2, 0xFFFF); when.fill(NEVER); taken.fill(-1); compare.fill(-1); pcint.fill(-1);
+    data.assign(65537, 0); eeprom.assign(chip.eeprom, 0xFF); flash.assign(chip.flash / 2, 0xFFFF); breaks.assign(chip.flash / 2, 0); flashMask = chip.flash / 2 - 1; pageBuffer.assign(chip.page / 2, 0xFFFF); when.fill(NEVER); taken.fill(-1); compare.fill(-1); pcint.fill(-1);
     hook(0x5F, R_SREG, W_SREG); hook(0x5D, R_SPL, W_SPL); hook(0x5E, R_SPH, W_SPH);
     for (int l = 0; l < 25; l++) { const std::string n(1, static_cast<char>('A' + l)); Port& p = ports[l]; p.pin = R("PIN" + n); p.ddr = R("DDR" + n); p.port = R("PORT" + n); hook(p.pin, R_PIN, W_PIN, l); hook(p.ddr, 0, W_DDR, l); hook(p.port, 0, W_PORT, l); }
 
@@ -30,7 +30,8 @@ Avr::Avr(ChipInfo info, AvrHost& h, double f) : chip(std::move(info)), host(h), 
     adcsra = R("ADCSRA"); adcsrb = R("ADCSRB"); admux = R("ADMUX"); adcl = R("ADCL"); acsr = R("ACSR"); hook(adcsra, 0, W_ADCSRA); hook(acsr, R_ACSR, W_ACSR); hook(adcl, 0, W_RO); hook(adcl + 1, 0, W_RO); source({"ADC"}, adcsra, 4, adcsra, 3); source({"ANALOG_COMP", "ANA_COMP"}, acsr, 4, acsr, 3);
     for (int i = 0; i < 4; i++) { const std::string n = R("UDR0") >= 0 ? to_string(i) : ""; if (n.empty() && i) break; Usart u; u.udr = R("UDR" + n); if (u.udr < 0) continue; u.a = R("UCSR" + n + "A"); u.b = R("UCSR" + n + "B"); u.c = R("UCSR" + n + "C"); u.ubrrl = R("UBRR" + n + "L"); u.ubrrh = R("UBRR" + n + "H"); u.tx = P("TXD" + to_string(i)); u.rx = P("RXD" + to_string(i));
         // The ATmega32A keeps the high half of its rate behind the same address as its frame format; the top bit says which is meant.
-        if (u.ubrrh == u.c) { u.ubrrh = 0x1F0; hook(u.c, 0, W_UCSRC, i); } hook(u.udr, R_UDR, W_UDR, i); hook(u.a, 0, W_UCSRA, i); hook(u.b, 0, W_UCSRB, i);
+        // Here the program sees one address for both; the baud half is kept where no program can reach.
+        if (u.ubrrh == u.c) { u.ubrrh = 65536; hook(u.c, 0, W_UCSRC, i); } hook(u.udr, R_UDR, W_UDR, i); hook(u.a, 0, W_UCSRA, i); hook(u.b, 0, W_UCSRB, i);
         const std::string v = "USART" + n; source({(v + "_RX").c_str(), "USART_RX", "USART_RXC"}, u.a, 7, u.b, 7, true); source({(v + "_UDRE").c_str(), "USART_UDRE"}, u.a, 5, u.b, 5, true); source({(v + "_TX").c_str(), "USART_TX", "USART_TXC"}, u.a, 6, u.b, 6); usarts.push_back(u); }
     spcr = R("SPCR"); spsr = R("SPSR"); spdr = R("SPDR"); mosi = P("MOSI"); miso = P("MISO"); sck = P("SCK"); ss = P("SS"); hook(spcr, 0, W_SPCR); hook(spsr, R_SPSR, W_SPSR); hook(spdr, R_SPDR, W_SPDR); source({"SPI_STC"}, spsr, 7, spcr, 7);
     twbr = R("TWBR"); twsr = R("TWSR"); twar = R("TWAR"); twdr = R("TWDR"); twcr = R("TWCR"); twamr = R("TWAMR"); sda = P("SDA"); scl = P("SCL"); hook(twcr, 0, W_TWCR); hook(twsr, 0, W_TWSR); source({"TWI"}, twcr, 7, twcr, 0, true);
