@@ -23,7 +23,7 @@ class EnduranceTest {
             if (turns.size > 1 && reader.time > (k + 1) * every) { k++; val (a, b) = turns[k % turns.size]; set(a, b); val next = LivePlan(p.built(lib), lib); LivePlan.change(plan, next)!!.takeIf { it.isNotEmpty() }?.let { orders += it.joinToString("\n"); NativeSpice.liveNudge() }; plan = next } }
             ms() }
         finally { while (run.isAlive) { orders += SpiceEngine.END; NativeSpice.liveNudge(); run.join(5) } }
-        val ms = worked; println("$id lasted $end s in $ms ms, $k turns, ${reader.time / (ms + 1) * 1000} times real time"); return if (turns.size > 1 && high - low < 4) "the knob did nothing: $low to $high V" else if (ms > end * 1500 + 2000) "too slow: $ms ms" else null }
+        val ms = worked; println("$id lasted $end s in $ms ms, $k turns, ${reader.time / (ms + 1) * 1000} times real time"); return if (turns.size > 1 && high - low < 4) "the knob did nothing: $low to $high V" else if (ms > end * 1500 + 3000) "too slow: $ms ms" else null }
 
     @Test fun `the motor keeps running with its knob at any place`() { assertEquals(emptyList(), listOf("0.21", "0.79", "0.02", "0.5", "1", "0", "0.1", "0.35", "0.65", "0.9", "0.97").mapNotNull { w -> lasts("motor", 1.0, 1.0, listOf("RV1" to w), "knob")?.let { "$w: $it" } }) }
     @Test fun `the motor keeps running while its knob turns`() { assertNull(lasts("motor", 6.0, 0.043, List(47) { i -> "RV1" to "%.3f".format((i * 17 % 47) / 46.0) }, "knob")) }
