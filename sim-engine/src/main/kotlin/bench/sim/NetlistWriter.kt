@@ -212,7 +212,7 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
 
         private val insideWave = Regex("""(?i)\{[^}]*\}|\b[vi]\([^()]*\)|(?<![\w.])[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?[a-z0-9µμ]*""")
 
-        private val wave = Regex("(?i)^(sine?|pulse|pwl|exp|sffm|am|trnoise|trrandom)\\b")
+        private val wave = Regex("(?i)^(sine?|pulse|pwl|exp|sffm|am|trnoise|trrandom|bits)\\b")
 
         /** A waveform such as SINE(0 {A} 4k7) with every number written plainly. A bare value is a DC level. */
         fun waveText(text: String, scope: ParamScope): String {
@@ -222,8 +222,15 @@ class NetlistWriter(private val project: Project, private val lib: PartSource, p
             // In a formula V(a)-{x} must stay correct when x is negative; in a waveform such as SINE(...) brackets are not needed.
             fun plain(x: Double) = if (wave.containsMatchIn(t)) "$x" else "($x)"
             return insideWave.replace(t) { m -> if (m.value.startsWith("{")) plain(scope.value(m.value)) else if (m.value[0].isLetter()) m.value else Units.parse(m.value)?.value?.toString() ?: m.value }
-                .replace(Regex("(?i)\\bsine\\s*\\("), "SIN(")
+                .replace(Regex("(?i)\\bsine\\s*\\("), "SIN(").let { w -> bits.matchEntire(w)?.let { pattern(it.groupValues[1]) } ?: w }
         }
+        private val bits = Regex("(?i)\\s*bits\\s*\\(([^)]*)\\)\\s*")
+        /** BITS(low high bits-per-second) becomes 127 bits in an order without a pattern (PRBS-7), over and over. Every run gets the same ones. */
+        private fun pattern(args: String): String { val a = args.trim().split(Regex("[\\s,]+")).map { it.toDoubleOrNull() }; require(a.size == 3 && a.all { it != null && it.isFinite() } && a[2]!! > 0) { "Random bits need three numbers: BITS(low high bits per second)" }
+            val t = 1 / a[2]!!; val seq = prbs7(); val o = StringBuilder("PWL(0 ${a[seq[0]]} ${0.001 * t} ${a[seq[0]]}"); for (i in 1..seq.size) { val b = seq[i % seq.size]; val was = seq[i - 1]; if (b != was || i == seq.size) o.append(" ${i * t} ${a[was]} ${(i + 0.001) * t} ${a[b]}") }; return "$o) r=${0.001 * t}" }
+        /* The simulator starts again only at one of the listed times. */
+        /** The bits of x^7 + x^6 + 1: in 127 steps every row of seven bits comes once, except seven zeros. */
+        fun prbs7(): List<Int> { var s = 0x7F; return List(127) { val b = (s shr 6 xor (s shr 5)) and 1; s = (s shl 1 or b) and 0x7F; b } }
 
         /** Imported text may only define models. Everything else, above all what could run a command or open a file, is dropped. */
         fun safeModelText(text: String): List<String> {

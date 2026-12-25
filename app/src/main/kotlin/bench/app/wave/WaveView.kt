@@ -37,7 +37,7 @@ private val docks = mapOf(Dock.BOTTOM to ("At the bottom" to Glyph.PANEL_BOTTOM)
     val shown = w.all.toList(); val compare = m.done.filter { it.id in w.compare && it !== d }
     val curves by produceState(emptyList<Curve>(), shown, compare, d) { value = if (d == null || plot == null) emptyList() else withContext(Dispatchers.Default) { Curves.make(shown, compare + d, d, m.s.library) } }
     BoxWithConstraints(modifier.background(Bench.c.surface)) { val narrow = maxWidth < 560.dp; Column(Modifier.fillMaxSize()) {
-        val views = View.entries.filter { it != View.SPECTRUM && it != View.XY && it != View.MEASURE || time }.filter { plot != null || it == View.TABLE || it == View.LOG }
+        val views = View.entries.filter { it !in listOf(View.SPECTRUM, View.XY, View.MEASURE, View.EYE) || time }.filter { plot != null || it == View.TABLE || it == View.LOG }
         if (narrow && d != null) Segmented(views.map { it to it.label }, if (w.view in views) w.view else views.first(), Modifier.fillMaxWidth().padding(horizontal = Space.s, vertical = 4.dp)) { w.view = it }
         Row(bar.fillMaxWidth().padding(horizontal = Space.s, vertical = if (narrow) 0.dp else 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             if (d != null && !narrow) Box(Modifier.weight(1f, false)) { Segmented(views.map { it to it.label }, if (w.view in views) w.view else views.first(), Modifier.widthIn(max = 460.dp)) { w.view = it } } else Txt(if (d == null) "Results" else "Run ${d.id}", Bench.t.head, modifier = Modifier.weight(1f).padding(start = Space.m), max = 1)
@@ -57,7 +57,7 @@ private val docks = mapOf(Dock.BOTTOM to ("At the bottom" to Glyph.PANEL_BOTTOM)
             View.PLOT -> { Legend(m, curves); Panes(w, curves, plot!!, Modifier.weight(1f)); Readout(w, curves, plot.sweepName!!) }
             View.MEASURE -> Numbers(w, curves, Modifier.weight(1f))
             View.SPECTRUM -> SpectrumView(w, curves, Modifier.weight(1f))
-            View.XY -> XyView(w, curves, Modifier.weight(1f))
+            View.XY -> XyView(w, curves, Modifier.weight(1f)); View.EYE -> EyeView(m, curves, Modifier.weight(1f))
             View.TABLE -> Tables(m, d, Modifier.weight(1f)); View.LOG -> SelectionContainer(Modifier.weight(1f)) { Txt(d.result.log.ifBlank { "The engine reported nothing." } + "\n\nNetlist\n" + d.result.deck.joinToString("\n"), Bench.t.numberSmall, Bench.c.ink2, Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(20.dp)) } }
     }
     }
@@ -158,6 +158,18 @@ private fun period(k: Curve): Double? { val s = Span(k.x, k.y, k.x.first() + (k.
             PlotDraw.pane(ink, f, emptyList(), c, d, WaveState.unitOf(xn!!), WaveState.unitOf(ys[0].text), true, null, null)
             // shortcut: skips points when a run has more than 50,000, fine for loops and characteristic curves; use min/max reduction along the path if glitches matter here.
             for (y in ys) { val x = xs.firstOrNull { it.run == y.run } ?: continue; val step = (y.y.size / 50_000).coerceAtLeast(1); val p = FloatArray((y.y.size / step + 1) * 2); var n = 0; for (i in y.y.indices step step) { p[n++] = f.px(x.y[i]); p[n++] = f.py(y.y[i]) }; ink.poly(p, n, c.traces[y.color % c.traces.size], 2 * d, null) } } } }
+
+/** All bits of one trace over each other, and how far they leave a gap. */
+@Composable private fun EyeView(m: EditorModel, curves: List<Curve>, modifier: Modifier) { val w = m.wave; val c = Bench.c; val face = Export.face(LocalContext.current); val l = curves.filter { !it.old && it.run == 0 && it.y.isNotEmpty() }; val k = l.firstOrNull { it.text == w.eye } ?: l.lastOrNull(); val unit = WaveState.unitOf(k?.text ?: "")
+    val eye by produceState<Pair<Boolean, Eye?>>(false to null, k, w.bit) { value = false to null; value = true to k?.let { withContext(Dispatchers.Default) { Eye.of(it.x, it.y, w.bit) } } }; val (done, e) = eye
+    Column(modifier) { Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.m), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { if (l.size > 1) l.forEach { x -> Chip(x.text, x === k) { w.eye = x.text } }; if (e != null || w.bit != null) { Txt("Bits per second", Bench.t.small, c.ink2); val r = 1 / (w.bit ?: e!!.period); NumberBox(Units.format(r, "", 4), "Type the bits per second") { m.prompt = Prompt.Number("Bits per second", "bit/s", Units.format(r, "", 6), 1e-3..1e12) { w.bit = 1 / it } }; if (w.bit != null) Button("Measure it", kind = Btn.PLAIN) { w.bit = null } } }
+        if (e == null) { if (done) Txt("An eye diagram needs a signal that carries bits. Set a generator to Random bits, run long enough for a hundred of them, and add the trace on the Plot page.", Bench.t.body, c.ink2, Modifier.padding(20.dp)); return@Column }
+        Canvas(Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = "Eye diagram of ${k!!.text}" }) { val d = density; val lo = e.pieces.minOf { p -> (1 until p.size step 2).minOf { p[it] } }; val hi = e.pieces.maxOf { p -> (1 until p.size step 2).maxOf { p[it] } }; val room = (hi - lo) * 0.08; val f = PaneFrame(64 * d, 8 * d, size.width - 14 * d, size.height - 24 * d, 0.0, 2 * e.period, lo - room, hi + room, false, false); val ink = CanvasInk(drawContext.canvas.nativeCanvas, face); PlotDraw.pane(ink, f, emptyList(), c, d, "s", unit, true, null, null)
+            // Where many bits run over the same place, the thin lines add up and the picture gets denser.
+            val col = c.traces[k!!.color % c.traces.size].copy(alpha = (24f / e.pieces.size).coerceIn(0.12f, 0.8f)); ink.clip(f.left, f.top, f.right, f.bottom) { for (p in e.pieces) { val q = FloatArray(p.size); for (i in p.indices step 2) { q[i] = f.px(p[i]); q[i + 1] = f.py(p[i + 1]) }; ink.poly(q, q.size, col, 1.6f * d, null) }
+                if (e.height > 0) { val x = f.px(e.period * (0.5 + e.best)); ink.line(x, f.py(e.low), x, f.py(e.high), c.ink, 2 * d); val y = f.py(e.middle); ink.line(f.px(e.period / 2 + e.jitter / 2), y, f.px(e.period * 1.5 - e.jitter / 2), y, c.ink, 2 * d) } } }
+        Column(Modifier.fillMaxWidth().background(c.group).padding(horizontal = Space.m, vertical = 6.dp)) { Txt(if (e.height > 0) "Open by ${Units.format(e.height, unit, 3)} at ${(e.best * 100).roundToInt()} % of the bit, and for ${Units.format(e.width, "s", 3)} of ${Units.format(e.period, "s", 3)} at the middle" else "The eye is closed. A receiver would mistake some of the bits", Bench.t.numberSmall, if (e.height > 0) c.ink else c.danger)
+            Txt("The edges wander by ${Units.format(e.jitter, "s", 3)} (rms ${Units.format(e.jitterRms, "s", 3)}). ${e.bits} bits lie over each other.", Bench.t.small, c.ink2) } } }
 
 @Composable private fun Tables(m: EditorModel, d: Done, modifier: Modifier) = LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = Space.m, vertical = Space.s), verticalArrangement = Arrangement.spacedBy(Space.l)) {
     val r = d.result; val names = r.runs.flatMap { it.measured.keys }.distinct()

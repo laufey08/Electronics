@@ -7,14 +7,14 @@ import bench.sim.*
 
 class Shown(val text: String, val color: Int) { var visible by mutableStateOf(true) }
 class Pane { val traces = mutableStateListOf<Shown>(); var lo by mutableStateOf<Double?>(null); var hi by mutableStateOf<Double?>(null); var logY by mutableStateOf(false) }
-enum class View(val label: String) { PLOT("Plot"), MEASURE("Measure"), SPECTRUM("Spectrum"), XY("X-Y"), TABLE("Table"), LOG("Log") }
+enum class View(val label: String) { PLOT("Plot"), MEASURE("Measure"), SPECTRUM("Spectrum"), XY("X-Y"), EYE("Eye"), TABLE("Table"), LOG("Log") }
 
 /** What the waveform viewer shows. The horizontal range is shared by all panes, so they always line up. */
 @Stable class WaveState {
     val panes = mutableStateListOf(Pane()); var view by mutableStateOf(View.PLOT)
     var x0 by mutableStateOf<Double?>(null); var x1 by mutableStateOf<Double?>(null)
     /** How far the latest run reached, for the axis while no trace is shown. */ var span by mutableStateOf<Pair<Double, Double>?>(null); var logX by mutableStateOf(false); var a by mutableStateOf<Double?>(null); var b by mutableStateOf<Double?>(null)
-    var window by mutableStateOf(Fourier.Window.HANN); var xy by mutableStateOf<String?>(null)
+    var window by mutableStateOf(Fourier.Window.HANN); var xy by mutableStateOf<String?>(null); /** The trace of the eye diagram, and the time of one bit when it is not to be measured. */ var eye by mutableStateOf<String?>(null); var bit by mutableStateOf<Double?>(null)
     /** Ids of earlier runs drawn faintly behind the latest. */
     val compare = mutableStateListOf<Int>()
     /** The traces are only a first guess, so the first one that the user picks takes their place. */ private var guessed = false

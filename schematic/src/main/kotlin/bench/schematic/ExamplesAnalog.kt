@@ -37,6 +37,9 @@ internal val FILTERS = listOf(
     ex("Filters", "pi", "LC low-pass filter", "Flat up to 10 kHz, then falling 60 dB per decade. It wastes no power, because coils and capacitors only store it. Half the voltage stays in the 50 ohms of the source.", listOf("V(out)")) {
         part("V1", "vsource", 0, 7, v = arrayOf("value" to "SINE(0 1 5k)", "ac" to "1")); part("R1", "resistor", 6, 0, H, v = arrayOf("value" to "50")); part("C1", "capacitor", 12, 7, v = arrayOf("value" to "318n")); part("L1", "inductor", 18, 0, H, v = arrayOf("value" to "1.59m", "rser" to "0")); part("C2", "capacitor", 24, 7, v = arrayOf("value" to "318n")); part("R2", "resistor", 31, 7, v = arrayOf("value" to "50"))
         wire("V1.+ R1.1"); wire("R1.2 C1.1 L1.1"); tie("out", "L1.2 C2.1 R2.1"); gnd("V1.- C1.2 C2.2 R2.2"); run(".ac dec 100 100 1meg", ".tran 1m") },
+    ex("Filters", "eye", "Eye diagram of a slow line", "A million random bits a second go down a line that rounds every edge. Open the Eye page of the results: the gap in the middle is what tells a receiver 0 from 1.", listOf("V(in)", "V(far)")) {
+        part("V1", "vsource", 0, 7, v = arrayOf("value" to "BITS(0 1 1Meg)")); part("R1", "resistor", 8, 0, H, v = arrayOf("value" to "1k")); part("C1", "capacitor", 17, 7, v = arrayOf("value" to "400p"))
+        wire("V1.+ R1.1"); tie("far", "R1.2 C1.1"); gnd("V1.- C1.2"); net("in", 0, 0); run(".tran 130u") },
 )
 
 internal val POWER = listOf(

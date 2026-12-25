@@ -29,6 +29,8 @@ class HandCalculationTest {
         look("transformer") { near(8.5, span("V(out)", 0.02).max, 0.3) }
         done() }
     @Test fun filters() {
+        look("eye") { val e = Eye.of(x, this["V(far)"])!!; val left = exp(-1 / 0.4); near(1e-6, e.period, 1e-9, "bit"); near(1 - 2 * left, e.height, 0.01, "height"); near(-0.4e-6 * ln(1 - left), e.jitter, 3e-9, "jitter"); near(0.5, e.middle, 0.01)
+            val sent = Eye.of(x, this["V(in)"])!!; near(1.0, sent.height, 1e-3, "sent"); near(0.0, sent.jitter, 2e-9, "sent jitter"); near(1e-6, Eye.of(x, this["V(far)"], 1e-6)!!.period, 0.0) }
         look("highpass") { near(-3.0, at("dB(V(out))", 159.2), 0.1); near(-20.0, at("dB(V(out))", 15.92), 0.2) }
         look("bandpass") { val v = this["V(out)"]; val top = v.indices.maxBy { v[it] }; near(5033.0, x[top], 60.0); val pass = x.indices.filter { v[it] > sqrt(0.5) }; near(3.16, x[top] / (x[pass.last()] - x[pass.first()]), 0.15, "Q") }
         look("notch") { near(0.0, this["V(out)"].min(), 0.01); near(60.0, x[this["V(out)"].let { v -> v.indices.minBy { v[it] } }], 1.0); near(1.0, at("V(out)", 1000.0), 0.05) }
