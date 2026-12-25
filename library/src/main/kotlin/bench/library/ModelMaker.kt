@@ -40,7 +40,7 @@ object ModelMaker {
 
     /**
      * BJT from: hfe (typical, at collector current ic), vbe at ic, ft at ift, ccb and ceb (junction capacitances),
-     * vaf (Early voltage), vsat at icsat with ibsat, and icmax where gain has fallen to half.
+     * vaf (Early voltage), vsat at icsat, and icmax where gain has fallen to half. The gain counts at 5 V between collector and emitter.
      */
     fun bjt(type: String, v: Map<String, Double>): String {
         val ic = v.getValue("ic"); val hfe = v.getValue("hfe"); val ikf = v["ikf"] ?: (v.getValue("icmax"))
@@ -48,9 +48,11 @@ object ModelMaker {
         val ceb = v["ceb"] ?: 1e-11; val ccb = v["ccb"] ?: 4e-12
         // fT = gm / 2π(Cπ + Cμ), and Cπ = gm·TF + CJE, so TF = 1/(2π·fT) − (CJE + CJC)·VT/I.
         val tf = v["ft"]?.let { max(1 / (2 * PI * it) - (1.4 * ceb + ccb) * VT / (v["ift"] ?: ic), 1e-12) }
-        val rc = v["vsat"]?.let { max((it - 0.06) / v.getValue("icsat"), 1e-3) * 0.6 }
-        return "$type(" + of("IS" to isat, "BF" to hfe * (1 + ic / ikf), "VAF" to (v["vaf"] ?: 80.0), "IKF" to ikf, "ISE" to v["ise"], "NE" to v["ise"]?.let { 1.6 },
-            "BR" to (v["br"] ?: 4.0), "RB" to v["rb"], "RC" to rc, "RE" to v["re"], "CJE" to ceb, "VJE" to 0.75, "MJE" to 0.35, "CJC" to ccb, "VJC" to 0.6, "MJC" to 0.35,
+        val vaf = v["vaf"] ?: 80.0; val br = v["br"] ?: 4.0
+        // Saturation is measured with a base current of a tenth. The junctions alone keep a few tens of millivolts apart, and resistance explains the rest.
+        val rc = v["vsat"]?.let { val sat = v.getValue("icsat"); val fallen = hfe * (1 + ic / ikf) / (1 + sat / ikf); val own = VT * ln((1 + 11 / br) / (1 - 10 / max(fallen, 11.0))); max((it - own) / sat, 1e-3) }
+        return "$type(" + of("IS" to isat, "BF" to hfe * (1 + ic / ikf) / (1 + 4.3 / vaf), "VAF" to vaf, "IKF" to ikf, "ISE" to v["ise"], "NE" to v["ise"]?.let { 1.6 },
+            "BR" to br, "RB" to v["rb"], "RC" to rc, "RE" to v["re"], "CJE" to ceb, "VJE" to 0.75, "MJE" to 0.35, "CJC" to ccb, "VJC" to 0.6, "MJC" to 0.35,
             "TF" to tf, "TR" to (v["ts"]?.let { it / 2 } ?: tf?.let { it * 50 })) + ")"
     }
 
@@ -65,13 +67,16 @@ object ModelMaker {
         var vto = vth; var kp = 0.0
         repeat(4) { kp = 1 / (ron * share * (v.getValue("vgs") - vto)); vto = vth - SLOPE * ln(exp(sqrt(2 * 2.5e-4 / kp) / SLOPE) - 1) }
         val ciss = v.getValue("ciss"); val crss = v.getValue("crss"); val vcap = v["vcap"] ?: 25.0
+        // The model lets the feedback capacitance fall along an arctangent, from its largest to its smallest value. This picks the smallest so that the curve passes through crss at vcap.
+        val k = (PI / 2 - atan(0.5 * vcap)) / (1 + PI / 2); val most = v["cgdmax"] ?: (crss * min(12.0, (1 - 0.3 * (1 - k)) / k)); val least = max((crss - k * most) / (1 - k), crss * 0.05)
         val cjo = (v.getValue("coss") - crss) * (1 + vcap / 0.8).pow(0.5)
         return "VDMOS(" + (if (p) "pchan " else "nchan ") + of("VTO" to if (p) -vto else vto, "KSUBTHRES" to SLOPE, "KP" to kp, "RD" to ron * (1 - share) * 0.8, "RS" to ron * (1 - share) * 0.2,
-            "RG" to (v["rg"] ?: 3.0), "LAMBDA" to (v["lambda"] ?: 0.01), "CGS" to ciss - crss, "CGDMIN" to crss, "CGDMAX" to (v["cgdmax"] ?: (crss * 12)), "A" to 0.5,
+            "RG" to (v["rg"] ?: 3.0), "LAMBDA" to (v["lambda"] ?: 0.01), "CGS" to ciss - crss, "CGDMIN" to least, "CGDMAX" to most, "A" to 0.5,
             "CJO" to cjo, "VJ" to 0.8, "M" to 0.5, "IS" to (v["is"] ?: 1e-11), "N" to 1.2, "RB" to ron * 0.5, "TT" to (v["trr"] ?: 1e-7), "BV" to v["bv"], "IBV" to v["bv"]?.let { 2.5e-4 }) + ")"
     }
 
-    /** JFET from idss and the gate cut-off voltage vp: Id = BETA·(Vgs − Vp)², so BETA = Idss / Vp². */
-    fun jfet(type: String, v: Map<String, Double>) = "$type(" + of("VTO" to -abs(v.getValue("vp")), "BETA" to v.getValue("idss") / v.getValue("vp").pow(2),
-        "LAMBDA" to (v["lambda"] ?: 0.01), "RD" to (v["rd"] ?: 5.0), "RS" to (v["rs"] ?: 5.0), "CGS" to (v["cgs"] ?: 4e-12), "CGD" to (v["cgd"] ?: 1.5e-12), "IS" to 1e-14) + ")"
+    /** JFET from idss and the gate cut-off voltage vp: Id = BETA·(Vgs − Vp)²·(1 + LAMBDA·Vds). Idss counts at 10 V, where the current through RS already closes the gate a little. */
+    fun jfet(type: String, v: Map<String, Double>): String { val vp = abs(v.getValue("vp")); val idss = v.getValue("idss"); val rs = v["rs"] ?: 5.0; val lambda = v["lambda"] ?: 0.01
+        return "$type(" + of("VTO" to -vp, "BETA" to idss / (vp - min(idss * rs, vp / 2)).pow(2) / (1 + lambda * 10),
+        "LAMBDA" to lambda, "RD" to (v["rd"] ?: 5.0), "RS" to rs, "CGS" to (v["cgs"] ?: 4e-12), "CGD" to (v["cgd"] ?: 1.5e-12), "IS" to 1e-14) + ")" }
 }

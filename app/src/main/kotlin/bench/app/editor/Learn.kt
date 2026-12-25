@@ -18,11 +18,11 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.withLock
 import kotlin.math.abs
 
-/** What the learning sheet shows: the calculators, or words about some parts (none means the whole circuit). */
-sealed interface Learn { data object Calculate : Learn; data class About(val parts: Set<PartId>) : Learn }
+/** What the learning sheet shows: the calculators, words about some parts (none means the whole circuit), or parts to make, to replace or to pick from a file. */
+sealed interface Learn { data object Calculate : Learn; data class About(val parts: Set<PartId>) : Learn; data object Make : Learn; data class Alike(val part: PartId) : Learn; data class Found(val parts: List<SavedPart>) : Learn }
 
 @Composable fun LearnSheet(m: EditorModel) { val now = m.learn; var last by remember { mutableStateOf(now) }; if (now != null) last = now
-    Sheet(now != null, if (last is Learn.Calculate) "Calculators" else "Explain this", { m.learn = null }, 0.9f) { when (val l = last) { is Learn.About -> Explained(m, l.parts); else -> CalculatorList() } } }
+    Sheet(now != null, when (last) { is Learn.Calculate -> "Calculators"; Learn.Make -> "Make a part"; is Learn.Alike -> "Similar parts"; is Learn.Found -> "Parts in this file"; else -> "Explain this" }, { m.learn = null }, 0.9f) { when (val l = last) { is Learn.About -> Explained(m, l.parts); Learn.Make -> MakePart(m); is Learn.Alike -> Alike(m, l.part); is Learn.Found -> Found(m, l.parts); else -> CalculatorList() } } }
 
 /** All calculators, one open at a time. */
 @Composable fun ColumnScope.CalculatorList() { var open by rememberSaveable { mutableStateOf<String?>(null) }; var q by remember { mutableStateOf("") }; val k = q.trim().lowercase()

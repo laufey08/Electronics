@@ -40,7 +40,7 @@ class BoardEditor(private val lib: PartSource) {
     fun lock(p: Project, things: Set<Thing>, on: Boolean): Project = p.bb { l -> l.copy(parts = l.parts.map { if (Thing.OfPart(it.part) in things) it.copy(locked = on) else it }, boards = l.boards.map { if (Thing.OfBoard(it.id) in things) it.copy(locked = on) else it }) }
 
     /** A new part that so far exists only on the breadboard. */
-    fun newPart(p: Project, def: PartDefId, values: Map<String, String> = emptyMap()): Pair<Project, PartId> { val d = requireNotNull(lib.find(def)) { "This part is not in the library" }; val refs = p.circuit.parts.values.mapTo(HashSet()) { it.refDes.uppercase() }
+    fun newPart(p: Project, def: PartDefId, values: Map<String, String> = emptyMap()): Pair<Project, PartId> { val d = requireNotNull(lib.of(p.circuit, Part(PartId(""), "", def))) { "This part is not in the library" }; val refs = p.circuit.parts.values.mapTo(HashSet()) { it.refDes.uppercase() }
         val id = PartId(fresh("b", p.circuit.parts.keys.mapTo(HashSet()) { it.v })); val part = Part(id, fresh(d.prefix, refs), def, values = values); return p.copy(circuit = p.circuit.copy(parts = p.circuit.parts + (id to part))) to id }
     fun place(p: Project, s: Spot): Project { require(s.ok); return p.bb { l -> l.copy(parts = l.parts.filter { it.part != s.part.part } + s.part) } }
     /** Takes a part off the breadboard. It stays in the project when the schematic has it. */

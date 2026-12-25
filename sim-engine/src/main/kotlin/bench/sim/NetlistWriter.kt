@@ -257,7 +257,7 @@ object ModelIndex {
         var depth = 0
         return DirectiveParser.lines(text).mapNotNull { l ->
             val t = l.split(Regex("""[\s()]+""")).filter { it.isNotEmpty() }
-            when (t[0].lowercase()) {
+            when (t.firstOrNull()?.lowercase()) {
                 ".subckt" -> if (depth++ == 0 && t.size > 1)
                     Entry(t[1], 'x', t.drop(2).takeWhile { !it.equals("params:", true) && '=' !in it }, "subckt") else null
                 ".ends" -> { depth--; null }

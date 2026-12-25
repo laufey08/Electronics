@@ -140,6 +140,9 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
     fun flip(id: PartId, l: Lever, /** Which key was tapped. */ k: Int = -1) { turned = Turned(id, 0, System.nanoTime(), l.key); edit("Switch") { val q = it.circuit.parts.getValue(id); ed.setValue(it, id, l.key, if (k < 0) l.next(q) else l.tap(q, k)) }; follow() }
 
     fun part(id: PartId, label: String, group: Any? = null, f: (Part) -> Part) = edit(label, group) { ed.setPart(it, id, f) }
+    /** Puts another part with the same pins in the place of one, in all views. */
+    fun replace(id: PartId, to: PartDefinition) { val was = project.breadboard.parts.any { it.part == id }; edit("Use ${to.name}") { p -> val q = Similar(s.library).swap(p, id, to); if (was && to.packages.isNotEmpty()) bench.board.BoardEditor(lib).repack(q, id, q.circuit.parts.getValue(id).let { x -> x.pkg ?: to.packages[0].id }) else q }; learn = null
+        message = "${project.circuit.parts[id]?.refDes} is now ${to.name}" + if (was && project.breadboard.parts.none { it.part == id }) ". It does not fit in its old place on the breadboard, so put it back in" else "" }
     fun rename(id: PartId, ref: String): String? { val r = ref.trim(); if (!Regex("[A-Za-z][A-Za-z0-9_]*").matches(r)) return "Use a letter followed by letters or digits"
         if (project.circuit.parts.values.any { it.id != id && it.refDes.equals(r, true) }) return "$r is already used"; part(id, "Rename") { it.copy(refDes = r) }; return null }
 

@@ -7,28 +7,35 @@ import kotlin.math.*
 /** Opens boards of KiCad 6 and later. */
 class KiCadBoard(private val lib: PartSource) {
     class Opened(val project: Project, val notConverted: List<String>)
+    private class Foot(val ref: String, val value: String, val lib: String, val at: Nm, val rot: Double, val bottom: Boolean, val locked: Boolean, val pads: List<Pair<Pad, Sexp>>, val body: Box)
+    private fun v(x: Double?): Long { val d = x ?: throw IllegalArgumentException("A place on this board is damaged"); require(abs(d) < 5000) { "A place on this board is damaged" }; return mm(d) }
+    private fun pt(e: Sexp?, i: Int = 1) = Nm(v(e?.num(i)), v(e?.num(i + 1)))
+    /** One footprint, on a board or in a file of its own. */
+    private fun foot(f: Sexp, note: (String) -> Unit): Foot { val at = f["at"]; val rot = at?.num(3) ?: 0.0; val bottom = f["layer"]?.word(1) == "B.Cu"
+        fun text(k: String) = f.all("property").firstOrNull { it.word(1) == k }?.word(2) ?: f.all("fp_text").firstOrNull { it.word(1) == k.lowercase() }?.word(2) ?: ""
+        fun x(d: Double?) = v(d).let { if (bottom) -it else it }
+        val pads = f.all("pad").mapNotNull { p -> val kind = p.word(2); val z = p["size"]; val r = (((p["at"]?.num(3) ?: 0.0) - rot) % 180 + 180) % 180; val flat = r < 45 || r > 135; if (abs(r) > 1 && abs(r - 90) > 1 && abs(r - 180) > 1 && z?.num(1) != z?.num(2)) note("${text("Reference")}: a slanting pad was turned straight")
+            val drill = p["drill"]; val oval = drill?.word(1) == "oval"; val hw = drill?.num(if (oval) 2 else 1)?.let(::v) ?: 0; val hh = (if (oval) drill?.num(3)?.let(::v) else null) ?: hw; val w = max(v(z?.num(1)), if (kind == "np_thru_hole") hw else 0); val h = max(v(z?.num(2)), if (kind == "np_thru_hole") hh else 0)
+            if (kind != "np_thru_hole" && p["layers"]?.items.orEmpty().none { it.text.orEmpty().endsWith(".Cu") }) return@mapNotNull null // only an opening for paste
+            if (w <= 0 || h <= 0) return@mapNotNull null; val on = p["layers"]?.items.orEmpty().mapNotNull { it.text }; val here = if (bottom) "B.Cu" else "F.Cu"; val far = kind != "thru_hole" && kind != "np_thru_hole" && here !in on && "*.Cu" !in on && "F&B.Cu" !in on; if (kind == "smd" && !far && on.size > 1 && (if (bottom) "F.Cu" else "B.Cu") in on) note("${text("Reference")}: a pad on both faces without a hole stays on one face only")
+            val form = when (p.word(3)) { "circle", "oval" -> Form.ROUND; "roundrect" -> Form.SOFT; "rect" -> Form.RECT; else -> { note("${text("Reference")}: a pad with a special shape became a rectangle"); Form.RECT } }
+            Pad(if (kind == "np_thru_hole") "" else p.word(1).orEmpty().ifEmpty { "0" }, x(p["at"]?.num(1)), v(p["at"]?.num(2)), if (flat) w else h, if (flat) h else w, form, if (kind == "smd" || kind == "connect") 0 else if (flat) hw else hh, if (kind == "smd" || kind == "connect") 0 else if (flat) hh else hw, far) to p }
+        val yard = f.items.filter { (it.name == "fp_line" || it.name == "fp_rect") && it["layer"]?.word(1).orEmpty().endsWith("CrtYd") }.flatMap { listOf(it["start"], it["end"]) }.map { Nm(x(it?.num(1)), v(it?.num(2))) }
+        val all = pads.map { (p, _) -> Box(p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2) }; val body = if (yard.size > 1) Box(yard.minOf { it.x }, yard.minOf { it.y }, yard.maxOf { it.x }, yard.maxOf { it.y }).grow(-mm(0.25)) else all.reduceOrNull(Box::plus) ?: Box(-MM, -MM, MM, MM)
+        return Foot(text("Reference"), text("Value"), f.word(1).orEmpty(), if (at == null) Nm(0, 0) else pt(at), rot, bottom, f.flag("locked"), pads, body) }
+
+    /** The pads and body of a .kicad_mod file, as the value of a part that names its own footprint, and what became different. */
+    fun footprint(text: String): Pair<String, List<String>> { val f = Sexp.read(text); require(f.name == "footprint" || f.name == "module") { "This is not a KiCad footprint" }; val notes = ArrayList<String>(); val o = foot(f) { if (it.substringAfter(": ") !in notes) notes += it.substringAfter(": ") }
+        require(o.pads.any { it.first.number.isNotEmpty() }) { "This footprint has no pads with a number" }; require(o.pads.size <= 3000) { "This footprint has more than 3000 pads" }; return Footprints.kept(o.pads.map { it.first }, o.body) to notes }
+
     /** Puts the board into the project of the schematic it belongs to, or makes parts and nets from the board itself when there is none. */
     fun import(text: String, name: String, drawing: KiCad.Opened? = null): Opened {
         val b = Sexp.read(text); require(b.name == "kicad_pcb") { "This is not a KiCad board" }; val notes = ArrayList<String>(); fun note(s: String) { if (notes.size < 200 && s !in notes) notes += s }
         val copper = b["layers"]?.items.orEmpty().mapNotNull { it.items.getOrNull(1)?.text }.filter { it.endsWith(".Cu") }.sortedBy { when (it) { "F.Cu" -> 0; "B.Cu" -> 99; else -> it.removePrefix("In").removeSuffix(".Cu").toIntOrNull() ?: 50 } }
         val ours = HashMap<String, String>(); copper.forEachIndexed { i, l -> when { l == "F.Cu" -> ours[l] = "F"; l == "B.Cu" -> ours[l] = "B"; i <= 2 -> ours[l] = "$i" } }; if (copper.size > 4) note("The board has ${copper.size} copper layers. BENCH has up to 4, so the tracks on ${copper.drop(3).dropLast(1).joinToString()} are left out")
         val netNames = b.all("net").associate { it.word(1).orEmpty() to it.word(2).orEmpty() }; /** Before KiCad 10 things point to a net by its number, since then by its name. */ fun net(e: Sexp) = e["net"]?.let { it.word(2) ?: netNames[it.word(1)] ?: it.word(1) }.orEmpty()
-        fun v(x: Double?): Long { val d = x ?: throw IllegalArgumentException("A place on this board is damaged"); require(abs(d) < 5000) { "A place on this board is damaged" }; return mm(d) }
-        fun pt(e: Sexp?, i: Int = 1) = Nm(v(e?.num(i)), v(e?.num(i + 1)))
 
-        class Foot(val ref: String, val value: String, val lib: String, val at: Nm, val rot: Double, val bottom: Boolean, val locked: Boolean, val pads: List<Pair<Pad, Sexp>>, val body: Box)
-        val feet = b.all("footprint").plus(b.all("module")).also { require(it.size <= 5000) { "This board has more than 5000 parts" } }.map { f -> val at = f["at"]; val rot = at?.num(3) ?: 0.0; val bottom = f["layer"]?.word(1) == "B.Cu"
-            fun text(k: String) = f.all("property").firstOrNull { it.word(1) == k }?.word(2) ?: f.all("fp_text").firstOrNull { it.word(1) == k.lowercase() }?.word(2) ?: ""
-            fun x(d: Double?) = v(d).let { if (bottom) -it else it }
-            val pads = f.all("pad").mapNotNull { p -> val kind = p.word(2); val z = p["size"]; val r = (((p["at"]?.num(3) ?: 0.0) - rot) % 180 + 180) % 180; val flat = r < 45 || r > 135; if (abs(r) > 1 && abs(r - 90) > 1 && abs(r - 180) > 1 && z?.num(1) != z?.num(2)) note("${text("Reference")}: a slanting pad was turned straight")
-                val drill = p["drill"]; val oval = drill?.word(1) == "oval"; val hw = drill?.num(if (oval) 2 else 1)?.let(::v) ?: 0; val hh = (if (oval) drill?.num(3)?.let(::v) else null) ?: hw; val w = max(v(z?.num(1)), if (kind == "np_thru_hole") hw else 0); val h = max(v(z?.num(2)), if (kind == "np_thru_hole") hh else 0)
-                if (kind != "np_thru_hole" && p["layers"]?.items.orEmpty().none { it.text.orEmpty().endsWith(".Cu") }) return@mapNotNull null // only an opening for paste
-                if (w <= 0 || h <= 0) return@mapNotNull null; val on = p["layers"]?.items.orEmpty().mapNotNull { it.text }; val here = if (bottom) "B.Cu" else "F.Cu"; val far = kind != "thru_hole" && kind != "np_thru_hole" && here !in on && "*.Cu" !in on && "F&B.Cu" !in on; if (kind == "smd" && !far && on.size > 1 && (if (bottom) "F.Cu" else "B.Cu") in on) note("${text("Reference")}: a pad on both faces without a hole stays on one face only")
-                val form = when (p.word(3)) { "circle", "oval" -> Form.ROUND; "roundrect" -> Form.SOFT; "rect" -> Form.RECT; else -> { note("${text("Reference")}: a pad with a special shape became a rectangle"); Form.RECT } }
-                Pad(if (kind == "np_thru_hole") "" else p.word(1).orEmpty().ifEmpty { "0" }, x(p["at"]?.num(1)), v(p["at"]?.num(2)), if (flat) w else h, if (flat) h else w, form, if (kind == "smd" || kind == "connect") 0 else if (flat) hw else hh, if (kind == "smd" || kind == "connect") 0 else if (flat) hh else hw, far) to p }
-            val yard = f.items.filter { (it.name == "fp_line" || it.name == "fp_rect") && it["layer"]?.word(1).orEmpty().endsWith("CrtYd") }.flatMap { listOf(it["start"], it["end"]) }.map { Nm(x(it?.num(1)), v(it?.num(2))) }
-            val all = pads.map { (p, _) -> Box(p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2) }; val body = if (yard.size > 1) Box(yard.minOf { it.x }, yard.minOf { it.y }, yard.maxOf { it.x }, yard.maxOf { it.y }).grow(-mm(0.25)) else all.reduceOrNull(Box::plus) ?: Box(-MM, -MM, MM, MM)
-            Foot(text("Reference"), text("Value"), f.word(1).orEmpty(), pt(at), rot, bottom, f.flag("locked"), pads, body) }
+        val feet = b.all("footprint").plus(b.all("module")).also { require(it.size <= 5000) { "This board has more than 5000 parts" } }.map { foot(it, ::note) }
 
         // A footprint with nothing but bare or unconnected holes is a screw hole.
         val (screws, real) = feet.partition { f -> f.pads.isNotEmpty() && f.pads.all { (p, e) -> p.through && net(e).isEmpty() && (p.number.isEmpty() || f.pads.map { it.first.number }.distinct().size == 1) } && (drawing == null || f.ref !in drawing.pins) }

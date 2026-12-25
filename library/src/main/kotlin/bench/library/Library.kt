@@ -81,7 +81,14 @@ class PartLibrary(files: List<RawFile>, private val checked: Set<String> = empty
         } catch (e: IllegalStateException) { throw IllegalStateException("${p.id}: ${e.message}", e) }
     }
 
-    private fun make(kind: String, d: Map<String, Double>) = when (kind) {
+    /** What builds the model of a part from datasheet figures: diode, npn, nmos… Op-amps share one model. */
+    fun maker(id: PartDefId): String? = raw[id.v]?.let { p -> merged(p).let { it.maker ?: "opamp".takeIf { _ -> it.uses == listOf("opamp") } } }
+    /** The datasheet figures that the model of a part was built from. */
+    fun data(id: PartDefId): Map<String, Double> = raw[id.v]?.let { merged(it).data }.orEmpty()
+    /** The equations of a logic chip, so that two chips with the same job can be told. */
+    fun logic(id: PartDefId): Any? = raw[id.v]?.let { merged(it).logic }
+
+    fun make(kind: String, d: Map<String, Double>) = when (kind) {
         "diode" -> ModelMaker.diode(d)
         "zener" -> ModelMaker.zener(d.getValue("vz"), d.getValue("izt"), d.getValue("zzt"), d)
         "npn", "pnp" -> ModelMaker.bjt(kind.uppercase(), d)

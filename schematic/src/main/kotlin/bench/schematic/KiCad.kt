@@ -128,6 +128,10 @@ class KiCad(private val lib: PartSource) {
         val units = (1..s.count.coerceAtLeast(1)).map { u -> s.pins(u, 1).distinctBy { it.number.ifEmpty { it } }.let { l -> val seen = HashSet<String>(); l.map { p -> Boxed(word(p), p.number, Pt(g(p.x), -g(p.y)), Pt(g(p.x + p.long * intArrayOf(1, 0, -1, 0)[p.turn]), -g(p.y + p.long * intArrayOf(0, 1, 0, -1)[p.turn]))) }.filter { seen.add(it.t) } } }.filter { it.isNotEmpty() }
         return Match(boxId(value.ifBlank { id.substringAfter(':') }, units).v, s.all.associate { it.number to word(it) }, mapOf(NOTE to "BENCH has no ${value.ifBlank { id.substringAfter(':') }}. It is a box with its pins, for the drawing and the board, without a simulation")) }
 
+    /** The symbols of a .kicad_sym file, as parts that are boxes with the same pins at the same places. */
+    fun symbols(text: String): List<SavedPart> { val top = Sexp.read(text); require(top.name == "kicad_symbol_lib") { "This is not a KiCad symbol library" }; val all = top.all("symbol").associateBy { it.word(1).orEmpty() }
+        return all.mapNotNull { (n, s) -> var from = s; repeat(5) { from["extends"]?.word(1)?.let(all::get)?.let { from = it } }; val sym = symbol(from); if (sym.power || sym.all.isEmpty()) null else SavedPart("", plain(n), PartDefId(box("", plain(n), sym).def)) }.also { require(it.isNotEmpty()) { all.values.firstNotNullOfOrNull { s -> s["extends"]?.word(1)?.takeIf { p -> p !in all } }?.let { p -> "This symbol builds on $p, which is in another file. Open the whole library instead" } ?: "This library has no parts" } } }
+
     companion object { /** Whole numbers in a millimetre. */ private const val U = 10_000.0; private const val NOTE = "\u0000note"
         /** A value as people write it on a schematic: "100nF/50V", "4k7", "10 uF", "1M" (mega here, not milli). Null when it is none. */
         fun number(text: String, unit: String): String? { val t = text.trim().replace('Ω', ' ').replace("µ", "u").replace("μ", "u").replace(Regex("(?i)ohms?"), " ").trim(); val m = Regex("^(\\d+(?:[.,]\\d+)?|[.,]\\d+)\\s*(meg|[pnumkKMGgR])?(\\d+)?\\s*([A-Za-z]*).*$").find(t) ?: return null; val (a, s, frac, _) = m.destructured

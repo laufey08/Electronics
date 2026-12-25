@@ -19,7 +19,8 @@ private fun Project.shape() = withNets(lib).circuit.nets.values.map { it.pins }.
 object Sim {
     init { System.loadLibrary("benchsim") }
     private val engine = SpiceEngine(File(System.getProperty("bench.codemodels")).listFiles()!!.filter { it.name.startsWith("libcm_") }.map { it.path }.sorted())
-    val sim = Simulator(lib) { l, c, lt -> engine.run(l, c, lt) }
+    val runner = DeckRunner { l, c, lt -> engine.run(l, c, lt) }
+    val sim = Simulator(lib, runner)
 }
 
 class EditTest {
