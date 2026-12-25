@@ -16,7 +16,7 @@ class DevicesTest {
         for (id in listOf("switch_latching", "switch_toggle", "switch_rocker")) { val c = Build.lib[id].fields[0].choices; assertEquals(emptySet(), joins(id, mapOf("state" to c[0])), id); assertEquals(of("A-B"), joins(id, mapOf("state" to c[1])), id) }
         assertEquals(of("C-A"), joins("switch_slide", mapOf("state" to "A"))); assertEquals(of("C-B"), joins("switch_slide", mapOf("state" to "B")))
         assertEquals(of("C1-A1", "C2-A2"), joins("switch_dpdt", mapOf("state" to "A"))); assertEquals(of("C1-B1", "C2-B2"), joins("switch_dpdt", mapOf("state" to "B")))
-        assertEquals(of("C-NC"), joins("switch_limit", emptyMap())); assertEquals(of("C-NO"), joins("switch_limit", mapOf("state" to "pushed")))
+        assertEquals(of("C-NC1"), joins("switch_limit", emptyMap())); assertEquals(of("C-NO1"), joins("switch_limit", mapOf("state" to "pushed")))
         assertEquals(emptySet(), joins("switch_reed", emptyMap())); assertEquals(of("A-B"), joins("switch_reed", mapOf("state" to "close"))); assertEquals(emptySet(), joins("jumper", emptyMap())); assertEquals(of("1-2"), joins("jumper", mapOf("state" to "on")))
         assertEquals(of("2-7", "4-5"), joins("dip_4", mapOf("s2" to "on", "s4" to "on"))); assertEquals(of("1-16", "8-9"), joins("dip_8", mapOf("s1" to "on", "s8" to "on")))
         for (k in listOf(1, 7, 12)) assertEquals(of("C-$k"), joins("switch_rotary", mapOf("position" to "$k")))
@@ -58,7 +58,7 @@ class DevicesTest {
     @Test fun `level shifter both ways`() { fun at(more: Build.() -> Unit) = Build("shifter").add("V1", "vsource", "v 0", "value" to "5").add("V2", "vsource", "w 0", "value" to "3.3").add("X1", "level_shifter", "LV=w HV=v GND=0 " + (1..4).joinToString(" ") { "LV$it=l$it HV$it=h$it" }).apply(more).run(".op")
         val o = at { add("R1", "resistor", "l1 0", "value" to "100"); add("R2", "resistor", "h2 0", "value" to "100") }; assertTrue(o.v("h1") < 0.3, "low to high: ${o.v("h1")}"); assertTrue(o.v("l2") < 0.3, "high to low: ${o.v("l2")}"); near(5.0, o.v("h3"), 0.01); near(3.3, o.v("l3"), 0.01); tested("level_shifter") }
 
-    @Test fun `relay module and solenoid`() { val r = Build("relay-module").add("V1", "vsource", "v 0", "value" to "5").add("V2", "vsource", "in 0", "value" to "PULSE(5 0 20m 1u 1u 50m 1)").add("V3", "vsource", "c 0", "value" to "12").add("X1", "relay_module", "VCC=v GND=0 IN=in COM=c NO=o NC=n").add("R1", "resistor", "o 0", "value" to "100").add("R2", "resistor", "n 0", "value" to "100").run(".tran 50u 140m")
+    @Test fun `relay module and solenoid`() { val r = Build("relay-module").add("V1", "vsource", "v 0", "value" to "5").add("V2", "vsource", "in 0", "value" to "PULSE(5 0 20m 1u 1u 50m 1)").add("V3", "vsource", "c 0", "value" to "12").add("X1", "relay_module", "VCC=v GND=0 IN=in COM=c NO1=o NC1=n").add("R1", "resistor", "o 0", "value" to "100").add("R2", "resistor", "n 0", "value" to "100").run(".tran 50u 140m")
         near(12.0, r.wave("n").at(0.019), 0.01); assertTrue(r.wave("o").at(0.019) < 0.01); near(12.0, r.wave("o").at(0.06), 0.01); assertTrue(r.wave("n").at(0.06) < 0.01); near(12.0, r.wave("n").at(0.13), 0.01); near(-(5 - 0.05) / 70, r.flow("V1", "+").at(0.06), 0.12, "coil")
         val s = Build("solenoid").add("V1", "vsource", "v 0", "value" to "PULSE(0 12 10m 1u 1u 1)").add("X1", "solenoid", "1=v 2=0").run(".tran 50u 60m"); near(0.3, s.flow("X1", "1").at(0.059), 0.01); near(0.3 * (1 - exp(-1.0)), s.flow("X1", "1").at(11e-3), 0.03, "after L/R"); tested("relay_module", "solenoid") }
 

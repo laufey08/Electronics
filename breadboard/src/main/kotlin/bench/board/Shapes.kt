@@ -16,7 +16,7 @@ class Free(val posts: List<V3>) : Legs
 class Piece(val key: String, val at: M4 = M4.ONE, val clear: Boolean = false, /** Light given off, as red, green and blue. */ val glow: V3? = null, val build: Mesher.() -> Unit) { fun moved(m: M4) = Piece(key, m * at, clear, glow, build) }
 
 /** What a shape needs to know to draw itself. [span] is the distance in millimetres between bent leads. [live] holds what the simulation says: how bright, how far turned. */
-class Look(val part: Part, val def: PartDefinition, val span: Float, val live: Map<String, Float> = emptyMap()) {
+class Look(val part: Part, val def: PartDefinition, val span: Float, val live: Map<String, Float> = emptyMap(), val screen: Screen? = null) {
     fun text(key: String) = part.values[key] ?: def.fields.firstOrNull { it.key == key }?.default
     fun number(key: String) = text(key)?.let { Units.parse(it)?.value }
     fun live(key: String) = live[key] ?: 0f
@@ -24,7 +24,7 @@ class Look(val part: Part, val def: PartDefinition, val span: Float, val live: M
 }
 
 /** [size] is the box that a finger can touch: width, height, depth in millimetres, standing on the board. [centre] is its middle, from where the part's position is counted: pad 1 for fixed legs, else the middle. */
-class Shape(val legs: Legs, val size: V3, val centre: V3 = V3(0f, 0f, 0f), /** Cells hidden under a stiff body, from pad 1. */ val hides: List<Cell> = emptyList(), val draw: Look.() -> List<Piece>)
+class Shape(val legs: Legs, val size: V3, val centre: V3 = V3(0f, 0f, 0f), /** Cells hidden under a stiff body, from pad 1. */ val hides: List<Cell> = emptyList(), /** Where a display shows its picture. */ val pane: Pane? = null, val draw: Look.() -> List<Piece>)
 
 internal const val TIN = 0xC9CDD1; internal const val BLACK = 0x323338; internal const val GOLD = 0xD4A94A; internal const val COPPER = 0xB8703A; internal const val WHITE = 0xF1F0EB
 internal fun Mesher.tin() = paint(TIN, 0.32f, 1f)
@@ -42,7 +42,7 @@ fun rings(ohms: Double, tolerance: Double?): List<Int> {
 fun capCode(farads: Double): String { val pf = farads * 1e12; if (!(pf >= 1)) return ""; if (pf < 100) return "${pf.roundToInt()}"; var e = floor(log10(pf) + 1e-9).toInt() - 1; var n = (pf / 10.0.pow(e)).roundToInt(); if (n >= 100) { n /= 10; e++ }; return "$n$e" }
 
 /** Two leads from the holes up to a body lying between them. Leads that stand closer than the body is long hold it upright instead. */
-private fun lying(name: String, long: Float, r: Float, lift: Float, span: Int, max: Int, wire: Float = 0.3f, body: Look.() -> Piece) = Shape(Bent(span, max), V3(long, lift + r, r * 2)) {
+internal fun lying(name: String, long: Float, r: Float, lift: Float, span: Int, max: Int, wire: Float = 0.3f, body: Look.() -> Piece) = Shape(Bent(span, max), V3(long, lift + r, r * 2)) {
     val h = this.span / 2; val flat = this.span >= long + 1.6f; val b = body()
     if (flat) listOf(Piece("$name-legs-$h-$wire") { tin(); for (s in listOf(-1f, 1f)) tube(listOf(V3(s * h, -3f, 0f), V3(s * h, lift - 0.8f, 0f), V3(s * (h - 0.25f), lift - 0.2f, 0f), V3(s * (h - 0.8f), lift, 0f), V3(s * (long / 2 - 0.4f), lift, 0f)), wire) }, b.moved(M4.move(0f, lift, 0f)))
     else { val y = 1.2f + long / 2; listOf(Piece("$name-up-$h-$wire") { tin(); tube(listOf(V3(-h, -3f, 0f), V3(-h, 1.4f, 0f)), wire); val t = y + long / 2; tube(listOf(V3(-h, t - 0.3f, 0f), V3(-h, t + 0.8f, 0f), V3(-h + 0.4f, t + 1.5f, 0f), V3(h - 0.4f, t + 1.5f, 0f), V3(h, t + 0.8f, 0f), V3(h, -3f, 0f)), wire) }, b.moved(M4.move(-h, y, 0f) * M4.turnZ(PI_F / 2))) }
@@ -244,7 +244,7 @@ private fun block(n: Int): Shape { val even = n + n % 2; val pins = if (n <= 3) 
 private val dipName = Regex("DIP-(\\d+)(N|W)?"); private val smallOutline = Regex("(SO|TSSOP|SSOP|MSOP|QFN|LQFP|TQFP|DFN|TO-263|TO-252|SMA|SMB|SMC|SOD|LED-5050|SMD|MELF|\\d{4}$).*")
 private val memory = java.util.concurrent.ConcurrentHashMap<String, Shape>()
 /** The body for a package. Sizes come from the usual package outlines, so the pins land exactly on the hole grid where real ones do. */
-fun shapeOf(def: PartDefinition, part: Part): Shape { val k = def.physical(part); return memory.getOrPut("${k.id}/${k.pads.size}/${if (k.id == "DISC-5.08" || k.id.startsWith("BOX")) def.id.v else if (isSource(def)) "source${def.id.v}" else ""}") { (if (k.id == "BLOCK" && isSource(def)) console(def) else null) ?: module(k.id) ?: make(k.id, k.pads.size, def) } }
+fun shapeOf(def: PartDefinition, part: Part): Shape { val k = def.physical(part); return memory.getOrPut("${k.id}/${k.pads.size}/${if (k.id == "DISC-5.08" || k.id.startsWith("BOX") || k.id == "MODULE-LM393") def.id.v else if (isSource(def)) "source${def.id.v}" else ""}") { (if (k.id == "BLOCK" && isSource(def)) console(def) else null) ?: module(k.id) ?: (if (k.id == "MODULE-LM393") sensorBoard(def) else device(k.id, k.pads.size)) ?: make(k.id, k.pads.size, def) } }
 
 private fun make(id: String, n: Int, def: PartDefinition): Shape {
     fun state(on: String): (Look) -> Float = { if (it.text("state") == on) 1f else -1f }

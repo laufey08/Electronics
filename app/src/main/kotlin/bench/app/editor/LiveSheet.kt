@@ -42,6 +42,7 @@ fun DrawScope.liveSheet(m: EditorModel, v: Viewport, c: Palette, face: android.g
         // Inside a symbol light would cover its signs, so it goes in at one end and comes out at the other.
         val bodies = Path(); val twoPins = f.tracks.through.mapTo(HashSet()) { it.first.part }; for (y in p.schematic.symbols) if (y.part in twoPins && y.sheet == m.sheet) { val b = m.draw.body(p, y); bodies.addRect(Rect(at(b.x0, b.y0), at(b.x1, b.y1))) }
         clipPath(bodies, ClipOp.Difference) { current(march, look, { at(it.x.toDouble(), it.y.toDouble()) }) { k -> f.tracks.lanes.getOrNull(k).let { lane -> vein(k, if (lane == null) c.symbol else lane.wires.firstOrNull()?.let { volts?.invoke(it.first) } ?: c.wire) } } } }
+    if (look.parts) for (y in p.schematic.symbols) if (y.sheet == m.sheet) l.screens[y.part]?.let { s -> m.draw.unit(p, y)?.let(m.draw::screen)?.let { picture(s, m.draw.place(it, y.place), y.place.rot.mod(2) == 1, v) } }
     if (look.parts) for (y in p.schematic.symbols) { if (y.sheet != m.sheet) continue; val live = l.looks[y.part] ?: continue; val part = p.circuit.parts[y.part] ?: continue; val def = m.lib.of(p.circuit, part) ?: continue; val b = m.draw.body(p, y); val mid = at(b.cx, b.cy); val r = (max(b.w, b.h) * s / 2).toFloat()
         val lamp = light(def, live); if (lamp != null) { val (rgb, k) = lamp; val col = Color(0xFF000000.toInt() or rgb); drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.85f * k), col.copy(alpha = 0.35f * k), Color.Transparent), mid, r * (1.5f + k)), r * (1.5f + k), mid)
             m.draw.unit(p, y)?.let { u -> drawIntoCanvas { cv -> val n = cv.nativeCanvas; n.save(); n.translate(v.ox, v.oy); n.scale(s / CanvasPen.U.toFloat(), s / CanvasPen.U.toFloat()); m.draw.symbol(u, y.place, CanvasPen(n, c, face, tint = lerp(c.symbol, col, 0.35f + 0.65f * k)), Ink.SELECTED, true); n.restore() } } }
@@ -49,6 +50,11 @@ fun DrawScope.liveSheet(m: EditorModel, v: Viewport, c: Palette, face: android.g
             drawIntoCanvas { cv -> val n = cv.nativeCanvas; n.save(); n.translate(v.ox, v.oy); n.scale(s / CanvasPen.U.toFloat(), s / CanvasPen.U.toFloat())
                 m.draw.alive(u, y.place, turn) { name -> val k = live[name] ?: 0f; val col = when { name == "turn" || name == "angle" -> c.symbol; k <= 0f -> null; name == "sound" -> c.accent.copy(alpha = 0.3f + 0.7f * k); else -> glow.copy(alpha = 0.25f + 0.75f * k) }; col?.let { pens.getOrPut(it) { CanvasPen(n, c, face, tint = it) } } }; n.restore() } }
         live["heat"]?.let { h -> drawCircle(Brush.radialGradient(listOf(Color(0xFFE8501E).copy(alpha = 0.7f * h), Color.Transparent), mid, r * 1.7f), r * 1.7f, mid) } } }
+
+/** What a display shows, on its symbol. It stays readable from the left or from below, however the symbol is turned. */
+private fun DrawScope.picture(s: Screen, b: Box, upright: Boolean, v: Viewport) { val image = s.made as? android.graphics.Bitmap ?: android.graphics.Bitmap.createBitmap(s.argb, s.w, s.h, android.graphics.Bitmap.Config.ARGB_8888).also { s.made = it }; val x = v.px(b.cx); val y = v.py(b.cy); val w = (if (upright) b.h else b.w).toFloat() * v.scale / 2; val h = (if (upright) b.w else b.h).toFloat() * v.scale / 2
+    val k = min(w / s.w, h / s.h * if (s.h == 1) 0.6f else 1f); val r = android.graphics.RectF(x - k * s.w, y - k * s.h, x + k * s.w, y + k * s.h)
+    drawIntoCanvas { c -> val n = c.nativeCanvas; n.save(); if (upright) n.rotate(-90f, x, y); n.drawRect(x - w, y - h, x + w, y + h, android.graphics.Paint().apply { color = 0xFF101114.toInt() }); n.drawBitmap(image, null, r, android.graphics.Paint().apply { isFilterBitmap = k < 0.5f }); n.restore() } }
 
 /** How a path is drawn: how wide its light is, how much of it can be seen, and the wire around it when that is not there already. */
 class Vein(val width: Float, val alpha: Float, val shell: Color? = null, val outer: Float = 0f)

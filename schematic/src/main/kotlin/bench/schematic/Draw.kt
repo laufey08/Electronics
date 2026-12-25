@@ -71,6 +71,8 @@ class SchematicDrawing(private val lib: PartSource) {
     }
     /** Draws what the simulation moves or lights: [pen] gives a pen for a named piece and how bright it is, or null to leave it out. [turned] is an angle in radians for the pieces that turn. */
     fun alive(u: SymbolUnit, at: Placement, turned: Double, pen: (String) -> Pen?) { for (r in read(u)) if (r.how != ' ') { val p = pen(r.name) ?: continue; stroke(if (r.name == "turn" || r.name == "angle") r.turned(turned) else r, at, p, Ink.SELECTED, if (r.how == '@') 0.42 else 0.16, false) } }
+    /** Where the picture of a display goes, before the symbol is turned. */
+    fun screen(u: SymbolUnit): Box? = (read(u).firstOrNull { it.name == "screen" }?.v as? DoubleArray)?.let { Box(it[0], it[1], it[4], it[5]) }
     fun moves(u: SymbolUnit) = read(u).any { it.how == '%' || it.how == '^' }
     /** The setting and the choice that belong to a place on a part with several switches or keys, as on a keypad. */
     fun tapped(p: Project, s: SchSymbol, x: Double, y: Double): Pair<String, Int>? { val u = unit(p, s) ?: return null; val keys = p.circuit.parts[s.part]?.let { lib.of(p.circuit, it) }?.fields.orEmpty().filter { it.dial == "tap" }.map { it.key }

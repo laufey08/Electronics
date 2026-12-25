@@ -20,7 +20,7 @@ fun table(rgb: Int) = Piece("table-$rgb") { paint(rgb, 0.85f); val r = 9000f; fa
 class Scene(private val project: Project, private val lib: PartSource) {
     private val placer = Placer(project, lib); private val layout = project.breadboard
     fun boards() = layout.boards.map { Drawn(Thing.OfBoard(it.id), listOf(boardPiece(it))) }
-    fun part(b: BbPart, live: Map<String, Float> = emptyMap(), at: Placer = placer): Drawn? { val part = project.circuit.parts[b.part] ?: return null; val def = lib.of(project.circuit, part) ?: return null; val pose = at.pose(b); return Drawn(Thing.OfPart(b.part), shapeOf(def, part).draw(Look(part, def, at.span(b), live)).map { it.moved(pose) }) }
+    fun part(b: BbPart, live: Map<String, Float> = emptyMap(), at: Placer = placer, screen: Screen? = null): Drawn? { val part = project.circuit.parts[b.part] ?: return null; val def = lib.of(project.circuit, part) ?: return null; val pose = at.pose(b); return Drawn(Thing.OfPart(b.part), shapeOf(def, part).draw(Look(part, def, at.span(b), live, screen)).map { it.moved(pose) }) }
     fun parts(live: (PartId) -> Map<String, Float> = { emptyMap() }) = layout.parts.mapNotNull { part(it, live(it.part)) }
     private val solid by lazy { Obstacles(project, lib, placer) }
     /** The course of a wire between two points: along its bends if it has any, otherwise in an arc, and never through a part. */

@@ -1,4 +1,25 @@
 {
+"symbols": {
+"SERVO": {
+"pins": [
+"SIG -8 -2",
+"VCC -8 0",
+"GND -8 2"
+],
+"art": [
+"L -6 -4 5 -4 5 4 -6 4 -6 -4",
+"C 1 0 3",
+"C 1 0 0.3",
+"L -8 -2 -6 -2",
+"L -8 0 -6 0",
+"L -8 2 -6 2",
+"T -4.4 -2 SIG",
+"T -4.4 0 VCC",
+"T -4.4 2 GND",
+"^angle P 0 -0.6 2.6 0 0 0.6"
+]
+}
+},
 "parts": [
 {
 "id": "lcd_16x2",
@@ -11,7 +32,8 @@
 {
 "left": "VDD V0 VSS - RS RW E - A K",
 "right": "D0 D1 D2 D3 D4 D5 D6 D7",
-"title": "Text display 16x2"
+"title": "Text display 16x2",
+"screen": "22 8"
 }
 ],
 "spice": [
@@ -48,7 +70,8 @@
 {
 "left": "VDD V0 VSS - RS RW E - A K",
 "right": "D0 D1 D2 D3 D4 D5 D6 D7",
-"title": "Text display 20x4"
+"title": "Text display 20x4",
+"screen": "24 14"
 }
 ],
 "spice": [
@@ -117,7 +140,8 @@
 {
 "left": "GND VCC",
 "right": "SDA SCL",
-"title": "Text display 16x2 on I2C"
+"title": "Text display 16x2 on I2C",
+"screen": "22 8"
 }
 ],
 "spice": [
@@ -180,7 +204,8 @@
 {
 "left": "GND VCC",
 "right": "SDA SCL",
-"title": "Text display 20x4 on I2C"
+"title": "Text display 20x4 on I2C",
+"screen": "24 14"
 }
 ],
 "spice": [
@@ -222,7 +247,8 @@
 {
 "left": "GND VCC",
 "right": "SCL SDA",
-"title": "OLED display 128x64"
+"title": "OLED display 128x64",
+"screen": "20 10"
 }
 ],
 "spice": [
@@ -250,7 +276,8 @@
 {
 "left": "VCC GND DIN CS CLK",
 "right": "DOUT",
-"title": "LED matrix 8x8 with MAX7219"
+"title": "LED matrix 8x8 with MAX7219",
+"screen": "8 8"
 }
 ],
 "spice": [
@@ -276,7 +303,8 @@
 {
 "left": "VCC GND DIN CS CLK",
 "right": "DOUT",
-"title": "LED matrix 32x8 with MAX7219"
+"title": "LED matrix 32x8 with MAX7219",
+"screen": "24 6"
 }
 ],
 "spice": [
@@ -303,7 +331,8 @@
 {
 "left": "VCC GND DIN CS CLK",
 "right": "DOUT",
-"title": "8-digit display with MAX7219"
+"title": "8-digit display with MAX7219",
+"screen": "20 5"
 }
 ],
 "spice": [
@@ -328,7 +357,8 @@
 {
 "left": "CLK DIO",
 "right": "VCC GND",
-"title": "4-digit clock display (TM1637)"
+"title": "4-digit clock display (TM1637)",
+"screen": "14 6"
 }
 ],
 "spice": [
@@ -353,7 +383,8 @@
 {
 "left": "5V GND DIN",
 "right": "DOUT",
-"title": "8 coloured lights WS2812B"
+"title": "8 coloured lights WS2812B",
+"screen": "16 2"
 }
 ],
 "spice": [
@@ -381,7 +412,8 @@
 {
 "left": "5V GND DIN",
 "right": "DOUT",
-"title": "Ring of 16 lights WS2812B"
+"title": "Ring of 16 lights WS2812B",
+"screen": "20 2"
 }
 ],
 "spice": [
@@ -409,7 +441,8 @@
 {
 "left": "5V GND DIN",
 "right": "DOUT",
-"title": "64 coloured lights WS2812B"
+"title": "64 coloured lights WS2812B",
+"screen": "10 10"
 }
 ],
 "spice": [
@@ -435,9 +468,7 @@
 "description": "Turns to an angle from 0 to 180 degrees. The length of a pulse every 20 ms says which: 0.54 ms is 0, 2.4 ms is 180",
 "units": [
 {
-"left": "SIG VCC GND",
-"right": "",
-"title": "Servo SG90"
+"symbol": "SERVO"
 }
 ],
 "spice": [

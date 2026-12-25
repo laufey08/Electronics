@@ -64,11 +64,11 @@ class PlaceTest {
     /** One of everything, for looking at: `./gradlew :breadboard:test`, then tools/scene.sh. */
     @Test fun `a shelf with every package`() {
         val all = lib.parts.values.flatMap { d -> d.packages.map { it.id }.ifEmpty { listOf("") }.map { d to it } }.distinctBy { it.second }.sortedBy { it.second }
-        var p = Project("s", "Shelf", breadboard = BreadboardLayout(List(12) { Board("b$it", BoardType.FULL, 0, it * 22) })); var free = -12f; var x = 3f; var row = 0
+        var p = Project("s", "Shelf", breadboard = BreadboardLayout(List(24) { Board("b$it", BoardType.FULL, 0, it * 22) })); var free = -12f; var x = 3f; var row = 0
         for ((d, k) in all) { val id = PartId("p" + p.circuit.parts.size); val part = Part(id, d.prefix + p.circuit.parts.size, d.id, pkg = k.ifEmpty { null }); p = p.copy(circuit = p.circuit.copy(parts = p.circuit.parts + (id to part))); val s = shapeOf(d, part)
             if (s.legs is Free) { val b = Placer(p, lib).find(part, 100f, free + s.size.z / PITCH / 2, 0)!!; assertNull(b.why, d.id.v); free += s.size.z / PITCH + 4; p = p.copy(breadboard = p.breadboard.copy(parts = p.breadboard.parts + b.part)); continue }
             var spot: Spot? = null
-            while (spot == null || !spot.ok) { val w = s.size.x / PITCH; if (x + w > 61) { x = 3f; row++ }; assertTrue(row < 12, "$k does not fit anywhere"); spot = Placer(p, lib).find(part, x + w / 2, row * 22 + (if (s.legs is Fixed && s.legs.pins.any { it.z < -2 }) 5.5f else 9f), 0, 1); x += if (spot!!.ok) w + 1.5f else 1f }
+            while (spot == null || !spot.ok) { val w = s.size.x / PITCH; if (x + w > 61) { x = 3f; row++ }; assertTrue(row < 24, "$k does not fit anywhere"); spot = Placer(p, lib).find(part, x + w / 2, row * 22 + (if (s.legs is Fixed && s.legs.pins.any { it.z < -2 }) 5.5f else 9f), 0, 1); x += if (spot!!.ok) w + 1.5f else 1f }
             p = p.copy(breadboard = p.breadboard.copy(parts = p.breadboard.parts + spot.part)) }
         assertEquals(all.size, p.breadboard.parts.size); val live = mapOf("light" to 3f, "R" to 2f, "G" to 0.4f, "B" to 0f)
         for (r in 0..row) for (h in 0..1) Dump.write("shelf$r$h", Scene(p.copy(breadboard = p.breadboard.copy(boards = p.breadboard.boards.filter { it.id == "b$r" }, parts = p.breadboard.parts.filter { b -> b.leads.values.first().board == "b$r" })), lib).let { it.boards() + it.parts { live } }, V3(40f + h * 80, 75f, r * 22 * PITCH + 75f), V3(40f + h * 80, 8f, r * 22 * PITCH + 14f))

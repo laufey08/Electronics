@@ -1,12 +1,13 @@
 package bench.library
 
+import kotlin.math.ceil
 import bench.model.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable data class RawSymbol(val pins: List<String>, val art: List<String>)
 /** [pins] renames symbol pins to part terminals: "+=1IN+ -=1IN-". Left out when the names already match. */
-@Serializable data class RawUnit(val symbol: String? = null, val pins: String = "", val left: String = "", val right: String = "", val title: String = "", val name: String = "")
+@Serializable data class RawUnit(val symbol: String? = null, val pins: String = "", val left: String = "", val right: String = "", val title: String = "", val name: String = "", /** Width and height of the picture of a display, in grid units. */ val screen: String = "")
 
 /**
  * A part as stored in the data files. Anything left out comes from [base]. See docs/PART_FORMAT.md.
@@ -90,7 +91,7 @@ class PartLibrary(files: List<RawFile>, private val checked: Set<String> = empty
     }
 
     private fun unit(u: RawUnit): SymbolUnit {
-        if (u.symbol == null) return box(u.title, words(u.left), words(u.right), u.name)
+        if (u.symbol == null) return box(u.title, words(u.left), words(u.right), u.name, words(u.screen).map { it.toInt() })
         val s = symbols[u.symbol] ?: error("unknown symbol ${u.symbol}")
         val rename = words(u.pins).associate { it.substringBeforeLast("=") to it.substringAfterLast("=") }
         val pins = s.pins.map { l -> val (n, x, y) = words(l); SymbolPin(TerminalId(rename[n] ?: n), x.toInt(), y.toInt()) }
@@ -114,12 +115,14 @@ class PartLibrary(files: List<RawFile>, private val checked: Set<String> = empty
         fun parse(text: String) = json.decodeFromString(RawFile.serializer(), text)
 
         /** A plain rectangle with pins on both sides, two grid units apart. "-" leaves a gap. */
-        fun box(title: String, left: List<String>, right: List<String>, name: String = ""): SymbolUnit {
-            val rows = maxOf(left.size, right.size); val h = rows + 1
-            val w = maxOf(3, (((left.maxOfOrNull { it.length } ?: 0) + (right.maxOfOrNull { it.length } ?: 0)) * 0.6 / 2 + 1.5).toInt() + 1)
+        fun box(title: String, left: List<String>, right: List<String>, name: String = "", screen: List<Int> = emptyList()): SymbolUnit {
+            val rows = maxOf(left.size, right.size); val h = maxOf(rows + 1, if (screen.isEmpty()) 0 else (screen[1] + 3) / 2)
+            fun long(l: List<String>) = l.maxOfOrNull { it.length } ?: 0
+            val w = maxOf(3, if (screen.isEmpty()) ((long(left) + long(right)) * 0.6 / 2 + 1.5).toInt() + 1 else screen[0] / 2 + ceil(maxOf(long(left), long(right)) * 0.62 + 0.9).toInt())
+            val glass = screen.map { it / 2.0 }.takeIf { it.isNotEmpty() }?.let { (x, y) -> "L ${-x} ${-y} $x ${-y} $x $y ${-x} $y ${-x} ${-y}" }
             fun side(l: List<String>, x: Int) = l.mapIndexedNotNull { i, t -> if (t == "-") null else SymbolPin(TerminalId(t), x, 2 * i - rows + 1, t) }
             val pins = side(left, -w - 2) + side(right, w + 2)
-            return SymbolUnit(name, pins, listOf("L ${-w} ${-h} $w ${-h} $w $h ${-w} $h ${-w} ${-h}", "T 0 ${-h - 1} $title") +
+            return SymbolUnit(name, pins, listOf("L ${-w} ${-h} $w ${-h} $w $h ${-w} $h ${-w} ${-h}", "T 0 ${-h - 1} $title") + listOfNotNull(glass, glass?.let { "~screen $it" }) +
                 pins.map { "L ${it.x} ${it.y} ${if (it.x < 0) -w else w} ${it.y}" })
         }
     }

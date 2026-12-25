@@ -31,7 +31,7 @@ private val LOUPE = 168.dp
 /** The 3D bench. [inset] is what panels cover, in pixels. */
 @Composable fun BoardView(b: BoardModel, inset: Rect, onMenu: (IntOffset, Thing?) -> Unit, modifier: Modifier = Modifier, onStage: (Stage?) -> Unit = {}) {
     val text = rememberTextMeasurer(); val type = Bench.t.smallStrong; val c = Bench.c; val haptics = Bench.haptics; val spec = Bench.motion.settle<Float>(); var stage by remember { mutableStateOf<Stage?>(null) }; var broken by remember { mutableStateOf(false) }; var size by remember { mutableStateOf(IntSize.Zero) }; var tip by remember { mutableStateOf<Offset?>(null) }; var finger by remember { mutableStateOf<Offset?>(null) }; val menu by rememberUpdatedState(onMenu)
-    val shown = remember(b.project, b.held, b.step, b.m.selection, b.wire, b.tool, b.live.looks, b.room, c) { b.shown(b.room.table.toArgb() and 0xFFFFFF, c.select.toArgb() and 0xFFFFFF, c.danger.toArgb() and 0xFFFFFF) }
+    val shown = remember(b.project, b.held, b.step, b.m.selection, b.wire, b.tool, b.live.looks, b.live.screens, b.room, c) { b.shown(b.room.table.toArgb() and 0xFFFFFF, c.select.toArgb() and 0xFFFFFF, c.danger.toArgb() and 0xFFFFFF) }
     LaunchedEffect(stage, shown) { stage?.show(shown) }; LaunchedEffect(stage, b.room) { stage?.place = b.room }; LaunchedEffect(stage) { val s = stage ?: return@LaunchedEffect; snapshotFlow { b.orbit }.collect { s.orbit = it } }
     LaunchedEffect(b.guiding, b.project) { b.guide() }
     // The simulator rests while the app is in the background, and goes on from the same voltages afterwards.

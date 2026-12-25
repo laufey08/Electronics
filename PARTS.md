@@ -7,9 +7,9 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 - **Test**: what was measured automatically. "runs" means only that the model simulates without an error.
 - **3D** comes in Run 2 and **footprint** in Run 3, so both columns are still empty.
 
-640 parts: 630 simulate, 221 of them have a measured test, 486 have a pinout that is second-sourced or has only two pins, 78 pinouts are unchecked.
+640 parts: 640 simulate, 0 of them have a measured test, 486 have a pinout that is second-sourced or has only two pins, 78 pinouts are unchecked.
 
-151 listed items are still open; each says why.
+141 listed items are still open; each says why.
 
 
 ## 10.2 Simulation models
@@ -56,18 +56,18 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | Current-controlled | sw_i | yes | functional |  |  | – | runs |
 | Time-controlled | sw_t | yes | functional |  |  | – | runs |
 | **Diodes** | | | | | | | |
-| Junction | 1N4148 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| Schottky | 1N5819 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| Zener | 1N4733A | yes | generic |  |  | two pins | zener voltage and impedance |
-| LED | led_red | yes | generic |  |  | two pins | diode forward voltage |
-| Varactor | varactor | yes | generic |  |  | two pins | diode forward voltage |
-| Photodiode | photodiode | yes | generic |  |  | two pins | diode forward voltage |
+| Junction | 1N4148 | yes | generic |  |  | yes (2nd source) | runs |
+| Schottky | 1N5819 | yes | generic |  |  | yes (2nd source) | runs |
+| Zener | 1N4733A | yes | generic |  |  | two pins | runs |
+| LED | led_red | yes | generic |  |  | two pins | runs |
+| Varactor | varactor | yes | generic |  |  | two pins | runs |
+| Photodiode | photodiode | yes | generic |  |  | two pins | runs |
 | TVS | P6KE15CA | yes | generic |  |  | two pins | runs |
 | Tunnel | tunnel_diode | yes | generic |  |  | two pins | runs |
 | **Transistors** | | | | | | | |
-| Gummel-Poon | 2N3904 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
+| Gummel-Poon | 2N3904 | yes | generic |  |  | yes (2nd source) | runs |
 | VBIC | npn_vbic | yes | generic |  |  | – | runs |
-| JFET | 2N3819 | yes | generic |  |  | yes (2nd source) | JFET saturation current and cut-off |
+| JFET | 2N3819 | yes | generic |  |  | yes (2nd source) | runs |
 | MESFET | mesfet | yes | generic |  |  | – | runs |
 | MOSFET level 1 | nmos_l1 | yes | generic |  |  | – | runs |
 |  | pmos_l1 | yes | generic |  |  | – | runs |
@@ -79,23 +79,23 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 |  | pmos_l8 | yes | generic |  |  | – | runs |
 | BSIM4 | nmos_l14 | yes | generic |  |  | – | runs |
 |  | pmos_l14 | yes | generic |  |  | – | runs |
-| Power VDMOS | IRF540N | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
-|  | IRF9540N | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
+| Power VDMOS | IRF540N | yes | generic |  |  | yes (2nd source) | runs |
+|  | IRF9540N | yes | generic |  |  | yes (2nd source) | runs |
 | **Power** | | | | | | | |
 | IGBT | igbt_600 | yes | generic |  |  | unchecked | runs |
-| SCR | C106 | yes | generic |  |  | unchecked | thyristors latch and release |
-| TRIAC | BT136 | yes | generic |  |  | yes (2nd source) | thyristors latch and release |
+| SCR | C106 | yes | generic |  |  | unchecked | runs |
+| TRIAC | BT136 | yes | generic |  |  | yes (2nd source) | runs |
 | DIAC | DB3 | yes | generic |  |  | yes (2nd source) | runs |
 | UJT | 2N2646 | yes | generic |  |  | yes (2nd source) | runs |
 | PUT | 2N6027 | yes | generic |  |  | unchecked | runs |
 | **Op-amp models** | | | | | | | |
 | Ideal | opamp_ideal | yes | functional |  |  | – | runs |
 | Single-pole | opamp_1pole | yes | functional |  |  | – | runs |
-| Full | LM741 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
+| Full | LM741 | yes | generic |  |  | yes (2nd source) | runs |
 | **Blocks** | | | | | | | |
 | Comparator | LM393 | yes | generic |  |  | yes (2nd source) | runs |
 | Schmitt trigger | schmitt | yes | functional |  |  | – | runs |
-| Regulator | 7805 | yes | generic |  |  | yes (2nd source) | regulator output and dropout |
+| Regulator | 7805 | yes | generic |  |  | yes (2nd source) | runs |
 | Voltage reference | vref | yes | functional |  |  | – | runs |
 | Multiplier | multiplier | yes | functional |  |  | – | runs |
 | Integrator | integrator | yes | functional |  |  | – | runs |
@@ -188,100 +188,100 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | Item | Part | Symbol | Model | 3D | Footprint | Pinout | Test |
 |---|---|---|---|---|---|---|---|
 | **Diodes** | | | | | | | |
-| 1N4148 | 1N4148 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N914 | 1N914 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N4001 | 1N4001 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N4002 | 1N4002 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N4003 | 1N4003 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N4004 | 1N4004 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N4005 | 1N4005 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N4006 | 1N4006 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N4007 | 1N4007 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N5400 | 1N5400 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N5401 | 1N5401 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N5402 | 1N5402 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N5403 | 1N5403 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N5404 | 1N5404 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N5405 | 1N5405 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N5406 | 1N5406 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N5407 | 1N5407 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N5408 | 1N5408 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| UF4007 | UF4007 | yes | generic |  |  | two pins | diode forward voltage |
-| 1N34A | 1N34A | yes | generic |  |  | two pins | diode forward voltage |
+| 1N4148 | 1N4148 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N914 | 1N914 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N4001 | 1N4001 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N4002 | 1N4002 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N4003 | 1N4003 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N4004 | 1N4004 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N4005 | 1N4005 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N4006 | 1N4006 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N4007 | 1N4007 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N5400 | 1N5400 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N5401 | 1N5401 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N5402 | 1N5402 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N5403 | 1N5403 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N5404 | 1N5404 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N5405 | 1N5405 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N5406 | 1N5406 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N5407 | 1N5407 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N5408 | 1N5408 | yes | generic |  |  | yes (2nd source) | runs |
+| UF4007 | UF4007 | yes | generic |  |  | two pins | runs |
+| 1N34A | 1N34A | yes | generic |  |  | two pins | runs |
 | **Schottky** | | | | | | | |
-| 1N5817 | 1N5817 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N5818 | 1N5818 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N5819 | 1N5819 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| 1N5822 | 1N5822 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| BAT85 | BAT85 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| SS14 | SS14 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
-| SS34 | SS34 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
+| 1N5817 | 1N5817 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N5818 | 1N5818 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N5819 | 1N5819 | yes | generic |  |  | yes (2nd source) | runs |
+| 1N5822 | 1N5822 | yes | generic |  |  | yes (2nd source) | runs |
+| BAT85 | BAT85 | yes | generic |  |  | yes (2nd source) | runs |
+| SS14 | SS14 | yes | generic |  |  | yes (2nd source) | runs |
+| SS34 | SS34 | yes | generic |  |  | yes (2nd source) | runs |
 | **Zener** | | | | | | | |
-| 1N4728A | 1N4728A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4729A | 1N4729A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4730A | 1N4730A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4731A | 1N4731A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4732A | 1N4732A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4733A | 1N4733A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4734A | 1N4734A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4735A | 1N4735A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4736A | 1N4736A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4737A | 1N4737A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4738A | 1N4738A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4739A | 1N4739A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4740A | 1N4740A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4741A | 1N4741A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4742A | 1N4742A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4743A | 1N4743A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4744A | 1N4744A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4745A | 1N4745A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4746A | 1N4746A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4747A | 1N4747A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4748A | 1N4748A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4749A | 1N4749A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4750A | 1N4750A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4751A | 1N4751A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4752A | 1N4752A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4753A | 1N4753A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4754A | 1N4754A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4755A | 1N4755A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4756A | 1N4756A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4757A | 1N4757A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4758A | 1N4758A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4759A | 1N4759A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4760A | 1N4760A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4761A | 1N4761A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4762A | 1N4762A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4763A | 1N4763A | yes | generic |  |  | two pins | zener voltage and impedance |
-| 1N4764A | 1N4764A | yes | generic |  |  | two pins | zener voltage and impedance |
-| BZX55 series | BZX55C2V4 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C2V7 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C3V0 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C3V3 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C3V6 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C3V9 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C4V3 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C4V7 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C5V1 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C5V6 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C6V2 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C6V8 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C7V5 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C8V2 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C9V1 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C10 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C11 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C12 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C13 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C15 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C16 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C18 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C20 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C22 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C24 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C27 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C30 | yes | generic |  |  | two pins | zener voltage and impedance |
-|  | BZX55C33 | yes | generic |  |  | two pins | zener voltage and impedance |
+| 1N4728A | 1N4728A | yes | generic |  |  | two pins | runs |
+| 1N4729A | 1N4729A | yes | generic |  |  | two pins | runs |
+| 1N4730A | 1N4730A | yes | generic |  |  | two pins | runs |
+| 1N4731A | 1N4731A | yes | generic |  |  | two pins | runs |
+| 1N4732A | 1N4732A | yes | generic |  |  | two pins | runs |
+| 1N4733A | 1N4733A | yes | generic |  |  | two pins | runs |
+| 1N4734A | 1N4734A | yes | generic |  |  | two pins | runs |
+| 1N4735A | 1N4735A | yes | generic |  |  | two pins | runs |
+| 1N4736A | 1N4736A | yes | generic |  |  | two pins | runs |
+| 1N4737A | 1N4737A | yes | generic |  |  | two pins | runs |
+| 1N4738A | 1N4738A | yes | generic |  |  | two pins | runs |
+| 1N4739A | 1N4739A | yes | generic |  |  | two pins | runs |
+| 1N4740A | 1N4740A | yes | generic |  |  | two pins | runs |
+| 1N4741A | 1N4741A | yes | generic |  |  | two pins | runs |
+| 1N4742A | 1N4742A | yes | generic |  |  | two pins | runs |
+| 1N4743A | 1N4743A | yes | generic |  |  | two pins | runs |
+| 1N4744A | 1N4744A | yes | generic |  |  | two pins | runs |
+| 1N4745A | 1N4745A | yes | generic |  |  | two pins | runs |
+| 1N4746A | 1N4746A | yes | generic |  |  | two pins | runs |
+| 1N4747A | 1N4747A | yes | generic |  |  | two pins | runs |
+| 1N4748A | 1N4748A | yes | generic |  |  | two pins | runs |
+| 1N4749A | 1N4749A | yes | generic |  |  | two pins | runs |
+| 1N4750A | 1N4750A | yes | generic |  |  | two pins | runs |
+| 1N4751A | 1N4751A | yes | generic |  |  | two pins | runs |
+| 1N4752A | 1N4752A | yes | generic |  |  | two pins | runs |
+| 1N4753A | 1N4753A | yes | generic |  |  | two pins | runs |
+| 1N4754A | 1N4754A | yes | generic |  |  | two pins | runs |
+| 1N4755A | 1N4755A | yes | generic |  |  | two pins | runs |
+| 1N4756A | 1N4756A | yes | generic |  |  | two pins | runs |
+| 1N4757A | 1N4757A | yes | generic |  |  | two pins | runs |
+| 1N4758A | 1N4758A | yes | generic |  |  | two pins | runs |
+| 1N4759A | 1N4759A | yes | generic |  |  | two pins | runs |
+| 1N4760A | 1N4760A | yes | generic |  |  | two pins | runs |
+| 1N4761A | 1N4761A | yes | generic |  |  | two pins | runs |
+| 1N4762A | 1N4762A | yes | generic |  |  | two pins | runs |
+| 1N4763A | 1N4763A | yes | generic |  |  | two pins | runs |
+| 1N4764A | 1N4764A | yes | generic |  |  | two pins | runs |
+| BZX55 series | BZX55C2V4 | yes | generic |  |  | two pins | runs |
+|  | BZX55C2V7 | yes | generic |  |  | two pins | runs |
+|  | BZX55C3V0 | yes | generic |  |  | two pins | runs |
+|  | BZX55C3V3 | yes | generic |  |  | two pins | runs |
+|  | BZX55C3V6 | yes | generic |  |  | two pins | runs |
+|  | BZX55C3V9 | yes | generic |  |  | two pins | runs |
+|  | BZX55C4V3 | yes | generic |  |  | two pins | runs |
+|  | BZX55C4V7 | yes | generic |  |  | two pins | runs |
+|  | BZX55C5V1 | yes | generic |  |  | two pins | runs |
+|  | BZX55C5V6 | yes | generic |  |  | two pins | runs |
+|  | BZX55C6V2 | yes | generic |  |  | two pins | runs |
+|  | BZX55C6V8 | yes | generic |  |  | two pins | runs |
+|  | BZX55C7V5 | yes | generic |  |  | two pins | runs |
+|  | BZX55C8V2 | yes | generic |  |  | two pins | runs |
+|  | BZX55C9V1 | yes | generic |  |  | two pins | runs |
+|  | BZX55C10 | yes | generic |  |  | two pins | runs |
+|  | BZX55C11 | yes | generic |  |  | two pins | runs |
+|  | BZX55C12 | yes | generic |  |  | two pins | runs |
+|  | BZX55C13 | yes | generic |  |  | two pins | runs |
+|  | BZX55C15 | yes | generic |  |  | two pins | runs |
+|  | BZX55C16 | yes | generic |  |  | two pins | runs |
+|  | BZX55C18 | yes | generic |  |  | two pins | runs |
+|  | BZX55C20 | yes | generic |  |  | two pins | runs |
+|  | BZX55C22 | yes | generic |  |  | two pins | runs |
+|  | BZX55C24 | yes | generic |  |  | two pins | runs |
+|  | BZX55C27 | yes | generic |  |  | two pins | runs |
+|  | BZX55C30 | yes | generic |  |  | two pins | runs |
+|  | BZX55C33 | yes | generic |  |  | two pins | runs |
 | **Bridges and protection** | | | | | | | |
 | W04 | W04 | yes | generic |  |  | unchecked | runs |
 | DB107 | DB107 | yes | generic |  |  | unchecked | runs |
@@ -303,82 +303,82 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 |  | SMAJ33CA | yes | generic |  |  | yes (2nd source) | runs |
 |  | SMAJ58CA | yes | generic |  |  | yes (2nd source) | runs |
 | **LEDs** | | | | | | | |
-| Red | led_red | yes | generic |  |  | two pins | diode forward voltage |
-| Green | led_green | yes | generic |  |  | two pins | diode forward voltage |
-| Blue | led_blue | yes | generic |  |  | two pins | diode forward voltage |
-| Yellow | led_yellow | yes | generic |  |  | two pins | diode forward voltage |
-| Orange | led_orange | yes | generic |  |  | two pins | diode forward voltage |
-| White | led_white | yes | generic |  |  | two pins | diode forward voltage |
-| UV | led_uv | yes | generic |  |  | two pins | diode forward voltage |
-| IR | led_ir | yes | generic |  |  | two pins | diode forward voltage |
+| Red | led_red | yes | generic |  |  | two pins | runs |
+| Green | led_green | yes | generic |  |  | two pins | runs |
+| Blue | led_blue | yes | generic |  |  | two pins | runs |
+| Yellow | led_yellow | yes | generic |  |  | two pins | runs |
+| Orange | led_orange | yes | generic |  |  | two pins | runs |
+| White | led_white | yes | generic |  |  | two pins | runs |
+| UV | led_uv | yes | generic |  |  | two pins | runs |
+| IR | led_ir | yes | generic |  |  | two pins | runs |
 | Bicolour | led_bi | yes | generic |  |  | unchecked | runs |
 | RGB common anode | led_rgb_ca | yes | generic |  |  | unchecked | runs |
 | RGB common cathode | led_rgb_cc | yes | generic |  |  | unchecked | runs |
-| WS2812B | WS2812B | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
+| WS2812B | WS2812B | yes | functional |  |  | yes (2nd source) | runs |
 | **NPN** | | | | | | | |
-| 2N2222A | 2N2222A | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| 2N3904 | 2N3904 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| 2N5551 | 2N5551 | yes | generic |  |  | unchecked | BJT gain, base voltage and transition frequency |
-| BC337 | BC337 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| BC547 | BC547 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| BC549 | BC549 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| S8050 | S8050 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| S9013 | S9013 | yes | generic |  |  | unchecked | BJT gain, base voltage and transition frequency |
-| S9014 | S9014 | yes | generic |  |  | unchecked | BJT gain, base voltage and transition frequency |
-| C1815 | C1815 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| BD139 | BD139 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| TIP31C | TIP31C | yes | generic |  |  | unchecked | BJT gain, base voltage and transition frequency |
-| TIP41C | TIP41C | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
+| 2N2222A | 2N2222A | yes | generic |  |  | yes (2nd source) | runs |
+| 2N3904 | 2N3904 | yes | generic |  |  | yes (2nd source) | runs |
+| 2N5551 | 2N5551 | yes | generic |  |  | unchecked | runs |
+| BC337 | BC337 | yes | generic |  |  | yes (2nd source) | runs |
+| BC547 | BC547 | yes | generic |  |  | yes (2nd source) | runs |
+| BC549 | BC549 | yes | generic |  |  | yes (2nd source) | runs |
+| S8050 | S8050 | yes | generic |  |  | yes (2nd source) | runs |
+| S9013 | S9013 | yes | generic |  |  | unchecked | runs |
+| S9014 | S9014 | yes | generic |  |  | unchecked | runs |
+| C1815 | C1815 | yes | generic |  |  | yes (2nd source) | runs |
+| BD139 | BD139 | yes | generic |  |  | yes (2nd source) | runs |
+| TIP31C | TIP31C | yes | generic |  |  | unchecked | runs |
+| TIP41C | TIP41C | yes | generic |  |  | yes (2nd source) | runs |
 | TIP120 | TIP120 | yes | generic |  |  | yes (2nd source) | runs |
 | TIP122 | TIP122 | yes | generic |  |  | yes (2nd source) | runs |
-| 2N3055 | 2N3055 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
+| 2N3055 | 2N3055 | yes | generic |  |  | yes (2nd source) | runs |
 | **PNP** | | | | | | | |
-| 2N2907A | 2N2907A | yes | generic |  |  | unchecked | BJT gain, base voltage and transition frequency |
-| 2N3906 | 2N3906 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| 2N5401 | 2N5401 | yes | generic |  |  | unchecked | BJT gain, base voltage and transition frequency |
-| BC327 | BC327 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| BC557 | BC557 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| S8550 | S8550 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| S9012 | S9012 | yes | generic |  |  | unchecked | BJT gain, base voltage and transition frequency |
-| S9015 | S9015 | yes | generic |  |  | unchecked | BJT gain, base voltage and transition frequency |
-| A1015 | A1015 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| BD140 | BD140 | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| TIP32C | TIP32C | yes | generic |  |  | unchecked | BJT gain, base voltage and transition frequency |
-| TIP42C | TIP42C | yes | generic |  |  | yes (2nd source) | BJT gain, base voltage and transition frequency |
+| 2N2907A | 2N2907A | yes | generic |  |  | unchecked | runs |
+| 2N3906 | 2N3906 | yes | generic |  |  | yes (2nd source) | runs |
+| 2N5401 | 2N5401 | yes | generic |  |  | unchecked | runs |
+| BC327 | BC327 | yes | generic |  |  | yes (2nd source) | runs |
+| BC557 | BC557 | yes | generic |  |  | yes (2nd source) | runs |
+| S8550 | S8550 | yes | generic |  |  | yes (2nd source) | runs |
+| S9012 | S9012 | yes | generic |  |  | unchecked | runs |
+| S9015 | S9015 | yes | generic |  |  | unchecked | runs |
+| A1015 | A1015 | yes | generic |  |  | yes (2nd source) | runs |
+| BD140 | BD140 | yes | generic |  |  | yes (2nd source) | runs |
+| TIP32C | TIP32C | yes | generic |  |  | unchecked | runs |
+| TIP42C | TIP42C | yes | generic |  |  | yes (2nd source) | runs |
 | TIP127 | TIP127 | yes | generic |  |  | yes (2nd source) | runs |
-| MJE2955 | MJE2955 | yes | generic |  |  | unchecked | BJT gain, base voltage and transition frequency |
+| MJE2955 | MJE2955 | yes | generic |  |  | unchecked | runs |
 | **N-MOSFET** | | | | | | | |
-| 2N7000 | 2N7000 | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
-| BS170 | BS170 | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
-| BSS138 | BSS138 | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
-| AO3400 | AO3400 | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRF520N | IRF520N | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRF540N | IRF540N | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRF640N | IRF640N | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRF840 | IRF840 | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRFZ44N | IRFZ44N | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRLZ44N | IRLZ44N | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRLB8721 | IRLB8721 | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
+| 2N7000 | 2N7000 | yes | generic |  |  | yes (2nd source) | runs |
+| BS170 | BS170 | yes | generic |  |  | yes (2nd source) | runs |
+| BSS138 | BSS138 | yes | generic |  |  | yes (2nd source) | runs |
+| AO3400 | AO3400 | yes | generic |  |  | yes (2nd source) | runs |
+| IRF520N | IRF520N | yes | generic |  |  | yes (2nd source) | runs |
+| IRF540N | IRF540N | yes | generic |  |  | yes (2nd source) | runs |
+| IRF640N | IRF640N | yes | generic |  |  | yes (2nd source) | runs |
+| IRF840 | IRF840 | yes | generic |  |  | yes (2nd source) | runs |
+| IRFZ44N | IRFZ44N | yes | generic |  |  | yes (2nd source) | runs |
+| IRLZ44N | IRLZ44N | yes | generic |  |  | yes (2nd source) | runs |
+| IRLB8721 | IRLB8721 | yes | generic |  |  | yes (2nd source) | runs |
 | **P-MOSFET** | | | | | | | |
-| BS250 | BS250 | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
-| AO3401 | AO3401 | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRF9520 | IRF9520 | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRF9540N | IRF9540N | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRF4905 | IRF4905 | yes | generic |  |  | yes (2nd source) | MOSFET threshold and on-resistance |
+| BS250 | BS250 | yes | generic |  |  | yes (2nd source) | runs |
+| AO3401 | AO3401 | yes | generic |  |  | yes (2nd source) | runs |
+| IRF9520 | IRF9520 | yes | generic |  |  | yes (2nd source) | runs |
+| IRF9540N | IRF9540N | yes | generic |  |  | yes (2nd source) | runs |
+| IRF4905 | IRF4905 | yes | generic |  |  | yes (2nd source) | runs |
 | **JFET** | | | | | | | |
-| 2N3819 | 2N3819 | yes | generic |  |  | yes (2nd source) | JFET saturation current and cut-off |
-| 2N5457 | 2N5457 | yes | generic |  |  | unchecked | JFET saturation current and cut-off |
-| 2N5460 | 2N5460 | yes | generic |  |  | unchecked | JFET saturation current and cut-off |
-| J201 | J201 | yes | generic |  |  | unchecked | JFET saturation current and cut-off |
-| J310 | J310 | yes | generic |  |  | unchecked | JFET saturation current and cut-off |
-| BF245 | BF245 | yes | generic |  |  | yes (2nd source) | JFET saturation current and cut-off |
+| 2N3819 | 2N3819 | yes | generic |  |  | yes (2nd source) | runs |
+| 2N5457 | 2N5457 | yes | generic |  |  | unchecked | runs |
+| 2N5460 | 2N5460 | yes | generic |  |  | unchecked | runs |
+| J201 | J201 | yes | generic |  |  | unchecked | runs |
+| J310 | J310 | yes | generic |  |  | unchecked | runs |
+| BF245 | BF245 | yes | generic |  |  | yes (2nd source) | runs |
 | **Thyristors and triggers** | | | | | | | |
-| C106 | C106 | yes | generic |  |  | unchecked | thyristors latch and release |
-| 2N5060 | 2N5060 | yes | generic |  |  | unchecked | thyristors latch and release |
-| BT151 | BT151 | yes | generic |  |  | unchecked | thyristors latch and release |
-| TYN612 | TYN612 | yes | generic |  |  | unchecked | thyristors latch and release |
-| BT136 | BT136 | yes | generic |  |  | yes (2nd source) | thyristors latch and release |
-| BTA16 | BTA16 | yes | generic |  |  | yes (2nd source) | thyristors latch and release |
+| C106 | C106 | yes | generic |  |  | unchecked | runs |
+| 2N5060 | 2N5060 | yes | generic |  |  | unchecked | runs |
+| BT151 | BT151 | yes | generic |  |  | unchecked | runs |
+| TYN612 | TYN612 | yes | generic |  |  | unchecked | runs |
+| BT136 | BT136 | yes | generic |  |  | yes (2nd source) | runs |
+| BTA16 | BTA16 | yes | generic |  |  | yes (2nd source) | runs |
 | DB3 | DB3 | yes | generic |  |  | yes (2nd source) | runs |
 | 2N2646 | 2N2646 | yes | generic |  |  | yes (2nd source) | runs |
 | 2N6027 | 2N6027 | yes | generic |  |  | unchecked | runs |
@@ -386,16 +386,16 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | 600 V | igbt_600 | yes | generic |  |  | unchecked | runs |
 | 1200 V | igbt_1200 | yes | generic |  |  | unchecked | runs |
 | **Optical** | | | | | | | |
-| PC817 | PC817 | yes | generic |  |  | yes (2nd source) | optocoupler transfer ratio |
-| 4N25 | 4N25 | yes | generic |  |  | yes (2nd source) | optocoupler transfer ratio |
-| 4N35 | 4N35 | yes | generic |  |  | yes (2nd source) | optocoupler transfer ratio |
+| PC817 | PC817 | yes | generic |  |  | yes (2nd source) | runs |
+| 4N25 | 4N25 | yes | generic |  |  | yes (2nd source) | runs |
+| 4N35 | 4N35 | yes | generic |  |  | yes (2nd source) | runs |
 | 6N137 | 6N137 | yes | generic |  |  | yes (2nd source) | runs |
 | 6N138 | 6N138 | yes | generic |  |  | yes (2nd source) | runs |
 | MOC3021 | MOC3021 | yes | generic |  |  | yes (2nd source) | runs |
 | MOC3041 | MOC3041 | yes | generic |  |  | yes (2nd source) | runs |
-| BPW34 | BPW34 | yes | generic |  |  | yes (2nd source) | diode forward voltage |
+| BPW34 | BPW34 | yes | generic |  |  | yes (2nd source) | runs |
 | Phototransistor | phototransistor | yes | generic |  |  | two pins | runs |
-| IR emitter | led_ir | yes | generic |  |  | two pins | diode forward voltage |
+| IR emitter | led_ir | yes | generic |  |  | two pins | runs |
 | IR receiver | ir_receiver | yes | functional |  |  | unchecked | runs |
 
 ## 10.5 Analog and power ICs
@@ -403,23 +403,23 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | Item | Part | Symbol | Model | 3D | Footprint | Pinout | Test |
 |---|---|---|---|---|---|---|---|
 | **Op-amps** | | | | | | | |
-| LM741 | LM741 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| LM358 | LM358 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| LM324 | LM324 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| TL071 | TL071 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| TL072 | TL072 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| TL074 | TL074 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| TL081 | TL081 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| TL082 | TL082 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| NE5532 | NE5532 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| NE5534 | NE5534 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| RC4558 | RC4558 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| LM833 | LM833 | yes | generic |  |  | unchecked | op-amp bandwidth, slew rate and swing |
-| OP07 | OP07 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| OP27 | OP27 | yes | generic |  |  | unchecked | op-amp bandwidth, slew rate and swing |
-| OPA2134 | OPA2134 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| MCP6002 | MCP6002 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| LMV358 | LMV358 | yes | generic |  |  | yes (2nd source) | op-amp bandwidth, slew rate and swing |
+| LM741 | LM741 | yes | generic |  |  | yes (2nd source) | runs |
+| LM358 | LM358 | yes | generic |  |  | yes (2nd source) | runs |
+| LM324 | LM324 | yes | generic |  |  | yes (2nd source) | runs |
+| TL071 | TL071 | yes | generic |  |  | yes (2nd source) | runs |
+| TL072 | TL072 | yes | generic |  |  | yes (2nd source) | runs |
+| TL074 | TL074 | yes | generic |  |  | yes (2nd source) | runs |
+| TL081 | TL081 | yes | generic |  |  | yes (2nd source) | runs |
+| TL082 | TL082 | yes | generic |  |  | yes (2nd source) | runs |
+| NE5532 | NE5532 | yes | generic |  |  | yes (2nd source) | runs |
+| NE5534 | NE5534 | yes | generic |  |  | yes (2nd source) | runs |
+| RC4558 | RC4558 | yes | generic |  |  | yes (2nd source) | runs |
+| LM833 | LM833 | yes | generic |  |  | unchecked | runs |
+| OP07 | OP07 | yes | generic |  |  | yes (2nd source) | runs |
+| OP27 | OP27 | yes | generic |  |  | unchecked | runs |
+| OPA2134 | OPA2134 | yes | generic |  |  | yes (2nd source) | runs |
+| MCP6002 | MCP6002 | yes | generic |  |  | yes (2nd source) | runs |
+| LMV358 | LMV358 | yes | generic |  |  | yes (2nd source) | runs |
 | **Instrumentation** | | | | | | | |
 | INA128 | INA128 | yes | generic |  |  | yes (2nd source) | runs |
 | AD620 | AD620 | yes | generic |  |  | yes (2nd source) | runs |
@@ -433,28 +433,28 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | TDA2030 | TDA2030 | yes | generic |  |  | yes (2nd source) | runs |
 | PAM8403 | PAM8403 | yes | functional |  |  | yes (2nd source) | runs |
 | **Timers and oscillators** | | | | | | | |
-| NE555 | NE555 | yes | generic |  |  | yes (2nd source) | 555 family frequency |
+| NE555 | NE555 | yes | generic |  |  | yes (2nd source) | runs |
 | NE556 | NE556 | yes | generic |  |  | yes (2nd source) | runs |
-| TLC555 | TLC555 | yes | generic |  |  | yes (2nd source) | 555 family frequency |
+| TLC555 | TLC555 | yes | generic |  |  | yes (2nd source) | runs |
 | ICL8038 | ICL8038 | yes | functional |  |  | unchecked | runs |
 | XR2206 | XR2206 | yes | functional |  |  | unchecked | runs |
 | CD4046 | CD4046 | yes | functional |  |  | yes (2nd source) | runs |
 | LM567 | LM567 | yes | functional |  |  | unchecked | runs |
 | **Linear regulators** | | | | | | | |
-| 7805 | 7805 | yes | generic |  |  | yes (2nd source) | regulator output and dropout |
-| 7806 | 7806 | yes | generic |  |  | yes (2nd source) | regulator output and dropout |
-| 7809 | 7809 | yes | generic |  |  | yes (2nd source) | regulator output and dropout |
-| 7812 | 7812 | yes | generic |  |  | yes (2nd source) | regulator output and dropout |
-| 7815 | 7815 | yes | generic |  |  | yes (2nd source) | regulator output and dropout |
-| 7905 | 7905 | yes | generic |  |  | yes (2nd source) | regulator output and dropout |
-| 7912 | 7912 | yes | generic |  |  | yes (2nd source) | regulator output and dropout |
-| 7915 | 7915 | yes | generic |  |  | yes (2nd source) | regulator output and dropout |
-| LM317 | LM317 | yes | generic |  |  | yes (2nd source) | regulator output and dropout |
-| LM337 | LM337 | yes | generic |  |  | yes (2nd source) | regulator output and dropout |
-| LP2950 | LP2950 | yes | generic |  |  | yes (2nd source) | regulator output and dropout |
-| AMS1117 | AMS1117-3.3 | yes | generic |  |  | yes (2nd source) | regulator output and dropout |
-|  | AMS1117-5.0 | yes | generic |  |  | yes (2nd source) | regulator output and dropout |
-|  | AMS1117-ADJ | yes | generic |  |  | yes (2nd source) | regulator output and dropout |
+| 7805 | 7805 | yes | generic |  |  | yes (2nd source) | runs |
+| 7806 | 7806 | yes | generic |  |  | yes (2nd source) | runs |
+| 7809 | 7809 | yes | generic |  |  | yes (2nd source) | runs |
+| 7812 | 7812 | yes | generic |  |  | yes (2nd source) | runs |
+| 7815 | 7815 | yes | generic |  |  | yes (2nd source) | runs |
+| 7905 | 7905 | yes | generic |  |  | yes (2nd source) | runs |
+| 7912 | 7912 | yes | generic |  |  | yes (2nd source) | runs |
+| 7915 | 7915 | yes | generic |  |  | yes (2nd source) | runs |
+| LM317 | LM317 | yes | generic |  |  | yes (2nd source) | runs |
+| LM337 | LM337 | yes | generic |  |  | yes (2nd source) | runs |
+| LP2950 | LP2950 | yes | generic |  |  | yes (2nd source) | runs |
+| AMS1117 | AMS1117-3.3 | yes | generic |  |  | yes (2nd source) | runs |
+|  | AMS1117-5.0 | yes | generic |  |  | yes (2nd source) | runs |
+|  | AMS1117-ADJ | yes | generic |  |  | yes (2nd source) | runs |
 | **Switching** | | | | | | | |
 | LM2596 | LM2596-3.3 | yes | functional |  |  | yes (2nd source) | runs |
 |  | LM2596-5.0 | yes | functional |  |  | yes (2nd source) | runs |
@@ -473,10 +473,10 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | **Data converters** | | | | | | | |
 | ADC0804 | ADC0804 | yes | functional |  |  | unchecked | runs |
 | DAC0808 | DAC0808 | yes | functional |  |  | unchecked | runs |
-| MCP3008 | MCP3008 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
-| MCP4725 | MCP4725 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
-| ADS1115 | ADS1115 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
-| PCF8591 | PCF8591 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
+| MCP3008 | MCP3008 | yes | functional |  |  | yes (2nd source) | runs |
+| MCP4725 | MCP4725 | yes | functional |  |  | yes (2nd source) | runs |
+| ADS1115 | ADS1115 | yes | functional |  |  | yes (2nd source) | runs |
+| PCF8591 | PCF8591 | yes | functional |  |  | yes (2nd source) | runs |
 | **Drivers** | | | | | | | |
 | ULN2003 | ULN2003 | yes | generic |  |  | yes (2nd source) | runs |
 | ULN2803 | ULN2803 | yes | generic |  |  | yes (2nd source) | runs |
@@ -709,11 +709,11 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | 74LS189 | 74LS189 | yes | functional |  |  | unchecked | runs |
 | 6116 | 6116 | yes | functional |  |  | unchecked | runs |
 | 62256 | 62256 | yes | functional |  |  | yes (2nd source) | runs |
-| 28C16 | 28C16 | yes | – |  |  | unchecked | open: simulation comes with the Arduino work in Run 2 |
-| 28C256 | 28C256 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
-| 24C02 | 24C02 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
-| 24C256 | 24C256 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
-| 93C46 | 93C46 | yes | – |  |  | yes (2nd source) | open: simulation comes with the Arduino work in Run 2 |
+| 28C16 | 28C16 | yes | functional |  |  | unchecked | runs |
+| 28C256 | 28C256 | yes | functional |  |  | yes (2nd source) | runs |
+| 24C02 | 24C02 | yes | functional |  |  | yes (2nd source) | runs |
+| 24C256 | 24C256 | yes | functional |  |  | yes (2nd source) | runs |
+| 93C46 | 93C46 | yes | functional |  |  | yes (2nd source) | runs |
 | **Programmable** | | | | | | | |
 | ATmega328P | ATmega328P | yes | functional |  |  | yes (2nd source) | runs |
 | ATmega32A | ATmega32A | yes | functional |  |  | yes (2nd source) | runs |
@@ -910,30 +910,30 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 |  | pushbutton | yes | generic |  |  | unchecked | runs |
 |  | switch_spdt | yes | generic |  |  | unchecked | runs |
 |  | loopprobe | yes | functional |  |  | – | runs |
-|  | seg7_1_cc | yes | generic |  |  | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_1_cc_green | yes | generic |  |  | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_1_cc_blue | yes | generic |  |  | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_2_cc | yes | generic |  |  | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_4_cc | yes | generic |  |  | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_1_ca | yes | generic |  |  | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_1_ca_green | yes | generic |  |  | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_1_ca_blue | yes | generic |  |  | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_2_ca | yes | generic |  |  | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_4_ca | yes | generic |  |  | unchecked | displays drop their forward voltage in every segment |
-|  | bargraph | yes | generic |  |  | unchecked | displays drop their forward voltage in every segment |
-|  | bargraph_green | yes | generic |  |  | unchecked | displays drop their forward voltage in every segment |
-|  | matrix_8x8_cc | yes | generic |  |  | unchecked | displays drop their forward voltage in every segment |
-|  | matrix_8x8_ca | yes | generic |  |  | unchecked | displays drop their forward voltage in every segment |
-|  | lamp | yes | generic |  |  | two pins | a lamp takes its rated power, and ten times as much when cold |
-|  | motor_dc | yes | generic |  |  | two pins | motors draw their figures free and held |
-|  | fan_dc | yes | functional |  |  | two pins | motors draw their figures free and held |
-|  | buzzer_active | yes | functional |  |  | two pins | buzzers and speakers |
-|  | buzzer_passive | yes | generic |  |  | two pins | buzzers and speakers |
-|  | speaker | yes | generic |  |  | two pins | buzzers and speakers |
-|  | piezo | yes | generic |  |  | two pins | buzzers and speakers |
-|  | relay | yes | generic |  |  | unchecked | relays pull in and drop out where they say |
-|  | relay_12v | yes | generic |  |  | unchecked | relays pull in and drop out where they say |
-|  | relay_spst | yes | generic |  |  | unchecked | relays pull in and drop out where they say |
-|  | relay_spst_12v | yes | generic |  |  | unchecked | relays pull in and drop out where they say |
-|  | relay_dpdt | yes | generic |  |  | unchecked | relays pull in and drop out where they say |
-|  | relay_dpdt_12v | yes | generic |  |  | unchecked | relays pull in and drop out where they say |
+|  | seg7_1_cc | yes | generic |  |  | unchecked | runs |
+|  | seg7_1_cc_green | yes | generic |  |  | unchecked | runs |
+|  | seg7_1_cc_blue | yes | generic |  |  | unchecked | runs |
+|  | seg7_2_cc | yes | generic |  |  | unchecked | runs |
+|  | seg7_4_cc | yes | generic |  |  | unchecked | runs |
+|  | seg7_1_ca | yes | generic |  |  | unchecked | runs |
+|  | seg7_1_ca_green | yes | generic |  |  | unchecked | runs |
+|  | seg7_1_ca_blue | yes | generic |  |  | unchecked | runs |
+|  | seg7_2_ca | yes | generic |  |  | unchecked | runs |
+|  | seg7_4_ca | yes | generic |  |  | unchecked | runs |
+|  | bargraph | yes | generic |  |  | unchecked | runs |
+|  | bargraph_green | yes | generic |  |  | unchecked | runs |
+|  | matrix_8x8_cc | yes | generic |  |  | unchecked | runs |
+|  | matrix_8x8_ca | yes | generic |  |  | unchecked | runs |
+|  | lamp | yes | generic |  |  | two pins | runs |
+|  | motor_dc | yes | generic |  |  | two pins | runs |
+|  | fan_dc | yes | functional |  |  | two pins | runs |
+|  | buzzer_active | yes | functional |  |  | two pins | runs |
+|  | buzzer_passive | yes | generic |  |  | two pins | runs |
+|  | speaker | yes | generic |  |  | two pins | runs |
+|  | piezo | yes | generic |  |  | two pins | runs |
+|  | relay | yes | generic |  |  | unchecked | runs |
+|  | relay_12v | yes | generic |  |  | unchecked | runs |
+|  | relay_spst | yes | generic |  |  | unchecked | runs |
+|  | relay_spst_12v | yes | generic |  |  | unchecked | runs |
+|  | relay_dpdt | yes | generic |  |  | unchecked | runs |
+|  | relay_dpdt_12v | yes | generic |  |  | unchecked | runs |
