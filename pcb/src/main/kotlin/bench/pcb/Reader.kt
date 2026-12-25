@@ -6,7 +6,7 @@ import kotlin.math.*
 
 class BadGerber(m: String) : Exception(m)
 /** What a file for the maker really shows, read from its text and from nothing else. */
-class Seen(val area: Area, val holes: List<Blob> = emptyList(), val plated: Boolean = true)
+class Seen(val area: Area, val holes: List<Blob> = emptyList(), val plated: Boolean = true) { /** The copper or paint in separate pieces, for a picture. */ val pieces by lazy { area.pieces() } }
 
 /** Reads Gerber files (RS-274X and X2) with standard shapes, macros, areas, arcs and both polarities. Repeated blocks are refused rather than shown wrongly. */
 fun readGerber(text: String): Seen { if (text.length > 40_000_000) throw BadGerber("This file is too large"); var unit = 1.0; var decimals = 6; val tools = HashMap<Int, (Nm) -> List<Path64>>(); val round = HashMap<Int, Long>(); val macros = HashMap<String, List<String>>(); var clear = false; var area = Area0(); val now = ArrayList<Path64>(); var dark = true

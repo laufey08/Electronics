@@ -11,7 +11,8 @@ Everything here is allowed in a closed or open app. Nothing under the GPL is inc
 | Lucide | 1.96.0 | ISC | Most interface icons |
 | Kotlin, kotlinx.serialization, kotlinx.coroutines | 2.5.0, 1.13.0, 1.11.0 | Apache-2.0 | Language and libraries |
 | AndroidX: Compose, Activity, Lifecycle, Room, DataStore, Core | see `gradle/libs.versions.toml` | Apache-2.0 | Interface, project list, settings |
-| Filament | 1.82.0 | Apache-2.0 | The 3D picture of the breadboard |
+| Filament | 1.82.0 | Apache-2.0 | The 3D pictures of the breadboard and the finished circuit board |
+| Clipper2, in the Java version by Michael Carleton (`third_party/clipper2`, unchanged) | 3.0.0 | Boost Software License 1.0 | Joining, cutting and widening shapes for copper areas and board files |
 
 Test tools (JUnit, Robolectric, Roborazzi) and build tools (Gradle, Android SDK and NDK) are not in the app.
 
@@ -37,5 +38,7 @@ ngspice's archive also contains example circuits and manufacturers' models. None
 avr-gcc and simavr (both GPL) were used on the build machine to compare results. Nothing of them is in the app.
 
 KiCad's symbol library was used on the build machine to compare pin numbers (`tools/check_pinouts.py`). Only the list of part names that agree is in the app; no KiCad file is.
+
+KiCad's footprint library was used on the build machine in the same way (`tools/check_footprints.py`), to compare pad positions with footprints that BENCH works out from the measurements of each package. gerbv (GPL) was used there to read the board files with a program that is not ours. Nothing of either is in the app.
 
 LTspice, CRUMB and KiCad were references for which features matter. None of their code, artwork, icons or model files are here. "LTspice" is a trademark of Analog Devices and is mentioned only to say which files can be imported.

@@ -1,6 +1,9 @@
 package bench.app.pcb
 
-import android.graphics.*
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Picture
+import android.graphics.Typeface
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.*
@@ -24,6 +27,8 @@ import bench.app.design.*
 import bench.app.editor.*
 import bench.model.*
 import bench.pcb.*
+import bench.pcb.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
 import kotlin.math.*
 
 /** Colours of the copper layers, far enough apart for colour-blind eyes as well. */
@@ -38,22 +43,24 @@ private fun paint(c: Color) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.toA
 private fun android.graphics.Canvas.blob(b: Blob, p: Paint) { val c = b.core; when (c.size) { 1 -> { p.style = Paint.Style.FILL; drawCircle(f(c[0].x), f(c[0].y), f(b.r), p) }; 2 -> { p.style = Paint.Style.STROKE; p.strokeWidth = f(b.r * 2); drawLine(f(c[0].x), f(c[0].y), f(c[1].x), f(c[1].y), p) }
     else -> { p.style = if (b.r > 0) Paint.Style.FILL_AND_STROKE else Paint.Style.FILL; p.strokeWidth = f(b.r * 2); drawPath(Path().apply { ring(c) }, p) } } }
 private fun record(f: (android.graphics.Canvas) -> Unit) = Picture().apply { f(beginRecording(1, 1)); endRecording() }
-private fun android.graphics.Canvas.areas(a: List<Piece2>, p: Paint) { p.style = Paint.Style.FILL; for (x in a) drawPath(Path().apply { fillType = Path.FillType.EVEN_ODD; ring(x.outline.points()); x.holes.forEach { ring(it.points()) } }, p) }
+private fun android.graphics.Canvas.areas(a: List<Piece2>, p: Paint) { p.style = Paint.Style.FILL; for (x in a) drawPath(Path().apply { fillType = Path.FillType.EVEN_ODD; x.rings.forEach { ring(it) } }, p) }
 
 /** Draws the board from above. [skip] leaves out parts that are in the hand. [detail] adds the numbers and nets of pads. */
 private fun board(v: BoardView, fills: List<Fill>, top: Layer, hidden: Set<Layer>, names: Boolean, detail: Boolean, skip: Set<PartId>, face: Typeface?) = record { c ->
+    // Until the edge is drawn, a plain ground under the parts keeps the white printing readable.
+    if (v.outline == null) v.placed.filter { it.part.id !in skip }.map { it.yard.box }.reduceOrNull(bench.pcb.Box::plus)?.grow(mm(3.0))?.let { b -> c.drawRoundRect(f(b.l), f(b.t), f(b.r), f(b.b), 2000f, 2000f, paint(GROUNDWORK)) }
     v.outline?.let { o -> val p = Path().apply { ring(o) }; c.drawPath(p, paint(GROUNDWORK)); c.drawPath(p, paint(RIM).apply { style = Paint.Style.STROKE; strokeWidth = 150f }) }
     for (l in v.layers.sortedByDescending { (it == top).compareTo(false) * -100 + it.ordinal }) { if (l in hidden) continue; val mine = l == top; val solid = paint(l.tint.copy(alpha = if (mine) 1f else 0.55f)); val area = paint(l.tint.copy(alpha = if (mine) 0.42f else 0.2f))
         for (x in fills) if (x.layer == l) c.areas(x.pieces, area)
         for (k in v.copper) if (k.layers and l.bit != 0 && k.plated && (k.kind == Copper.Kind.TRACK || k.kind == Copper.Kind.PAD && !k.pad!!.through && k.placed!!.part.id !in skip)) c.blob(k.blob, solid) }
-    val ring = paint(PLATED); val hole = paint(Color(0xFF070C0A)); for (k in v.copper) if (k.hole != null && k.placed?.part?.id !in skip) { if (k.plated) c.blob(k.blob, ring); c.blob(k.hole, hole); if (!k.plated) c.drawCircle(f(k.hole.middle().x), f(k.hole.middle().y), f(k.hole.r), paint(RIM).apply { style = Paint.Style.STROKE; strokeWidth = 120f }) }
+    val ring = paint(PLATED); val hole = paint(Color(0xFF070C0A)); for (k in v.copper) k.hole?.takeIf { k.placed?.part?.id !in skip }?.let { h -> if (k.plated) c.blob(k.blob, ring); c.blob(h, hole); if (!k.plated) c.drawCircle(f(h.middle().x), f(h.middle().y), f(h.r), paint(RIM).apply { style = Paint.Style.STROKE; strokeWidth = 120f }) }
     if (names) for (low in listOf(true, false)) { val p = paint(INKED.copy(alpha = if (low == (top == Layer.BACK)) 0.85f else 0.3f)).apply { style = Paint.Style.STROKE }
         if (skip.isEmpty()) for (s in v.silk(low)) { p.strokeWidth = f(s.width); c.drawLine(f(s.a.x), f(s.a.y), f(s.b.x), f(s.b.y), p) } else for (q in v.placed) if (q.at.bottom == low && q.part.id !in skip) { p.strokeWidth = 150f; c.drawPath(Path().apply { ring(q.on(q.fp.body)) }, p) } }
     if (detail) { val p = paint(Color.Black).apply { typeface = face; textAlign = Paint.Align.CENTER; isSubpixelText = true; isLinearText = true }
         for (k in v.pads) if (k.plated && k.placed!!.part.id !in skip) { val m = k.blob.middle(); val w = f(min(k.blob.box.w, k.blob.box.h)); p.color = (if (k.pad!!.through) Color.White else Color.Black).toArgb(); p.textSize = w * if (k.pad!!.through) 0.42f else 0.62f; c.drawText(k.pad!!.number, f(m.x), f(m.y) + p.textSize * 0.36f, p) } } }
 
 /** Parts that follow the finger. */
-private fun held(v: BoardView, ids: Set<PartId>, top: Layer, face: Typeface?) = record { c -> for (q in v.placed) if (q.part.id in ids) { val m = q.yard.middle(); c.drawPath(Path().apply { ring(q.yard.core) }, paint(Color.White.copy(alpha = 0.12f)))
+private fun held(v: BoardView, ids: Set<PartId>, top: Layer, face: Typeface?) = record { c -> for (q in v.placed) if (q.part.id in ids) { val m = q.yard.middle(); c.drawPath(Path().apply { ring(q.yard.core) }, paint(GROUNDWORK.copy(alpha = 0.86f)))
     for (k in v.pads) if (k.placed === q) { if (k.plated) c.blob(k.blob, paint(if (k.pad!!.through) PLATED else k.placed!!.side.tint)); k.hole?.let { c.blob(it, paint(Color(0xFF070C0A))) } }
     c.drawPath(Path().apply { ring(q.on(q.fp.body)) }, paint(INKED).apply { style = Paint.Style.STROKE; strokeWidth = 150f }); c.drawText(q.part.refDes, f(m.x), f(m.y) + 500f, paint(INKED).apply { typeface = face; textAlign = Paint.Align.CENTER; textSize = 1400f }) } }
 
@@ -61,7 +68,9 @@ private fun held(v: BoardView, ids: Set<PartId>, top: Layer, face: Typeface?) = 
 @Composable fun PcbCanvas(p: PcbModel, v: Viewport, onMenu: (IntOffset, Hit?, Nm) -> Unit, modifier: Modifier = Modifier) {
     val c = Bench.c; val context = LocalContext.current; val face = remember { Export.face(context) }; val density = LocalDensity.current.density; val haptics = Bench.haptics; val spec = Bench.motion.settle<Float>(); val words = rememberTextMeasurer(); val type = Bench.t.smallStrong; val menu by rememberUpdatedState(onMenu)
     var tip by remember { mutableStateOf<Offset?>(null) }; var frame by remember { mutableStateOf<Rect?>(null) }; var bend by remember { mutableStateOf<Pair<Nm, Nm>?>(null) }; var fitted by remember { mutableStateOf(false) }
-    fun nm(o: Offset) = Nm(mm(v.x(o.x)), mm(v.y(o.y))); fun px(n: Nm) = Offset(v.px(n.x.mm()), v.py(n.y.mm())); fun reach(dp: Float = 14f) = mm((dp * density / v.scale).toDouble().coerceIn(0.1, 4.0))
+    fun nm(o: Offset) = Nm(mm(v.x(o.x)), mm(v.y(o.y)))
+        fun px(n: Nm) = Offset(v.px(n.x.mm()), v.py(n.y.mm()))
+        fun reach(dp: Float = 14f) = mm((dp * density / v.scale).toDouble().coerceIn(0.1, 4.0))
     LaunchedEffect(p.layout, p.project.circuit) { p.look() }
     LaunchedEffect(p.fitRequest, p.m.fitRequest, v.size != IntSize.Zero) { if (v.size != IntSize.Zero) { val q = p.quick; val b = (q.outline?.let { o -> bench.pcb.Box(o.minOf { it.x }, o.minOf { it.y }, o.maxOf { it.x }, o.maxOf { it.y }) }.let { o -> (q.placed.map { it.yard.box } + listOfNotNull(o)).reduceOrNull(bench.pcb.Box::plus) }) ?: bench.pcb.Box(mm(-30.0), mm(-20.0), mm(30.0), mm(20.0))
         v.show(bench.schematic.Box(b.l.mm() - 2, b.t.mm() - 2, b.r.mm() + 2, b.b.mm() + 2), if (fitted) spec else snap(), 22f * density); fitted = true } }
@@ -91,7 +100,7 @@ private fun held(v: BoardView, ids: Set<PartId>, top: Layer, face: Typeface?) = 
         drawIntoCanvas { cv -> val n = cv.nativeCanvas; fun play(pic: Picture?, at: Nm = Nm(0, 0)) { if (pic == null) return; n.save(); n.translate(v.ox + (at.x.mm() * v.scale).toFloat(), v.oy + (at.y.mm() * v.scale).toFloat()); n.scale(u, u); pic.draw(n); n.restore() }
             play(drawn); if (!moving) play(glow); p.lift?.let { play(lifted, it) }; val at = tip ?: if (ghost != null) Offset(size.width / 2, size.height / 2) else null; if (ghost != null && at != null) play(ghost, nm(at).onGrid()) }
         // What is still missing, as thin straight lines.
-        val thin = 1.2.dp.toPx(); fun guide(a: Nm, b: Nm, on: Boolean) = drawLine(if (on) c.select else Color(0xFFBFD0C8), px(a), px(b), if (on) thin * 2 else thin)
+        val thin = 1.2.dp.toPx(); fun guide(a: Nm, b: Nm, on: Boolean) = drawLine(if (on) c.select else Color(0xFF8FA79C), px(a), px(b), if (on) thin * 2 else thin)
         if (!moving) for (g in (full ?: q).guides) guide(g.a, g.b, g.net == p.net)
         // Things without a part move as plain shapes. Lines show where the pads in the hand belong.
         p.lift?.let { d -> for (k in q.pads) if (k.placed!!.part.id in go && k.net != null) { val m = k.blob.middle() + d; q.pads.filter { it.net == k.net && it.placed!!.part.id !in go }.minByOrNull { it.blob.middle().far(m) }?.let { guide(m, it.blob.middle(), false) } }

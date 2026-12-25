@@ -52,6 +52,9 @@ fun BoardView.files(): List<Made> { val name = project.name.replace(Regex("[^A-Z
     out += Made("$name-positions.csv", "Places for a machine", csv(listOf(listOf("Designator", "Val", "Package", "Mid X", "Mid Y", "Rotation", "Layer")) + parts.map { p -> listOf(p.part.refDes, value(p), p.fp.id, n(p.at.at.x), n(-p.at.at.y), String.format(Locale.ROOT, "%.1f", p.at.rotMilliDeg / 1000.0), if (p.at.bottom) "bottom" else "top") }))
     return out }
 
+/** All files in one, as makers want them uploaded. */
+fun List<Made>.zip(): ByteArray = java.io.ByteArrayOutputStream().also { o -> java.util.zip.ZipOutputStream(o).use { z -> forEach { f -> z.putNextEntry(java.util.zip.ZipEntry(f.name)); z.write(f.bytes); z.closeEntry() } } }.toByteArray()
+
 // ---- Paper ----
 
 /** A page at true size, in nanometres from its top left. */

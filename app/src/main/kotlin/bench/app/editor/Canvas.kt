@@ -200,7 +200,7 @@ private fun drawReadings(m: EditorModel, d: Done, pen: CanvasPen) {
         if (u.pins.size == 2) if (b.h > b.w) pen.text(b.x0 - 0.4 - if (dialOf(m.lib.of(p.circuit, part), part) != null) SchematicDrawing.KNOB * 2 + 1 else 0.0, b.cy, Units.format(i, "A", 3), Ink.CURRENT, 0.95, 1) else pen.text(b.cx, b.y1 + 0.9, Units.format(i, "A", 3), Ink.CURRENT, 0.95) }
 }
 
-private fun DrawScope.dots(v: Viewport, c: Palette) {
+internal fun DrawScope.dots(v: Viewport, c: Palette) {
     val step = listOf(1, 2, 5, 10, 20, 50).firstOrNull { it * v.scale >= 13.dp.toPx() } ?: return
     val b = v.box; val x0 = floor(b.x0 / step).toInt(); val x1 = ceil(b.x1 / step).toInt(); val y0 = floor(b.y0 / step).toInt(); val y1 = ceil(b.y1 / step).toInt(); if ((x1 - x0).toLong() * (y1 - y0) > 20_000) return
     val a = ArrayList<Offset>((x1 - x0 + 1) * (y1 - y0 + 1)); for (x in x0..x1) for (y in y0..y1) a += Offset(v.px(x * step.toDouble()), v.py(y * step.toDouble()))

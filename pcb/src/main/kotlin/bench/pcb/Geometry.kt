@@ -53,6 +53,7 @@ fun Path64.points() = map { Nm(it.x, it.y) }
 fun Path64.holds(p: Nm) = Clipper.pointInPolygon(Point64(p.x, p.y), this) != PointInPolygonResult.IsOutside
 /** One connected piece: its outline and the holes in it. */
 class Piece2(val outline: Path64, val holes: List<Path64>) { val box = outline.points().let { p -> Box(p.minOf { it.x }, p.minOf { it.y }, p.maxOf { it.x }, p.maxOf { it.y }) }; val area get() = area(listOf(outline) + holes)
+    /** The outline and then the holes, as plain points. */ val rings: List<List<Nm>> get() = (listOf(outline) + holes).map { it.points() }
     fun touches(b: Blob): Boolean { if (!box.hits(b.box)) return false; val m = b.core[0]; if (outline.holds(m) && holes.none { it.holds(m) }) return true; return (listOf(outline) + holes).any { ring -> val p = ring.points(); p.indices.any { i -> val s = Blob(listOf(p[i], p[(i + 1) % p.size]).distinct(), 0); b.gap(s) <= 0 } } } }
 fun Area.pieces(): List<Piece2> { val (out, holes) = partition { it.turn() > 0 }; val mine = out.associateWith { ArrayList<Path64>() }; for (h in holes) { val p = h.points().first(); out.filter { it.holds(p) }.minByOrNull { it.turn() }?.let { mine.getValue(it) += h } }; return out.map { Piece2(it, mine.getValue(it)) } }
 

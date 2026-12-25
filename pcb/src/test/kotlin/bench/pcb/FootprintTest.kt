@@ -21,4 +21,7 @@ class FootprintTest {
         for (bad in listOf("own:", "own:DUAL/9/1/6/0.6/1.5/0/5/4", "own:ROW/3/1/0/1.2/1/0/5/4", "own:ROW/3/NaN/0/1/1/0/5/4", "own:ROW/3/2.54/0/1/1/0.9/5/4", "own:ROW/99999/2.54/0/1/1/0/5/4")) assertNull(Footprints.named(bad), bad) }
     /** For tools/check_footprints.py, which compares them with KiCad's. */
     @Test fun `write them down`() { val f = File("build/footprints.txt"); f.parentFile.mkdirs(); f.writeText((all.map { it.third } + Footprints.more.map { Footprints.named(it)!! }).distinctBy { it.id }.joinToString("\n") { p -> p.id + "|" + p.trust + "|" + p.pads.joinToString(" ") { "${it.number.ifEmpty { "-" }},${it.x.mm()},${it.y.mm()},${it.w.mm()},${it.h.mm()},${it.hw.mm()}" } + "|" + listOf(p.body.l, p.body.t, p.body.r, p.body.b).joinToString(",") { "${it.mm()}" } }) }
+
+    /** With the rules a new board starts with, no part of the library may be a fault by itself. */
+    @Test fun `every footprint keeps the first rules`() { val ring = PcbLayout().rule.ring; val bad = all.map { it.third }.distinctBy { it.id }.filter { f -> f.pads.any { it.through && it.plated && minOf(it.w - it.hw, it.h - it.hh) / 2 < ring } }.map { it.id }; assertEquals(emptyList(), bad) }
 }

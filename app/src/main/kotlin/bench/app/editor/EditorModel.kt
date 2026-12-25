@@ -28,7 +28,7 @@ sealed interface Prompt { data class Name(val kind: LabelKind, val at: Pt, val o
     /** A number in [unit], from the keypad. */ class Number(val title: String, val unit: String, val now: String, val range: ClosedFloatingPointRange<Double>, val set: (Double) -> Unit) : Prompt }
 
 /** The views of the one shared circuit. */
-enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard") }
+enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard"), PCB("PCB") }
 
 /** The state of one open project. Every change goes through [edit], so undo, autosave and net names can never be forgotten. */
 @Stable class EditorModel(val s: Services, start: Project, val recovered: Boolean = false) {

@@ -109,7 +109,7 @@ object ProjectFile {
         p.pcb.parts.forEach { need(it.part in c.parts, "PCB part") }
         val b = p.pcb; fun near(n: Nm) = n.x in -METRE..METRE && n.y in -METRE..METRE
             fun wide(v: Long) = v in 1..METRE / 10
-        need(b.copperLayers in listOf(1, 2, 4) && b.parts.distinctBy { it.part }.size == b.parts.size && b.parts.all { near(it.at) } && b.outline.size <= 20_000 && b.outline.all(::near) && b.rules.values.all { it in 0..METRE / 10 }, "circuit board")
+        need(b.copperLayers in listOf(1, 2, 4) && b.parts.distinctBy { it.part }.size == b.parts.size && b.parts.all { near(it.at) } && b.outline.size <= 20_000 && b.outline.all(::near) && b.rules.values.all { it in 0..METRE / 10 } && b.paint in 0..0xFFFFFF, "circuit board")
         need(b.tracks.size <= 100_000 && b.tracks.all { t -> t.points.size in 2..10_000 && wide(t.width) && t.points.all(::near) } && b.vias.size <= 100_000 && b.vias.all { near(it.at) && wide(it.drill) && wide(it.diameter) }, "tracks")
         need(b.pours.size <= 200 && b.pours.all { a -> a.outline.size in 3..10_000 && a.outline.all(::near) } && b.holes.size <= 2000 && b.holes.all { near(it.at) && wide(it.drill) } && b.texts.size <= 500 && b.texts.all { near(it.at) && wide(it.size) && it.text.length <= 200 } && b.excused.values.all { it.length <= 1000 }, "copper areas, holes and texts")
     }

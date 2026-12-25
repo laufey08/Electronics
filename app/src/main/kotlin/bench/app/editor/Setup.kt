@@ -55,7 +55,7 @@ import bench.sim.*
         Prompt.Highlight -> Ask("Highlight", if (m.group != null) "The whole group, in both views." else "In both views.", ::close) { Swatches(m.group?.color ?: m.selectedParts.mapNotNull { m.project.circuit.marks[it.id] }.distinct().singleOrNull() ?: 0, Modifier.horizontalScroll(rememberScrollState())) { m.highlight(it); close() } }
         is Prompt.Rename -> NameAsk("Project name", "", q.old, ::close) { n -> if (n.isBlank()) "Give it a name" else { m.edit("Rename project") { it.copy(name = n.trim().take(80)) }; close(); null } }
         Prompt.Sheet -> NameAsk("New sheet", "A sheet is a circuit you can place many times as one part. Add ports inside it for its pins.", "", ::close) { n -> if (n.isBlank()) "Give it a name" else { var id: SheetId? = null; m.edit("Add sheet") { p -> m.ed.addSheet(p, n.trim().take(40)).also { id = it.second }.first }; close(); id?.let(m::open); null } }
-        is Prompt.Number -> { var t by remember(q) { mutableStateOf("") }; val x = Units.parse(t)?.value; fun say(v: Double) = "${Units.format(v)} ${q.unit}"
+        is Prompt.Number -> { var t by remember(q) { mutableStateOf("") }; val x = Units.parse(t)?.value; fun say(v: Double) = if (q.unit in PLAIN) "${v.toBigDecimal().stripTrailingZeros().toPlainString()} ${q.unit}" else "${Units.format(v)} ${q.unit}"
             val bad = if (t.isEmpty()) null else if (x == null) "This is not a number yet" else if (x !in q.range) "It can be from ${say(q.range.start)} to ${say(q.range.endInclusive)}" else null
             // The first key replaces the old number, which stays in view until then.
             Ask(q.title, "", ::close) { Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Round.group)).background(Bench.c.group).padding(Space.m)) { Txt(t.ifEmpty { q.now }, Bench.t.display, if (t.isEmpty()) Bench.c.ink2 else Bench.c.ink, Modifier.weight(1f), 1); if (t.isNotEmpty()) Txt(q.unit, Bench.t.number, Bench.c.ink2) }
@@ -68,3 +68,5 @@ import bench.sim.*
 /** [onSave] returns what is wrong, or null when done. */
 @Composable private fun NameAsk(title: String, about: String, start: String, onClose: () -> Unit, onSave: (String) -> String?) { var t by remember { mutableStateOf(start) }; var bad by remember { mutableStateOf<String?>(null) }; val focus = remember { androidx.compose.ui.focus.FocusRequester() }; LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Ask(title, about, onClose) { Field(t, { t = it; bad = null }, title, Modifier.fillMaxWidth().focusRequester(focus), error = bad != null, onDone = { bad = onSave(t) }); bad?.let { Txt(it, Bench.t.small, Bench.c.danger) }; Button("Save", Modifier.fillMaxWidth()) { bad = onSave(t) } } }
+
+/** Units that nobody writes with a prefix. */ private val PLAIN = setOf("mm", "°")

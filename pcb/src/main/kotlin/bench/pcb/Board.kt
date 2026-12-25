@@ -11,6 +11,7 @@ val PcbLayout.layers get() = when (copperLayers) { 1 -> listOf(Layer.BACK); 4 ->
 /** What a board maker can do, and what this board uses. All in nanometres. */
 class Rules(private val m: Map<String, Long>) {
     private fun v(k: String) = m[k] ?: START.getValue(k)
+    /** By its key in [LABELS]. */ operator fun get(k: String) = v(k)
     /** Between copper of different nets. */ val gap get() = v("gap"); /** A normal track. */ val track get() = v("track"); /** Tracks of ground and supplies. */ val power get() = max(v("power"), track); val thin get() = v("thin")
     val viaHole get() = v("viaHole"); val via get() = v("via"); /** Copper around a hole. */ val ring get() = v("ring"); val hole get() = v("hole"); /** Between the edges of two holes. */ val holes get() = v("holes"); /** Copper to the edge of the board. */ val edge get() = v("edge")
     /** How far the opening in the paint goes beyond a pad. */ val mask get() = v("mask"); val spoke get() = v("spoke"); val name get() = PRESETS.entries.firstOrNull { (_, p) -> p.rules.all { (k, x) -> v(k) == x } }?.key
@@ -18,11 +19,11 @@ class Rules(private val m: Map<String, Long>) {
     companion object {
         class Preset(val rules: Map<String, Long>, val note: String)
         private fun of(vararg p: Pair<String, Double>) = p.associate { it.first to mm(it.second) }
-        val START = of("gap" to 0.25, "track" to 0.3, "power" to 0.6, "thin" to 0.2, "viaHole" to 0.4, "via" to 0.8, "ring" to 0.15, "hole" to 0.3, "holes" to 0.3, "edge" to 0.4, "mask" to 0.05, "spoke" to 0.4)
+        val START = of("gap" to 0.25, "track" to 0.3, "power" to 0.6, "thin" to 0.2, "viaHole" to 0.4, "via" to 0.8, "ring" to 0.2, "hole" to 0.3, "holes" to 0.3, "edge" to 0.4, "mask" to 0.05, "spoke" to 0.4)
         val PRESETS = linkedMapOf(
-            "Easy" to Preset(START, "Wide enough for every maker of cheap boards, and still easy to solder."),
+            "Easy" to Preset(START, "Easy to solder, with room to spare for makers of cheap boards. Compare it with your maker's page before you order."),
             "Etched at home" to Preset(of("gap" to 0.4, "track" to 0.6, "power" to 1.0, "thin" to 0.4, "viaHole" to 0.8, "via" to 1.8, "ring" to 0.4, "hole" to 0.7, "holes" to 0.6, "edge" to 0.8, "mask" to 0.1, "spoke" to 0.6), "For boards made with transfer paper or a small mill. A via is a wire soldered on both sides."),
-            "Fine" to Preset(of("gap" to 0.15, "track" to 0.2, "power" to 0.4, "thin" to 0.15, "viaHole" to 0.3, "via" to 0.6, "ring" to 0.13, "hole" to 0.3, "holes" to 0.25, "edge" to 0.3, "mask" to 0.05, "spoke" to 0.3), "For chips with pins 0.5 mm apart. Most makers can do this; compare it with their page before you order."))
+            "Fine" to Preset(of("gap" to 0.16, "track" to 0.2, "power" to 0.4, "thin" to 0.16, "viaHole" to 0.3, "via" to 0.7, "ring" to 0.18, "hole" to 0.3, "holes" to 0.25, "edge" to 0.4, "mask" to 0.05, "spoke" to 0.3), "For chips with pins 0.5 mm apart. Chosen to stay within what JLCPCB and OSH Park listed for two layers in December 2026. Limits change, so compare jlcpcb.com/capabilities or docs.oshpark.com before you order."))
         /** Every rule with its name for people and its sensible limits in millimetres. */
         val LABELS = linkedMapOf("gap" to "Gap between copper", "track" to "Normal track", "power" to "Supply track", "thin" to "Thinnest track allowed", "viaHole" to "Via hole", "via" to "Via copper", "ring" to "Copper around holes", "hole" to "Smallest hole", "holes" to "Between two holes", "edge" to "Copper to board edge", "mask" to "Paint opening around pads", "spoke" to "Spokes to a copper area")
     }
