@@ -158,6 +158,7 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR, LOOK, RUN, ROOM, C
 
 @Composable private fun Tools(m: EditorModel, modifier: Modifier, wide: Boolean, hintOnTop: Boolean, tight: Boolean, onLibrary: () -> Unit, onInspector: () -> Unit) = Column(modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
     val t = m.tool; if (!hintOnTop) Hint(m, wide && !tight, onInspector)
+    if (hintOnTop || t !is Tool.Touch)
     FloatBar { Row(Modifier.horizontalScroll(rememberScrollState())) {
         if (!wide) { IconBtn(Glyph.PLUS, "Add a part", tint = Bench.c.accent, onClick = onLibrary); IconBtn(Glyph.UNDO_2, "Undo", enabled = m.undoLabel != null) { m.undo() }; IconBtn(Glyph.REDO_2, "Redo", enabled = m.redoLabel != null) { m.redo() } }
         @Composable fun b(g: Glyph, l: String, x: Tool) = IconBtn(g, l, on = t == x) { m.choose(if (t == x && x != Tool.Select) Tool.Select else x) }

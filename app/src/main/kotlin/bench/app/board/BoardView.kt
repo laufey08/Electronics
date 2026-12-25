@@ -38,10 +38,10 @@ private val LOUPE = 168.dp
     val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle; LaunchedEffect(b.live.on) { if (b.live.on) life.repeatOnLifecycle(Lifecycle.State.STARTED) { b.live.run(calmly()) } }
     val turning by rememberTurning(b.m)
     val moving = !Bench.motion.reduced && b.live.broken.isNotEmpty(); val clock = remember { mutableFloatStateOf(0f) }; LaunchedEffect(moving) { if (moving) { val t0 = withFrameNanos { it }; while (true) withFrameNanos { clock.floatValue = (it - t0) / 1e9f } } }
-    var fitted by remember { mutableStateOf(false) }
-    suspend fun go(to: Orbit) { val from = b.orbit; if (!fitted) { b.orbit = to; fitted = true } else animate(0f, 1f, animationSpec = spec) { t, _ -> b.orbit = from.toward(to, t).copy(w = b.orbit.w, h = b.orbit.h) } }
+    /* The last view that shows the whole bench. As long as nobody turned it, it follows the room that panels leave. */ var fitted by remember { mutableStateOf<Orbit?>(null) }
+    suspend fun go(to: Orbit) { val from = b.orbit; if (fitted == null) b.orbit = to else { animate(0f, 1f, animationSpec = spec) { t, _ -> b.orbit = from.toward(to, t).copy(w = b.orbit.w, h = b.orbit.h) }; b.orbit = to.copy(w = b.orbit.w, h = b.orbit.h) }; fitted = b.orbit }
     fun whole(o: Orbit): Orbit { val (lo, hi) = b.extent; return o.fit(lo, hi, inset.left / o.w, inset.top / o.h, inset.right / o.w, inset.bottom / o.h) }
-    LaunchedEffect(size) { if (size != IntSize.Zero) b.orbit = b.orbit.copy(w = size.width.toFloat(), h = size.height.toFloat()) }
+    LaunchedEffect(size, inset.left, inset.right) { if (size != IntSize.Zero) { val still = fitted?.copy(w = b.orbit.w, h = b.orbit.h) == b.orbit; val o = b.orbit.copy(w = size.width.toFloat(), h = size.height.toFloat()); b.orbit = if (still) whole(o) else o; if (still) fitted = b.orbit } }
     LaunchedEffect(b.fitRequest, size != IntSize.Zero) { if (size != IntSize.Zero) go(whole(b.orbit.copy(w = size.width.toFloat(), h = size.height.toFloat()))) }
     LaunchedEffect(b.view) { b.view?.let { (_, yaw, pitch) -> if (size != IntSize.Zero) go(whole(b.orbit.copy(yaw = yaw, pitch = pitch))); b.view = null } }
 

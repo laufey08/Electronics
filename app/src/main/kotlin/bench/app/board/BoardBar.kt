@@ -92,6 +92,7 @@ fun pace(x: Double) = if (x > 1.03) "${Units.format(x, "", 2)}× faster" else if
 
 @Composable fun BoardTools(b: BoardModel, modifier: Modifier, wide: Boolean, tight: Boolean, onLibrary: () -> Unit, onRoom: () -> Unit, onInspector: () -> Unit) = Column(modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
     val m = b.m; var menu by remember { mutableStateOf<String?>(null) }; val scope = rememberCoroutineScope(); Alarm(m, b.live); Hint(b, wide && !tight, onInspector)
+    /* Its question stands where the tools were: a second bar would lie over the holes to tap. */ if (b.tool !is BoardTool.Touch)
     FloatBar { Row(Modifier.horizontalScroll(rememberScrollState())) {
         if (!wide) { IconBtn(Glyph.PLUS, "Add a part", tint = Bench.c.accent, onClick = onLibrary); IconBtn(Glyph.UNDO_2, "Undo", enabled = m.undoLabel != null) { m.undo() }; IconBtn(Glyph.REDO_2, "Redo", enabled = m.redoLabel != null) { m.redo() } }
         IconBtn(Glyph.HAND, "Move and turn", on = b.tool == BoardTool.Hand) { b.choose(BoardTool.Hand) }; IconBtn(Glyph.SQUARE_DASHED_MOUSE_POINTER, if (m.adding) "Select one at a time" else "Select several", on = m.adding) { m.several(); if (b.tool != BoardTool.Hand) b.choose(BoardTool.Hand) }; IconBtn(Glyph.WIRE, "Jumper wire", on = b.tool == BoardTool.Wire) { b.choose(if (b.tool == BoardTool.Wire) BoardTool.Hand else BoardTool.Wire) }

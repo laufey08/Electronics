@@ -1,7 +1,9 @@
 package bench.app
 
 import android.app.Application
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -28,7 +30,7 @@ import kotlin.test.Test
 class BoardTest {
     @get:Rule val rule = createComposeRule()
     private lateinit var m: EditorModel; private lateinit var b: BoardModel; private var menus = 0
-    private fun open(p: Project = Project("t", "Test"), inset: () -> Rect = { Rect.Zero }) { m = EditorModel(Services(ApplicationProvider.getApplicationContext(), engine), p); m.face = Face.BOARD; b = BoardModel(m); rule.setContent { BenchTheme(Look(haptics = false)) { BoardView(b, inset(), { _, _ -> menus++ }) } }; rule.waitForIdle() }
+    private fun open(p: Project = Project("t", "Test"), tall: () -> Float = { 1f }, inset: () -> Rect = { Rect.Zero }) { m = EditorModel(Services(ApplicationProvider.getApplicationContext(), engine), p); m.face = Face.BOARD; b = BoardModel(m); rule.setContent { BenchTheme(Look(haptics = false)) { BoardView(b, inset(), { _, _ -> menus++ }, Modifier.fillMaxHeight(tall())) } }; rule.waitForIdle() }
     private val glass get() = rule.onNodeWithContentDescription("Breadboard,", substring = true)
     private fun at(p: V3) = b.orbit.screen(p)!!.let { Offset(it.x, it.y) }
     private fun hole(row: String, col: Int, board: Int = 0) = Hole(b.project.breadboard.boards[board].id, row, col)
@@ -39,6 +41,11 @@ class BoardTest {
 
     @Test fun `fit uses the room that panels leave`() { var inset by mutableStateOf(Rect(0f, 200f, 800f, 200f)); open { inset }; b.board(BoardType.HALF); rule.waitForIdle(); fun edges(): Rect { val (lo, hi) = b.extent; val c = listOf(lo.x, hi.x).flatMap { x -> listOf(lo.y, hi.y).flatMap { y -> listOf(lo.z, hi.z).map { at(V3(x, y, it)) } } }; return Rect(c.minOf { it.x }, c.minOf { it.y }, c.maxOf { it.x }, c.maxOf { it.y }) }
         val was = edges(); assertTrue(was.right < b.orbit.w - 800, "$was"); inset = Rect(0f, 400f, 0f, 200f); rule.waitForIdle(); b.fitRequest++; rule.waitForIdle(); val now = edges(); assertTrue(now.top >= 399, "$now"); assertEquals(b.orbit.w / 2, now.center.x, 30f) }
+
+    @Test fun `the bench fits itself again when a panel takes room, unless the view was chosen by hand`() { var tall by mutableStateOf(1f); open(tall = { tall }) { Rect(0f, 100f, 0f, 100f) }; b.board(BoardType.HALF); rule.waitForIdle()
+        fun inside(): Boolean { val (lo, hi) = b.extent; return listOf(lo.x, hi.x).all { x -> listOf(lo.y, hi.y).all { y -> listOf(lo.z, hi.z).all { at(V3(x, y, it)).y in 99f..b.orbit.h - 99 } } } }
+        val far = b.orbit.far; tall = 0.5f; rule.waitForIdle(); assertTrue(inside(), "${b.orbit}"); assertTrue(b.orbit.far > far); tall = 1f; rule.waitForIdle(); assertEquals(far, b.orbit.far, far * 0.01f)
+        b.orbit = b.orbit.zoomed(1.5f, b.orbit.w / 2, b.orbit.h / 2); val mine = b.orbit.far; tall = 0.5f; rule.waitForIdle(); assertEquals(mine, b.orbit.far) }
 
     @Test fun `build a divider by hand and see what is joined`() { open(); b.board(BoardType.HALF); rule.waitForIdle()
         val r1 = put("resistor", 6f, 9f); val r2 = put("resistor", 14f, 9f); val e1 = b.project.breadboard.parts[0].leads.values.toList(); val e2 = b.project.breadboard.parts[1].leads.values.toList(); assertEquals("c", e1[0].row)
