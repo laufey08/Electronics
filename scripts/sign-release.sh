@@ -13,6 +13,7 @@ if [ ! -f "$K/bench.jks" ]; then
   keytool -genkeypair -keystore "$K/bench.jks" -alias bench -keyalg RSA -keysize 4096 -validity 18250 -dname "CN=BENCH" -storepass:file "$K/password.txt" 2>/dev/null
   chmod 600 "$K/bench.jks"; echo "Made a new signing key in $K. Back it up now."
 fi
+[ native/out/arm64/lib/libngspice.so -nt native/build-ngspice.sh ] || { echo "The engine for the tablet is missing or older than its recipe. Run: native/build-ngspice.sh arm64"; exit 1; }
 ./gradlew :app:assembleRelease "$@" -q
 mkdir -p build; OUT=build/bench.apk
 "$T/apksigner" sign --ks "$K/bench.jks" --ks-pass "file:$K/password.txt" --out "$OUT" app/build/outputs/apk/release/app-release-unsigned.apk
