@@ -2,7 +2,7 @@
 
 To resume: read this file, then `PLAN.md` section 10 (ticked items are done), `docs/SPEC-10-LIBRARY.md` (the library list; it overrides PLAN.md) and `DECISIONS.md`.
 
-**Now:** 0.4.0 (parts) on branch `parts`, then 0.5.0 (circuit board), see `docs/PLAN-2.md`. Target device: Xiaomi Pad 7. Last version sent: 0.3.0.
+**Now:** 0.5.0 (circuit board) on branch `board`, see `docs/PLAN-2.md`. Target device: Xiaomi Pad 7. Last version sent: 0.4.0.
 
 ## Goals now, in this order
 Requests made while Run 2 was being built. Ticked means: passes its tests on the laptop build. The 3D picture has only been seen on a slow emulator, never on a real graphics chip.
