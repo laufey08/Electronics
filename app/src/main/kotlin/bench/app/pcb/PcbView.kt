@@ -32,7 +32,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import kotlin.math.*
 
 /** Colours of the copper layers, far enough apart for colour-blind eyes as well. */
-val Layer.tint get() = when (this) { Layer.FRONT -> Color(0xFFE2603F); Layer.IN1 -> Color(0xFFD9B23C); Layer.IN2 -> Color(0xFF9A7BE0); Layer.BACK -> Color(0xFF3F8FE0) }
+val Layer.tint get() = when (this) { Layer.FRONT -> Color(0xFFE2603F); Layer.IN1 -> Color(0xFFE6D830); Layer.IN2 -> Color(0xFF4FE3B0); Layer.BACK -> Color(0xFF3F8FE0) }
 /** The board is dark in both themes, because copper colours must look the same in both. */
 private val GROUNDWORK = Color(0xFF14231F); private val RIM = Color(0xFFE6D27A); private val PLATED = Color(0xFFD5B87C); private val INKED = Color(0xFFE9EDE8)
 

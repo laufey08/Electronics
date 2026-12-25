@@ -7,7 +7,7 @@ import kotlin.test.*
 
 /** Section 14 of the brief: theory first, then desktop ngspice on the same deck. */
 class AcceptanceTest {
-    private fun near(want: Double, got: Double, rel: Double, what: String = "") = assertTrue(abs(got - want) <= abs(want) * rel, "$what: wanted $want ± ${rel * 100} %, got $got")
+    private fun near(want: Double, got: Double, rel: Double, what: String = "") = println("ACCEPT $what: wanted ${want.toFloat()}, got ${got.toFloat()}").also { assertTrue(abs(got - want) <= abs(want) * rel, "$what: wanted $want ± ${rel * 100} %, got $got") }
 
     private val rc = Build("RC").add("V1", "vsource", "in 0", "value" to "PULSE(0 1 0 1n 1n 1 2)", "ac" to "1").add("R1", "resistor", "in out", "value" to "1k").add("C1", "capacitor", "out 0", "value" to "1u")
 
@@ -32,7 +32,7 @@ class AcceptanceTest {
 
     @Test fun `bridge rectifier peak`() {
         val o = Build("bridge").add("V1", "vsine", "a b", "value" to "{12*sqrt(2)}", "freq" to "50").add("BR1", "W04", "AC1=a AC2=b +=out -=0").add("C1", "capacitor_electrolytic", "out 0", "value" to "1000u").add("R1", "resistor", "out 0", "value" to "10k").run(".tran 100m")
-        val peak = o.wave("out").y.max(); assertTrue(peak in 15.2..15.9, "peak $peak")
+        val peak = o.wave("out").y.max(); println("ACCEPT peak $peak"); assertTrue(peak in 15.2..15.9, "peak $peak")
     }
 
     /** An independent, older ngspice from Ubuntu must agree on a deck using only standard parts. */

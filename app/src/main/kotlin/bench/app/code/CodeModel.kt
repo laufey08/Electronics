@@ -43,7 +43,8 @@ enum class CodeTab(val label: String) { CODE("Code"), SERIAL("Serial"), CHIP("In
         val now = Triple(p, f.name, f.text); if (now == kept) return; val other = kept?.first != p; val same = !other && kept?.second == f.name; kept = now; if (value.text != f.text) value = TextFieldValue(f.text, TextRange(if (same) value.selection.start.coerceAtMost(f.text.length) else 0)); if (other) { problems = emptyList(); says = null } }
     fun type(v: TextFieldValue) { val old = value.text; if (v.text.length > Firmware.LONGEST) return
         val h = if (v.selection.collapsed && v.text != old) Typing.help(old, v.text, v.selection.start) else null; value = if (h != null) TextFieldValue(h.first, TextRange(h.second)) else v
-        if (value.text != old) { shift(old, value.text); later?.cancel(); later = scope.launch { delay(800); keep() } } }
+        if (value.text != old) { shift(old, value.text); if (later == null) since = System.nanoTime(); later?.cancel(); /* At a pause, or after two seconds of typing without one. */ later = scope.launch { delay((2000 - (System.nanoTime() - since) / 1_000_000).coerceIn(0, 800)); keep() } } }
+    private var since = 0L
     /** Puts text in at the cursor. */
     fun insert(s: String) { val v = value; type(TextFieldValue(v.text.replaceRange(v.selection.min, v.selection.max, s), TextRange(v.selection.min + s.length))) }
     fun comment() { val v = value; val (t, a, b) = Typing.comment(v.text, v.selection.min, v.selection.max); type(TextFieldValue(t, if (v.selection.collapsed) TextRange((v.selection.start + t.length - v.text.length).coerceIn(a, b)) else TextRange(a, b))) }

@@ -526,7 +526,7 @@ Added on request:
 - [x] 3.08 Live DRC: clearance, width, annular ring, drill, edge distance, unrouted, silkscreen over pads
 - [x] 3.09 Editable rule presets; manufacturer page and date cited (the pages themselves could not be opened here, see DECISIONS 87)
 - [x] 3.10 Selection and Differences screen extended to PCB
-- [ ] 3.11 Calculators: track width, via current, impedance, voltage clearance; formula, assumptions and limits shown
+- [x] 3.11 Calculators: track width, via current, impedance, voltage clearance; formula, assumptions and limits shown
 - [x] 3.12 3D board view with components `[T]`
 
 **3B. Export**
@@ -539,35 +539,35 @@ Added on request:
 - [x] 3.19 Mains-voltage detection: simulation-only label and warning
 
 **3C. Import**
-- [ ] 3.20 LTspice .asc, with list of unconverted items
-- [ ] 3.21 KiCad schematic and board import
-- [ ] 3.22 KiCad export
+- [x] 3.20 LTspice .asc, with list of unconverted items
+- [x] 3.21 KiCad schematic and board import
+- [x] 3.22 KiCad export
 
 **3D. Learning**
-- [ ] 3.23 "Explain this": intuition, then equation, with your circuit's values
-- [ ] 3.24 Hand calculation versus simulation, with percentage error
-- [ ] 3.25 Tools: colour code, divider, RC/RL/RLC, filter, op-amp gain, LED resistor, 555, units
-- [ ] 3.26 All 10 example projects complete, with breadboard layouts and one full PCB
+- [x] 3.23 "Explain this": intuition, then equation, with your circuit's values
+- [x] 3.24 Hand calculation versus simulation, with percentage error
+- [x] 3.25 Tools: colour code, divider, RC/RL/RLC, filter, op-amp gain, LED resistor, 555, units
+- [x] 3.26 All 10 example projects complete, with breadboard layouts and one full PCB
 
 **3E. Finish**
 - [ ] 3.27 Everything still open in PROGRESS.md
-- [ ] 3.28 Accessibility pass: screen reader, contrast, text scaling, colour-blind check
+- [x] 3.28 Accessibility pass: screen reader, contrast, text scaling, colour-blind check
 - [ ] 3.29 Performance pass on both benchmarks `[T]`
-- [ ] 3.30 Malformed-file tests on every importer
+- [x] 3.30 Malformed-file tests on every importer
 - [ ] 3.31 Kill-during-edit test `[T]`
-- [ ] 3.32 All section 14 acceptance tests, summarised in one report
-- [ ] 3.33 End-to-end: one project from schematic to breadboard to Gerbers
-- [ ] 3.34 Permission review, final THIRD_PARTY.md, complete user guide
+- [x] 3.32 All section 14 acceptance tests, summarised in one report
+- [x] 3.33 End-to-end: one project from schematic to breadboard to Gerbers
+- [x] 3.34 Permission review, final THIRD_PARTY.md, complete user guide
 - [ ] 3.35 Release APK, signing script, key-backup instructions
 
 **Stretch, only if time remains**
-- [ ] S.1 Push-and-shove routing
-- [ ] S.2 4-layer boards
-- [ ] S.3 Differential pairs
-- [ ] S.4 Autorouter, presented as an assistant
-- [ ] S.5 STEP export
-- [ ] S.6 Eye diagram
-- [ ] S.7 ATtiny85
+- [x] S.1 Push-and-shove routing
+- [x] S.2 4-layer boards
+- [x] S.3 Differential pairs
+- [x] S.4 Autorouter, presented as an assistant
+- [x] S.5 STEP export
+- [x] S.6 Eye diagram
+- [x] S.7 ATtiny85
 
 ---
 

@@ -86,4 +86,14 @@ Please run *Settings, Check this device* once more. It now also moves a breadboa
 59. **Drag the trigger mark at the edge of the screen** up and down with a finger and with the pen. Is it easy to catch?
 60. **Home screen:** scroll through all the examples. Is it smooth while the pictures are being drawn?
 
+**New in 1.0.0**
+61. **Settings > Check this device,** and send me the report. It holds the last two open figures of the whole plan.
+62. **Open the microphone amplifier** and go through *Schematic*, *Breadboard* and *PCB*. All three should be finished.
+63. **Explain this circuit** (menu under the project's name) on an amplifier. Is the text understandable? Do the two columns agree?
+64. **Import an LTspice or KiCad file of your own.** Read the list of what was changed and tell me what should have come through.
+65. **Oscilloscope, *Measure*:** two traces, look at phase and rise time.
+66. **On the PCB, switch on *Push other tracks aside*** and drag a track through a narrow place.
+67. **Settings, text size to the largest.** Is anything cut off?
+68. **Put a heatsink on a voltage regulator** on the breadboard. Does it look right, and does its warning go away?
+
 If something is wrong, a screenshot and the step number are enough.

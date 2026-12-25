@@ -2,7 +2,7 @@
 
 To resume: read this file, then `PLAN.md` section 10 (ticked items are done), `docs/SPEC-10-LIBRARY.md` (the library list; it overrides PLAN.md) and `DECISIONS.md`.
 
-**Last version sent: 0.5.1.** **Now:** 0.5.1 (oscilloscope like a bench instrument, 56 more examples) is on branch `scope`; next is 0.6.0 (imports, calculators, learning tools); 0.5.0 (circuit board, motor fault, smoother 3D) is on branch `board`, see `docs/PLAN-2.md`. Target device: Xiaomi Pad 7. Last version sent: 0.5.0.
+**Last version sent: 1.0.0.** It is on branch `finish`. All lists are done except what needs the tablet: PLAN 1.06, 1.70, 2.36 and 3.29 (frame times, from *Settings > Check this device*) and 1.29 (154 pinouts without a second source). Results of the last check: `docs/ACCEPTANCE.md`. Target device: Xiaomi Pad 7.
 
 ## Goals now, in this order
 Requests made while Run 2 was being built. Ticked means: passes its tests on the laptop build. The 3D picture has only been seen on a slow emulator, never on a real graphics chip.
@@ -22,7 +22,10 @@ Requests made while Run 2 was being built. Ticked means: passes its tests on the
 - [x] F6. 0.5.0, circuit board: footprints for all parts and your own, placing and tracks by hand or by the autorouter, copper areas, checks while you work, Gerber, drill, parts list, placement list, PDF and SVG at 1:1, a viewer that compares the files with the board, the finished board in 3D (PLAN 3.01 to 3.19 without 3.11).
 - [x] F7. 0.5.1: oscilloscope with 19 measurements, traces made from others, current clamps, cursors, pulse trigger, spectrum and X-Y; 56 more examples (69 in all) in eight groups, each checked against a hand calculation and built on the breadboard. Faults found on the way are in DECISIONS 98 to 105.
 - [x] 0.5.1 also: the bench fits itself again when a panel opens, as long as nobody turned the view; while a probe is being placed its question stands where the tools were. Damage warnings no longer add up the extremes of both legs, or take one pulse for steady heat; no example overloads a part any more (transformer, bridge, power supply, LM317, buck and boost did).
-- [ ] **Next: 0.6.0,** see `docs/PLAN-2.md`.
+- [x] F8. 1.0.0 (holds all of 0.6.0): calculators, "Explain this", by hand beside simulated, LTspice and KiCad files in, KiCad project out, pushing tracks aside, pairs, STEP, eye diagram, own parts with curves, similar parts, packs, KiCad footprints, heatsinks, solder board, ten finished examples, more readings on the oscilloscope.
+- [x] Fault hunt for 1.0. Found and mended: a project that could not be opened again after a part was taken off the breadboard; a program or drawing that was not saved while someone kept editing without a pause; a damaged DXF drawing that hung the app; crashes on SVG export of a plot, on an unknown name in a waveform, on two own parts of one name, and on a difference that was already gone; tabs cut off with large text; trace colours too alike for colour-blind eyes.
+
+**Known blemishes:** long names are tiny on small parts in 3D; buck, boost and fast logic run far slower than real time; the choice "current clamp" of a scope channel is not saved; pairs do not push other tracks; a live run that got stuck starts its pulse sources anew.
 
 Faults of 0.3.0 found and mended on the way: assigning an object with virtual functions, a destructor or a String did nothing; a global object that was only constructed was reported as missing; the ATmega32A serial speed setting lay in the wrong place. In the builder: a part could cover all holes of its own rows, and a third part on the table got no wire.
 

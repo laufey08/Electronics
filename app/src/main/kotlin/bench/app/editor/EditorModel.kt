@@ -169,10 +169,10 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
     // ---- Saving ----
 
     private var pending: Job? = null; var saved by mutableStateOf(true); private set
-    private fun autosave() { saved = false; pending?.cancel(); pending = scope.launch { delay(1000); save() } }
-    private suspend fun save() { val p = project; try { s.save(p); if (p === project) saved = true } catch (e: java.io.IOException) { message = failed(e) } }
+    /** Once a second while there is something to save, also when the edits never pause. */ private fun autosave() { saved = false; if (pending?.isActive != true) pending = scope.launch { while (!saved) { delay(1000); if (!save()) break } } }
+    private suspend fun save(): Boolean { val p = project; return try { s.save(p); if (p === project) saved = true; true } catch (e: java.io.IOException) { message = failed(e); false } }
     private fun failed(e: java.io.IOException) = if (e is BadProjectException) "Not saved. ${e.message}." else "Saving failed: ${e.message}. Free some storage, then make any change to try again."
-    /** Called when the app leaves the screen: does not wait for the one-second pause. */
+    /** Called when the app leaves the screen: does not wait for the second to pass. */
     fun saveNow() { code.keep(); pending?.cancel(); if (!saved) { val p = project; s.scope.launch { val bad = try { s.save(p); null } catch (e: java.io.IOException) { e }; withContext(Dispatchers.Main) { if (bad != null) message = failed(bad) else if (p === project) saved = true } } } }
     fun close() { stop(); saveNow(); scope.cancel() }
 

@@ -27,13 +27,13 @@ import bench.schematic.Ink
     fun ink(i: Ink) = when (i) { Ink.WIRE, Ink.JUNCTION -> wire; Ink.BUS -> pin; Ink.SYMBOL, Ink.FILL, Ink.REF -> symbol; Ink.PIN -> pin; Ink.VALUE -> ink2; Ink.NET -> net; Ink.NOTE -> pin; Ink.OPEN -> danger; Ink.SELECTED -> select; Ink.LIT -> accent; Ink.READING -> accent; Ink.CURRENT -> select; Ink.GRID -> grid }
 }
 
-// Traces follow the Okabe-Ito colour-blind-safe set, adjusted for contrast on each background. Line style changes too after the first eight.
+// Traces were searched for the largest difference as seen by normal and by three kinds of colour-blind eyes, with enough contrast on each background. Line style changes too after the first eight.
 val LightPalette = Palette(false, Color(0xFFE9EFED), Color(0xFFC3D0CC), Color(0xFFFFFFFF), Color(0xFFF2F6F5), Color(0xFFE6ECEA), Color(0xFF14211F), Color(0xFF52635F), Color(0xFFD3DDDA),
     Color(0xFF0A6E66), Color(0xFFFFFFFF), Color(0xFFB84E00), Color(0xFFB3261E), Color(0xFF8A5A00), Color(0xFF0B6B57), Color(0xFF1B2B28), Color(0xFF3C5C86), Color(0xFF7A3B8F),
-    listOf(0xFF0072B2, 0xFFB84E00, 0xFF00805E, 0xFFA8437F, 0xFF7A6A00, 0xFF2F7FB0, 0xFF5B5B5B, 0xFF8C2D04).map { Color(it) })
+    listOf(0xFF0068A8, 0xFFB84E00, 0xFF054F26, 0xFF4411DE, 0xFFAD0E3B, 0xFF6254D2, 0xFF961376, 0xFF7E5E6E).map { Color(it) })
 val DarkPalette = Palette(true, Color(0xFF17302D), Color(0xFF33524D), Color(0xFF1F2A29), Color(0xFF283534), Color(0xFF33423F), Color(0xFFEDF4F2), Color(0xFFA4B8B3), Color(0xFF3A4A47),
     Color(0xFF66D1C2), Color(0xFF06302B), Color(0xFFFFB45C), Color(0xFFFF9384), Color(0xFFF2C65A), Color(0xFF7ADDB9), Color(0xFFE6EFED), Color(0xFF9CC3F0), Color(0xFFDDA6EE),
-    listOf(0xFF6CB8EE, 0xFFFFB45C, 0xFF52D6AC, 0xFFEE9CCB, 0xFFF0E065, 0xFFA5DCFF, 0xFFD5D5D5, 0xFFFF9384).map { Color(it) })
+    listOf(0xFF6CB8EE, 0xFFFFB45C, 0xFF57FEB3, 0xFF9EFB11, 0xFFE890BC, 0xFFADFBF5, 0xFFC0A58A, 0xFFEEFB93).map { Color(it) })
 
 @OptIn(ExperimentalTextApi::class)
 val Inter = FontFamily(listOf(400, 500, 600, 700).map { Font(R.font.inter, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it))) })

@@ -2,7 +2,7 @@
 
 One offline Android app for an electronics project: draw the circuit, simulate it, build it on a 3D breadboard, program its microcontroller and turn it into a circuit board. Made first for the Xiaomi Pad 7.
 
-Schematic, simulation, breadboard, Arduino and circuit board work. Importing from LTspice and KiCad, calculators and learning tools come next.
+Version 1.0. How each requirement was checked, and what still needs the tablet: [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md).
 
 - How to use it: [docs/GUIDE.md](docs/GUIDE.md)
 - What to try on the tablet: [docs/HAND_TEST.md](docs/HAND_TEST.md)
