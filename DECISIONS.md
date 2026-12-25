@@ -125,7 +125,8 @@ Choices made while building, in the order they came up. Each says why, and what 
 98. **555:** its discharge pin leaked a little when it was switched off and could pull the timing capacitor below zero. Fixed; the times agree with the hand calculation within 2 %.
 99. **INA128 and AD620 worked upside down** (gain -49 instead of +51). Fixed, and now checked by an example. Projects that swapped the inputs to make up for it must swap them back.
 100. **Op-amps have 20 pF at their output.** Without it, a comparator made from an op-amp flips in no time at all, which the simulator cannot follow.
-101. **Schmitt-trigger inputs notice a slow voltage at the right moment.** Before, the simulator could pass the threshold by a whole step, and an oscillator made from one gate was several percent off.
+101. **Schmitt-trigger inputs notice a slow voltage at the right moment.** Before, the simulator could pass the threshold by a whole step, and an oscillator made from one gate was several percent off. The same helper as in the 555 now stops it exactly there.
 102. **The simulator gives up a time step after 20 tries instead of 100** and takes a shorter one. Oscillators with op-amps run about four times as fast. Close to the shortest possible step it still tries 100 times.
 103. **Knobs in the examples turn right for more**, as people expect. That means the right end of the potentiometer goes to the supply.
 104. **Examples are in eight groups.** Each has a hand calculation in the tests, and each is also built on the breadboard by the app and must give the same voltages there.
+105. **The automatic builder avoids holes that lie under a part**, and wires go straight up and over where no arc fits. A probe that would touch a wire on every side goes to another hole of the same strip or wire.

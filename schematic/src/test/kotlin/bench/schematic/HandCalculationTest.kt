@@ -71,7 +71,7 @@ class HandCalculationTest {
         look("tone") { near(986.0, hertz("V(out)-2", 1e-3), 40.0) }
         look("wien") { near(1590.0, hertz("V(out)", 0.03), 40.0); val s = span("V(out)", 0.03); near(3.5, s.max, 1.0, "size"); near(0.0, s.avg, 0.05) }
         look("functions") { near(500.0, hertz("V(square)", 20e-3), 10.0) }
-        look("gate") { near(1 / (1e-3 * ln(0.54 / 0.36 * (1 - 0.36) / (1 - 0.54))), hertz("V(out)-2.5", 1e-3), 20.0) }
+        look("gate") { near(1 / (1e-2 * ln(0.54 / 0.36 * (1 - 0.36) / (1 - 0.54))), hertz("V(out)-2.5", 1e-2), 2.0) }
         done() }
     @Test fun logic() {
         look("xor") { for (t in listOf(1e-6, 3e-6, 5e-6, 7e-6, 9e-6)) near(if ((at("V(a)", t) > 2.5) != (at("V(b)", t) > 2.5)) 5.0 else 0.0, at("V(y)", t), 0.2, "at $t") }

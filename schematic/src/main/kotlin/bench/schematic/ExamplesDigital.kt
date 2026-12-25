@@ -213,7 +213,7 @@ internal val ARDUINO = listOf(
             Stepper motor(turn, 8, 10, 9, 11);   // the coils in the order in which they follow
 
             void setup() {
-              motor.setSpeed(12);                // turns per minute
+              motor.setSpeed(6);                 // turns per minute
             }
 
             void loop() {

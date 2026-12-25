@@ -2,7 +2,7 @@
 
 To resume: read this file, then `PLAN.md` section 10 (ticked items are done), `docs/SPEC-10-LIBRARY.md` (the library list; it overrides PLAN.md) and `DECISIONS.md`.
 
-**Now:** 0.5.1 (oscilloscope like a bench instrument, about 55 more examples), then 0.6.0 (imports, calculators, learning tools); 0.5.0 (circuit board, motor fault, smoother 3D) is on branch `board`, see `docs/PLAN-2.md`. Target device: Xiaomi Pad 7. Last version sent: 0.5.0.
+**Now:** 0.5.1 (oscilloscope like a bench instrument, 56 more examples) is on branch `scope`; next is 0.6.0 (imports, calculators, learning tools); 0.5.0 (circuit board, motor fault, smoother 3D) is on branch `board`, see `docs/PLAN-2.md`. Target device: Xiaomi Pad 7. Last version sent: 0.5.0.
 
 ## Goals now, in this order
 Requests made while Run 2 was being built. Ticked means: passes its tests on the laptop build. The 3D picture has only been seen on a slow emulator, never on a real graphics chip.
@@ -20,7 +20,7 @@ Requests made while Run 2 was being built. Ticked means: passes its tests on the
 - [x] F4. 0.3.0, microcontrollers: a compiler for Arduino code inside the app, a simulated AVR chip that runs in step with the circuit, code editor with Check, Upload, serial monitor and curves, stops at lines, Intel HEX in and out; Uno, Nano, Mega 2560, ATmega328P, ATmega32A, ATtiny85 (PLAN 2.24 to 2.33).
 - [x] F5. 0.4.0, parts: 740 parts, all simulated; displays, sensors with sliders, motors, servos, memories, clocks, smart LEDs, radio and SD modules (FUNCTIONAL); logic analyser and Bode plotter; differences between the two views with a fix for either side; a schematic drawn from the breadboard; buzzers and speakers can be heard; three new examples; 100-part speed check.
 - [x] F6. 0.5.0, circuit board: footprints for all parts and your own, placing and tracks by hand or by the autorouter, copper areas, checks while you work, Gerber, drill, parts list, placement list, PDF and SVG at 1:1, a viewer that compares the files with the board, the finished board in 3D (PLAN 3.01 to 3.19 without 3.11).
-- [ ] F7. 0.5.1: measurements, math traces, current clamps, cursors, spectrum and X-Y on the oscilloscope; "add a trace" from two waves; about 55 more examples in groups.
+- [x] F7. 0.5.1: oscilloscope with 19 measurements, traces made from others, current clamps, cursors, pulse trigger, spectrum and X-Y; 56 more examples (69 in all) in eight groups, each checked against a hand calculation and built on the breadboard. Faults found on the way are in DECISIONS 98 to 105.
 - [ ] **Next: 0.6.0,** see `docs/PLAN-2.md`.
 
 Faults of 0.3.0 found and mended on the way: assigning an object with virtual functions, a destructor or a String did nothing; a global object that was only constructed was reported as missing; the ATmega32A serial speed setting lay in the wrong place. In the builder: a part could cover all holes of its own rows, and a third part on the table got no wire.

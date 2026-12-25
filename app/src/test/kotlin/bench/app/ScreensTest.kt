@@ -1,5 +1,6 @@
 package bench.app
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -46,7 +47,7 @@ class ScreensTest {
     private fun example(id: String) = EditorModel(s, Examples.all.first { it.id == id }.build(s.library).copy(id = "t$id"))
     private fun EditorModel.go() { rule.runOnIdle { run() }; rule.waitUntil(60_000) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); running == null && (done.isNotEmpty() || problems.isNotEmpty()) }; assertEquals(emptyList(), problems.filter { it.fatal }); rule.waitForIdle(); Thread.sleep(300) }
 
-    @Test fun home() { runBlocking { Examples.all.take(4).forEach { s.save(it.build(s.library).copy(id = it.id)) }; s.settings.folder("Semester 1", true) }; show { HomeScreen(s, {}, {}) }; rule.waitUntil(20_000) { rule.onAllNodesWithText("RC", true).fetchSemanticsNodes().isNotEmpty() }; Thread.sleep(2500); shot("home") }
+    @Test fun home() { runBlocking { Examples.all.filter { it.id in setOf("rc", "ce", "blink", "bridge") }.forEach { s.save(it.build(s.library).copy(id = it.id)) }; s.settings.folder("Semester 1", true) }; show { HomeScreen(s, {}, {}) }; rule.waitUntil(20_000) { rule.onAllNodesWithText("RC", true).fetchSemanticsNodes().isNotEmpty() }; Thread.sleep(2500); shot("home") }
     @Test fun editorTablet() { val m = example("ce"); show { EditorScreen(m) {} }; shot("editor"); m.go(); shot("editor-results"); rule.runOnIdle { m.wave.a = 1.2e-3; m.wave.b = 1.7e-3 }; shot("editor-cursors"); rule.runOnIdle { m.wave.view = View.SPECTRUM }; rule.waitForIdle(); Thread.sleep(800); shot("editor-spectrum") }
     @Test fun editorDark() { val m = example("filter"); show(Look(ThemeChoice.DARK, haptics = false)) { EditorScreen(m) {} }; m.go(); shot("editor-dark") }
     @Test @Config(qualifiers = PHONE) fun editorPhone() { val m = example("blink"); show { EditorScreen(m) {} }; shot("phone-editor"); m.go(); shot("phone-results") }
@@ -92,6 +93,13 @@ class ScreensTest {
         rule.onNodeWithText("Measure").performClick(); run(500); shot("scope-measure"); rule.onNodeWithText("Cursors").performClick(); run(300); rule.onNodeWithText("Time").performClick(); run(300); val before = l.desk.a; screen.performTouchInput { val from = androidx.compose.ui.geometry.Offset(width * before, height / 2f); down(from); for (i in 1..10) moveTo(from + androidx.compose.ui.geometry.Offset(-12f * i, 0f)); up() }; run(300); assertTrue(l.desk.a < before - 0.03f); shot("scope-cursors")
         rule.onNodeWithText("Trigger").performClick(); run(300); rule.onNodeWithText("Pulse longer than").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) { it() }; run(300); shot("scope-trigger"); rule.onNodeWithText("Any edge").performClick(); rule.onNodeWithText("View").performClick(); run(300); l.desk = l.desk.copy(trace = 0); rule.onNodeWithText("Spectrum").performClick(); run(500); shot("scope-spectrum"); rule.onNodeWithText("X-Y").performClick(); l.desk = l.desk.copy(trace = 4); run(500); shot("scope-xy"); l.desk = l.desk.copy(face = bench.app.board.ScopeFace.TIME, page = bench.app.board.ScopePage.MEASURE); size = 1147.dp to 300.dp; run(500); shot("scope-low"); size = 380.dp to 640.dp; l.desk = l.desk.copy(page = bench.app.board.ScopePage.TRACE, trace = 0); run(500); shot("scope-slim")
         rule.mainClock.autoAdvance = true }
+    @Test fun twoWavesTogether() { val m = example("ce"); show(Look(ThemeChoice.DARK, haptics = false)) { EditorScreen(m) {} }; m.go(); rule.onNodeWithContentDescription("Add a trace").performClick(); rule.onNodeWithText("Two waves together, or a formula").performClick(); rule.waitForIdle()
+        fun tap(t: String, k: Int) = rule.onAllNodes(hasText(t) and hasClickAction() and hasAnyAncestor(isDialog()))[k].performClick()
+            tap("V(out)", 0); tap("V(in)", 1); shot("combine"); tap("÷", 0); tap("−", 0); rule.onNodeWithText("Show").performClick(); rule.waitForIdle()
+        assertTrue(m.wave.all.any { it.text == "V(out)-V(in)" }, "${m.wave.all.map { it.text }}"); shot("combine-shown") }
+    @Test @Config(qualifiers = PHONE) fun scopeDarkPhone() { val m = example("blink"); val l = m.live; m.leads.pick(null); m.edit("Probe") { it.copy(schematic = it.schematic.copy(probes = listOf(SheetProbe("CH1", it.schematic.wires[0].a)))) }
+        var t = 0.0; while (t < 0.2) { l.scope.add(t) { i -> if (i == 0) (2.5 + 2 * kotlin.math.sin(2 * Math.PI * 300 * t)).toFloat() else if (i == 4) 2.5f else Float.NaN }; t += 1e-5 }; l.auto(); l.desk = l.desk.copy(page = bench.app.board.ScopePage.MEASURE); rule.mainClock.autoAdvance = false
+        val mod = androidx.compose.ui.Modifier; show(Look(ThemeChoice.DARK, haptics = false)) { bench.app.board.Instruments(m.leads, false, {}, mod.fillMaxSize(), mod, null, false, {}, {}) }; run(900); shot("scope-dark-phone"); rule.mainClock.autoAdvance = true }
     @Test @Config(qualifiers = SHARP) fun logicAndBode() { val m = example("rc"); val l = m.live; m.leads.pick(null); fun pin(ref: String, t: String) = pinPositions(m.project.circuit, m.project.schematic, m.lib, Sheet.ROOT).first { (p, _) -> m.project.circuit.parts.getValue(p.part).refDes == ref && p.terminal.v == t }.second
         m.edit("Probe") { it.copy(schematic = it.schematic.copy(probes = listOf(SheetProbe("CH1", pin("R1", "1")), SheetProbe("CH2", pin("C1", "1")), SheetProbe("D0", pin("R1", "1")), SheetProbe("D1", pin("C1", "1")), SheetProbe("D2", pin("R1", "1"))))) }
         // One serial word on D0 and an I2C message on D1 and D2.
