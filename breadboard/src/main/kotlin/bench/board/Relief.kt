@@ -25,6 +25,8 @@ class Obstacles private constructor(private val bodies: List<Body>) {
     internal class Body(val at: M4, val part: PartId, val name: String, val r: Relief, val back: M4, val mid: V3, val reach: Float)
     /** Of these places in the board, those where a wire finds no way out, because a body sits on them. */
     fun shades(cells: Collection<Cell>): List<Cell> = cells.filter { val p = it.mm(TOP); exit(p, 2.2f, bodies.filter { b -> (b.mid - p).let { d -> d dot d < (b.reach + 8f).pow(2) } }) == null }
+    /** Something hangs over this place, so a wire has to come out sideways. */
+    fun roofed(p: V3) = (3..15).any { depth(p + V3(0f, it.toFloat(), 0f), 0.62f) > 0 }
     /** How far a ball reaches into something solid, or 0. */
     fun depth(p: V3, r: Float): Float = bodies.maxOfOrNull { depth(it, p, r) } ?: 0f
     fun what(p: V3, r: Float) = bodies.maxByOrNull { depth(it, p, r) }?.takeIf { depth(it, p, r) > 0 }?.name
@@ -32,7 +34,7 @@ class Obstacles private constructor(private val bodies: List<Body>) {
     /** Parts that are inside each other, by more than bodies give way. */
     fun merged(): List<String> = bodies.flatMap { a -> bodies.filter { it.part != a.part && (it.mid - a.mid).let { d -> d dot d < (it.reach + a.reach).pow(2) } }.mapNotNull { b -> val m = a.r.points; val to = a.at; val deep = (m.indices step 3).maxOf { i -> val p = to.point(V3(m[i], m[i + 1], m[i + 2])); depth(b, p + (a.mid - p).unit() * 0.4f, 0f) }; if (deep > 0.5f) "%.1f mm: ${a.name} in ${b.name}".format(deep) else null } }
     /** How much of a path is inside bodies. The ends are in their holes, and do not count. [enough] stops the search early. */
-    private fun clash(path: List<V3>, near: List<Body>, enough: Float, step: Float = 0.6f): Float { var sum = 0f; for (i in 1 until path.size - 2) { val a = path[i]; val b = path[i + 1]; val n = ceil((b - a).length / step).toInt().coerceAtLeast(1); for (k in 0 until n) { val p = lerp(a, b, k / n.toFloat()); for (o in near) sum += depth(o, p, 0.62f); if (sum > enough) return sum } }; return if (sum == 0f && step > 0.3f) clash(path, near, enough, 0.2f) else sum }
+    private fun clash(path: List<V3>, near: List<Body>, enough: Float, step: Float = 0.6f): Float { var sum = 0f; for (i in 1 until path.size - 2) { val a = path[i]; val b = path[i + 1]; val n = ceil((b - a).length / step).toInt().coerceAtLeast(1); for (k in 0 until n) { val p = lerp(a, b, k / n.toFloat()); for (o in near) sum += depth(o, p, 0.7f); if (sum > enough) return sum } }; return if (sum == 0f && step > 0.3f) clash(path, near, enough, 0.2f) else sum }
 
     /** Where the covered part of a wire starts, [lip] above its hole. Next to a body that hangs over the hole, the bare tip is bent away from it. Null when a body leaves no way at all. */
     private fun exit(a: V3, lip: Float, near: List<Body>, /** Bend it at least so many half millimetres. */ least: Int = 0): V3? { val p = a + V3(0f, lip, 0f); fun free(q: V3, c: Float) = near.none { o -> depth(o, q, c) > 0 || depth(o, q + V3(0f, 1.6f, 0f), c) > 0 || (1..9).any { depth(o, lerp(a, q, it / 10f), 0.32f) > 0 } }
@@ -44,13 +46,15 @@ class Obstacles private constructor(private val bodies: List<Body>) {
         var best = emptyList<V3>(); var worst = Float.MAX_VALUE; var free: List<V3>? = null; val first = lean(id);
         for (least in 0..4) { val p0 = exit(a, 2.2f, near, least) ?: (a + V3(0f, 2.2f, 0f)); val q0 = exit(b, 2.2f, near, least) ?: (b + V3(0f, 2.2f, 0f)); fun way(side: Float, up: Float, out: Float) = hang(a, b, id, side, up, out, p0, q0)
             for (h in ways) { val p = way(if (first < 0) -h.side else h.side, h.up, h.out); val c = clash(p, near, if (free == null) worst else 1e-6f); if (c == 0f) { if (others.none { cross(p, it) }) return p; if (free == null) free = p } else if (free == null && c < worst) { worst = c; best = p } }
-            if (free != null) return free }
+            if (free != null) return free
+            // No arc fits between parts that stand close: straight up, over them, and straight down.
+            for (h in 6..40 step 2) { val p = route(a, b, emptyList(), h.toFloat(), p0, q0); if (clash(p, near, 1e-6f) == 0f) return p } }
         return best }
     /** The same for a wire laid by hand: it keeps its course over the board, and goes up as far as it must. */
     fun route(a: V3, b: V3, j: Jumper): List<V3> { val p0 = exit(a, 1.6f, bodies) ?: (a + V3(0f, 1.6f, 0f)); val q0 = exit(b, 1.6f, bodies) ?: (b + V3(0f, 1.6f, 0f)); fun at(h: Float) = route(a, b, j.bends, h, p0, q0)
         var h = j.height.toFloat(); while (h < 60 && clash(at(h), bodies, 0f) > 0) h += 1.5f; return at(if (h >= 60) j.height.toFloat() else h) }
     /** How much of a probe that stands like this is inside bodies. Its tip may touch the part it measures. */
-    fun pen(at: M4): Float { val end = at.point(V3(0f, 0f, 0f)); val near = bodies.filter { (it.mid - end).length < it.reach + 27f }; var sum = 0f; for ((y, r) in PEN) for (k in 0 until 12) { val p = at.point(V3(r * cos(k * PI_F / 6), y, r * sin(k * PI_F / 6))); for (o in near) sum += depth(o, p, 0f) }; return sum }
+    fun pen(at: M4): Float { val end = at.point(V3(0f, 0f, 0f)); val near = bodies.filter { (it.mid - end).length < it.reach + 27f }; var sum = 0f; for ((y, thick) in PEN) for (k in 0 until 12) { val r = thick + 0.2f; val p = at.point(V3(r * cos(k * PI_F / 6), y, r * sin(k * PI_F / 6))); for (o in near) sum += depth(o, p, 0f) }; return sum }
     /** A thin lead straight up from a hole that a probe cannot reach by itself, [rise] high, or null when it would run into something. */
     fun stalk(a: V3, rise: Float): List<V3>? { val p = exit(a, 2.2f, bodies) ?: return null; val way = listOf(a, p, p + V3(0f, rise / 2, 0f), p + V3(0f, rise, 0f)); return way.takeIf { clash(listOf(a) + way + way.last(), bodies, 0f) == 0f } }
     private fun cross(p: List<V3>, q: List<V3>): Boolean { for (i in 2 until p.size - 2) for (k in 2 until q.size - 2) { val d = p[i] - q[k]; if (d dot d < 1.7f) return true }; return false }

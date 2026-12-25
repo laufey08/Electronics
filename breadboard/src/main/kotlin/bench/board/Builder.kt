@@ -96,13 +96,14 @@ class Builder(private val lib: PartSource) {
         fun wire(only: Set<String>? = null): Step? { val holes = HashMap<Any, MutableList<Hole>>(); boards.forEach { b -> b.type.rows.forEach { r -> for (c in 1..b.type.columns) { val h = Hole(b.id, r, c); if (b.strip(h) != null && free(h)) holes.getOrPut(uf.find(strip(h))) { ArrayList() } += h } } }
             val wired = p.breadboard.jumpers.flatMapTo(HashSet()) { listOf(it.a, it.b) }
             p.breadboard.parts.forEach { b -> pins(b).forEach { (pin, h) -> if (h.board.startsWith(ON_TABLE) && h !in wired) holes.getOrPut(uf.find(pin)) { ArrayList() } += h } }
+            val solid = Obstacles(p, lib, placer); val roofs = HashMap<Hole, Float>(); fun under(h: Hole, at: V3) = roofs.getOrPut(h) { if (solid.roofed(at)) 25f else 0f }
             val names = p.circuit.nets.values.filter { it.sheet == Sheet.ROOT }.map { it.name }
             for (n in names.filter { only == null || it in only }.sortedBy { if (it == ground) 0 else if (it == supply) 1 else 2 }) { val groups = allPins.filter { net(it.first) == n }.map { uf.find(it.first) }.distinct().filter { real(it) == setOf(n) }; if (groups.size < 2) continue
                 val rails = railStrips.filterValues { h -> rail(h[0].row) == n }.keys.map { uf.find(it) }.distinct().filter { real(it).let { r -> r.isEmpty() || r == setOf(n) } }; val off = groups.filter { it !in rails }
                 // With a rail everything goes there; without one the nearest two are joined.
                 val pairs = if (rails.isNotEmpty() && off.isNotEmpty()) off.flatMap { a -> rails.map { a to it } } else groups.flatMapIndexed { i, a -> groups.drop(i + 1).map { a to it } }
                 var best: Pair<Hole, Hole>? = null; var far = Float.MAX_VALUE
-                fun near(a: Any, b: Any) { for (x in holes[a].orEmpty()) { val u = placer.end(x) ?: continue; for (y in holes[b].orEmpty()) { val v = placer.end(y) ?: continue; val d = hypot(u.x - v.x, u.z - v.z) + if (abs(u.x - v.x) > 0.1f && abs(u.z - v.z) > 0.1f) 0.4f else 0f; if (d < far) { far = d; best = x to y } } } }
+                fun near(a: Any, b: Any) { for (x in holes[a].orEmpty()) { val u = placer.end(x) ?: continue; val odd = under(x, u); for (y in holes[b].orEmpty()) { val v = placer.end(y) ?: continue; val d = odd + under(y, v) + hypot(u.x - v.x, u.z - v.z) + if (abs(u.x - v.x) > 0.1f && abs(u.z - v.z) > 0.1f) 0.4f else 0f; if (d < far) { far = d; best = x to y } } } }
                 // A terminal on the table takes one wire. If two are joined directly, nothing is left for a third, so those meet in an empty strip.
                 fun left(a: Any) = holes[a]?.size ?: 0
                 for ((a, b) in pairs) if (groups.size == 2 || left(a) + left(b) > 2) near(a, b)
