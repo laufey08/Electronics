@@ -28,7 +28,7 @@ Measured on the build machine, a Linux computer without a graphics chip. What on
 | Test | How | Result |
 |---|---|---|
 | Crash while saving | the save is cut off at every point; an intact version must remain | passed |
-| App killed while editing | killed on the emulator a few seconds after an edit, then started again | KILLED |
+| App killed while editing | killed on the emulator four seconds after an edit, then started again | passed: the edit was there |
 | Damaged or hostile files | thousands of damaged projects, KiCad, LTspice, footprint, part, DXF and HEX files, and half-typed programs. They must be refused with words, or do no harm | passed |
 | Random use | random edits in all three views, and a program that presses everything on the screen, 20,000 presses per round | passed after the faults it found were mended |
 | Permissions | the app asks for none, not even the internet. The simulator runs in a process that Android keeps away from your files | passed |
