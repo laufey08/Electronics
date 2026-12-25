@@ -8,13 +8,14 @@ class Ray(val from: V3, val dir: V3) { fun at(t: Float) = from + dir * t
 
 /** A camera that circles around a point on the bench. [yaw] 0 looks from the front; [pitch] 90 degrees looks straight down. */
 data class Orbit(val at: V3 = V3(37f, TOP, 14f), val yaw: Float = 0f, val pitch: Float = 1f, val far: Float = 190f, val w: Float = 1f, val h: Float = 1f) {
+    // Worked out once: hundreds of points are placed on the screen for every picture.
     /** Points from the middle of the picture towards the camera. */
-    private val back get() = V3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
-    val eye get() = at + back * far
-    val right get() = V3(cos(yaw), 0f, -sin(yaw))
-    val up get() = back cross right
-    private val half get() = tan(FOV / 2) * if (w < h) h / w * 0.75f else 1f // An upright screen sees the same width of table.
-    val fov get() = 2 * atan(half)
+    private val back = V3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+    val eye = at + back * far
+    val right = V3(cos(yaw), 0f, -sin(yaw))
+    val up = back cross right
+    private val half = tan(FOV / 2) * if (w < h) h / w * 0.75f else 1f // An upright screen sees the same width of table.
+    val fov = 2 * atan(half)
     fun ray(px: Float, py: Float) = Ray(eye, ((back * -1f) + right * ((px / w * 2 - 1) * half * w / h) + up * ((1 - py / h * 2) * half)).unit())
     /** Screen position and distance of a point, or null when it is behind the camera. */
     fun screen(p: V3): V3? { val d = p - eye; val z = -(d dot back); if (z < 1f) return null; return V3((((d dot right) / z / half * h / w) + 1) / 2 * w, (1 - (d dot up) / z / half) / 2 * h, z) }

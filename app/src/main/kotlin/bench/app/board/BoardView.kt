@@ -35,7 +35,7 @@ private val LOUPE = 168.dp
     LaunchedEffect(stage, shown) { stage?.show(shown) }; LaunchedEffect(stage, b.room) { stage?.place = b.room }; LaunchedEffect(stage) { val s = stage ?: return@LaunchedEffect; snapshotFlow { b.orbit }.collect { s.orbit = it } }
     LaunchedEffect(b.guiding, b.project) { b.guide() }
     // The simulator rests while the app is in the background, and goes on from the same voltages afterwards.
-    val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle; LaunchedEffect(b.live.on) { if (b.live.on) life.repeatOnLifecycle(Lifecycle.State.STARTED) { b.live.run { withFrameNanos { } } } }
+    val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle; LaunchedEffect(b.live.on) { if (b.live.on) life.repeatOnLifecycle(Lifecycle.State.STARTED) { b.live.run(calmly()) } }
     val turning by rememberTurning(b.m)
     val moving = !Bench.motion.reduced && b.live.broken.isNotEmpty(); val clock = remember { mutableFloatStateOf(0f) }; LaunchedEffect(moving) { if (moving) { val t0 = withFrameNanos { it }; while (true) withFrameNanos { clock.floatValue = (it - t0) / 1e9f } } }
     var fitted by remember { mutableStateOf(false) }

@@ -58,7 +58,7 @@ private enum class Mode { WAIT, PAN, MOVE, BOX, WIRE, PLACE, DONE, TURN, PROBE }
     LaunchedEffect(m.lookAt) { m.lookAt?.let { v.show(it, spec); m.lookAt = null } }
 
     // The simulator rests while the app is in the background, and goes on from the same voltages afterwards.
-    val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle; LaunchedEffect(m.live.on) { if (m.live.on) life.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { m.live.run { withFrameNanos { } } } }
+    val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle; LaunchedEffect(m.live.on) { if (m.live.on) life.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { m.live.run(bench.app.board.calmly()) } }
     val words = rememberTextMeasurer(); val type = Bench.t.smallStrong
     val turning by rememberTurning(m)
     val dragging = drag != null; val sel = m.selection; val going = m.loose; val p = m.project; val detail = if (v.scale < 3.2f * density.density) 0 else if (v.scale < 5f * density.density) 1 else 2

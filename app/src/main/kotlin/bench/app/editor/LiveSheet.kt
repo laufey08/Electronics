@@ -59,7 +59,7 @@ private fun DrawScope.picture(s: Screen, b: Box, upright: Boolean, v: Viewport) 
 /** How a path is drawn: how wide its light is, how much of it can be seen, and the wire around it when that is not there already. */
 class Vein(val width: Float, val alpha: Float, val shell: Color? = null, val outer: Float = 0f)
 /** The current on its way inside the wires: pulses of light with a tail, balls or dashes. The wire is dark inside, so that they stand out in any colour. */
-fun DrawScope.current(w: March, look: LiveLook, screen: (V3) -> Offset?, vein: (Int) -> Vein?) { val f = w.flow; /* Steps in a tail: fewer in a large circuit, to keep it smooth. */ val fade = (1000 / f.paths.size.coerceAtLeast(1)).coerceIn(6, 18); val tint = Color.hsl(look.hue.toFloat(), look.strength / 100f, 0.65f); val hot = lerp(tint, Color.White, 0.85f); val veins = f.paths.indices.map { if (f.paths[it].size < 2) null else vein(it) }
+fun DrawScope.current(w: March, look: LiveLook, screen: (V3) -> Offset?, vein: (Int) -> Vein?) { val f = w.flow; /* Steps in a tail: fewer in a large circuit, to keep it smooth. */ val fade = (1000 / f.paths.size.coerceAtLeast(1)).coerceIn(6, 12); val tint = Color.hsl(look.hue.toFloat(), look.strength / 100f, 0.65f); val hot = lerp(tint, Color.White, 0.85f); val veins = f.paths.indices.map { if (f.paths[it].size < 2) null else vein(it) }
     fun Path.add(l: List<V3>) { l.mapNotNull(screen).takeIf { it.size > 1 }?.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
     fun line(p: Path, c: Color, wide: Float, cap: StrokeCap = StrokeCap.Round) = drawPath(p, c, style = Stroke(wide, cap = cap, join = StrokeJoin.Round))
     val whole = veins.mapIndexed { k, v -> v?.let { Path().apply { add(f.paths[k]) } } }

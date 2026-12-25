@@ -80,7 +80,7 @@ private enum class Panel { SETUP, CHECKS, LIBRARY, INSPECTOR, LOOK, RUN, ROOM, C
         Sheet(panel == Panel.CHECKS, "Wiring checks", { panel = null }, 0.6f) { Checks(m) { panel = null } }
         if (!wide) { Sheet(panel == Panel.STEPS, "The board, step by step", { panel = null }, 0.8f) { StepPanel(pm, Modifier.fillMaxWidth()) { panel = null } }; Sheet(panel == Panel.LIBRARY, "Library", { panel = null }, 0.9f) { Shelf(m, b) { panel = null } }; Sheet(panel == Panel.INSPECTOR, if (pcb) "Inspector" else if (m.selection.isEmpty()) "Circuit" else "Inspector", { panel = null }, 0.8f) { if (pcb) PcbInspector(pm, Modifier.weight(1f, false)) else Inspector(m, Modifier.weight(1f, false)) } }
         if (pm.filesOpen) FilesView(pm) { pm.filesOpen = false }
-        Toast(m, Modifier.align(Alignment.BottomCenter).padding(bottom = if (low) resultsH + 92.dp else 92.dp).navigationBarsPadding())
+        Toast(m, Modifier.align(Alignment.BottomCenter).padding(bottom = if (low) resultsH + 168.dp else 168.dp).navigationBarsPadding())
         Prompts(m)
     }
 }

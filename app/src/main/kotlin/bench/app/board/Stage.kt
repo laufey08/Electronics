@@ -32,12 +32,14 @@ class Stage(private val view: SurfaceView) : Choreographer.FrameCallback {
         val k = asset("studio.ktx"); val size = k.getInt(36); val levels = k.getInt(56); roomTexture = Texture.Builder().width(size).height(size).levels(levels).sampler(Texture.Sampler.SAMPLER_CUBEMAP).format(Texture.InternalFormat.R11F_G11F_B10F).build(engine); var at = 64 + k.getInt(60)
         for (l in 0 until levels) { val n = size shr l; val bytes = k.getInt(at) * 6; at += 4; val b = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder()); val from = k.duplicate(); from.position(at); from.limit(at + bytes); b.put(from).flip(); at += bytes; roomTexture.setImage(engine, l, 0, 0, 0, n, n, 6, Texture.PixelBufferDescriptor(b, Texture.Format.RGB, Texture.Type.UINT_10F_11F_11F_REV)) }
         room = IndirectLight.Builder().reflections(roomTexture).irradiance(3, SH).intensity(14_000f).build(engine); scene.indirectLight = room
-        LightManager.Builder(LightManager.Type.DIRECTIONAL).color(1f, 0.985f, 0.965f).intensity(95_000f).direction(0.55f, -1f, -0.32f).castShadows(true).build(engine, sun); scene.addEntity(sun)
-        for ((v, c) in listOf(main to eye, loupe to glass)) { v.scene = scene; v.camera = c; c.setExposure(16f, 1 / 125f, 100f); v.bloomOptions = Pane.BloomOptions().apply { enabled = true; strength = 0.12f } }
-        main.ambientOcclusionOptions = Pane.AmbientOcclusionOptions().apply { enabled = true; radius = 3f; power = 1.2f }
+        LightManager.Builder(LightManager.Type.DIRECTIONAL).color(1f, 0.985f, 0.965f).intensity(95_000f).direction(0.55f, -1f, -0.32f).castShadows(true).shadowOptions(LightManager.ShadowOptions().apply { mapSize = 2048 }).build(engine, sun); scene.addEntity(sun)
+        for ((v, c) in listOf(main to eye, loupe to glass)) { v.scene = scene; v.camera = c; c.setExposure(16f, 1 / 125f, 100f); v.bloomOptions = Pane.BloomOptions().apply { enabled = true; strength = 0.12f }
+            // Lettering and pins are thinner than a pixel from far away. Without several samples for each pixel they fall apart.
+            v.multiSampleAntiAliasingOptions = Pane.MultiSampleAntiAliasingOptions().apply { enabled = true; sampleCount = 4 } }
+        main.ambientOcclusionOptions = Pane.AmbientOcclusionOptions().apply { enabled = true; radius = 3f; power = 1.2f; lowPassFilter = Pane.QualityLevel.MEDIUM; upsampling = Pane.QualityLevel.HIGH }
         renderer.clearOptions = Renderer.ClearOptions().apply { clear = true; clearColor = doubleArrayOf(0.6, 0.62, 0.62, 1.0) }
         ui.renderCallback = object : UiHelper.RendererCallback {
-            override fun onNativeWindowChanged(surface: Surface) { chain?.let(engine::destroySwapChain); chain = engine.createSwapChain(surface, ui.swapChainFlags); display.attach(renderer, view.display); ask() }
+            override fun onNativeWindowChanged(surface: Surface) { chain?.let(engine::destroySwapChain); chain = engine.createSwapChain(surface, ui.swapChainFlags); display.attach(renderer, view.display); pace(view.display.refreshRate); ask() }
             override fun onDetachedFromSurface() { display.detach(); chain?.let { engine.destroySwapChain(it); engine.flushAndWait() }; chain = null }
             override fun onResized(width: Int, height: Int) { main.viewport = Viewport(0, 0, width, height); ask() } }
         ui.attachTo(view)
@@ -48,11 +50,14 @@ class Stage(private val view: SurfaceView) : Choreographer.FrameCallback {
         // Everything gets warmer or colder together, as with a camera that is set for white light.
         val old = grade; grade = if (place.warmth == 50) null else ColorGrading.Builder().whiteBalance((place.warmth - 50) / 50f * 0.7f, 0f).build(engine); main.colorGrading = grade; loupe.colorGrading = grade; old?.let(engine::destroyColorGrading); ask() }
 
+    /** A bench that moves is drawn as sharply as the graphics chip manages at about 60 pictures a second. The last picture before it stands still has every pixel. */
+    private var swift = false; set(v) { if (v != field) { field = v; main.dynamicResolutionOptions = Pane.DynamicResolutionOptions().apply { enabled = v; minScale = 0.5f; maxScale = 1f; quality = Pane.QualityLevel.MEDIUM } } }
+    private fun pace(hertz: Float) { renderer.setFrameRateOptions(Renderer.FrameRateOptions().apply { interval = (hertz / 60f).roundToInt().coerceAtLeast(1) }) }
     /** Draws a few frames, because a new surface or shadow needs more than one to settle. */
     fun ask() { if (dead) return; if (wanted == 0) Choreographer.getInstance().postFrameCallback(this); wanted = 3 }
     override fun doFrame(time: Long) {
         if (dead) return; val c = chain; if (c == null || !ui.isReadyToRender) { wanted = 0; return }; wanted--; if (wanted > 0) Choreographer.getInstance().postFrameCallback(this)
-        val t = System.nanoTime(); aim(eye, orbit); if (!renderer.beginFrame(c, time)) { if (wanted == 0) ask(); return }; renderer.render(main)
+        val t = System.nanoTime(); swift = wanted > 0; aim(eye, orbit); if (!renderer.beginFrame(c, time)) { if (wanted == 0) ask(); return }; renderer.render(main)
         zoomOn?.let { p -> val s = loupeSize; loupe.viewport = Viewport(loupeAt.first, main.viewport.height - loupeAt.second - s, s, s); aim(glass, orbit.copy(at = p, far = 52f, w = 1f, h = 1f, pitch = orbit.pitch.coerceAtLeast(0.9f))); renderer.render(loupe) }
         renderer.endFrame(); costs += (System.nanoTime() - t) / 1e6f; if (costs.size > 600) costs.removeFirst()
     }

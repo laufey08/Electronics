@@ -75,5 +75,7 @@ Please run *Settings, Check this device* once more. It now also moves a breadboa
 50. **Lay a track by hand:** track tool, drag from pad to pad. Try to cross another track: it should turn red and say why.
 51. **Make the files, then *Paper at 1:1*.** Print it at 100 % and measure the ruler. Lay a real chip on the print if you have one.
 52. **If you send the ZIP to a maker's site,** look at the picture there before you order. I could only check the files with one other program.
+53. **Open *Motor speed control*, run it on the breadboard and turn the knob from end to end several times.** It must keep running.
+54. **Turn the 3D view while it runs.** Is it smooth? Are the letters on the parts clean once it stands still?
 
 If something is wrong, a screenshot and the step number are enough.

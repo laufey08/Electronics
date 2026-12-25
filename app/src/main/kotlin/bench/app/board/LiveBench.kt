@@ -16,6 +16,9 @@ interface Leads { val live: LiveBench; val project: Project; /** The probe that 
     /** Says where a probe is, null when it is nowhere. */ fun where(id: String): String?; fun pick(id: String?); fun remove(id: String); val ask: String; val drawn get() = live.drawn
     /** Supplies and generators that take part. */ fun sources() = project.circuit.parts.values.filter { p -> p.definition.v in SOURCES && if (drawn) project.schematic.symbols.any { it.part == p.id && it.sheet == Sheet.ROOT } else project.breadboard.parts.any { it.part == p.id } }.sortedBy { it.refDes } }
 
+/** Waits for the next picture, but not for each one of a very fast screen: at 144 a second there is too little time to work out a circuit, and it would stutter. */
+fun calmly(): suspend () -> Unit { var was = 0L; return { while (true) { val t = withFrameNanos { it }; if (t - was > 11_000_000L) { was = t; break } } } }
+
 /** The bench with its power on: keeps the simulator running, tells it about every change, and turns what it says into light, numbers and smoke. */
 @Stable class LiveBench(private val m: EditorModel, /** Runs the circuit as it is drawn, not as it is plugged together. */ val drawn: Boolean = false) {
     var on by mutableStateOf(false); private set
