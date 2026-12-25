@@ -96,13 +96,13 @@ class LivePlan(val project: Project, private val lib: PartSource, /** Shorter st
         return min(1e-3, if (f > 0) 1 / (50 * f) else 1.0) * fineness }
 
     /** Power is switched on at time 0, or the run goes on from the voltages in [from], for instance after a part was added. */
-    fun job(from: Map<String, Double> = emptyMap(), /** Begin as if the power had been on for a long time. */ settled: Boolean = false, /** Breakpoints, as orders to the chips. */ first: List<String> = emptyList()): LiveJob { val s = step; val t = "tran $s 1e7 0 $s"; val known = from.filter { (k, v) -> k in wanted && v.isFinite() && '#' !in k }
+    fun job(from: Map<String, Double> = emptyMap(), /** Begin as if the power had been on for a long time. */ settled: Boolean = false, /** Breakpoints, as orders to the chips. */ first: List<String> = emptyList(), /** The last run got stuck: go on in the calmer way. */ stuck: Boolean = false): LiveJob { val s = step; val t = "tran $s 1e7 0 $s"; val known = from.filter { (k, v) -> k in wanted && v.isFinite() && '#' !in k }
         // Every pin but the last has a meter in front of it, so the part itself hangs on a point of its own.
         val inner = project.circuit.parts.values.filter { it.sheet == Sheet.ROOT }.flatMap { p -> pins(p).dropLast(1).mapNotNull { t -> known[node(PinRef(p.id, t))]?.let { Names.inner(p.refDes, t) to it } } }
         val ic = (known.toList() + inner).chunked(20).map { c -> ".ic " + c.joinToString(" ") { (n, v) -> "v($n)=$v" } }
         val ways = listOf(LiveStart("$t uic", ic), LiveStart(t), LiveStart("$t uic", ic + ".options method=gear itl1=500 itl4=200"), LiveStart(t, listOf(".options method=gear reltol=0.01 abstol=1n vntol=10u itl1=1000 itl4=300")))
         val deck = if (from.isEmpty()) lines else write(charged(from)).lines.let { listOf(it[0], Chips.KEEP) + it.drop(1) }
-        return LiveJob(deck.take(1) + first + deck.drop(1), wanted, if (settled && from.isEmpty()) listOf(ways[1], ways[3], ways[0], ways[2]) else ways) }
+        return LiveJob(deck.take(1) + first + deck.drop(1), wanted, if (stuck) listOf(ways[2], ways[0], ways[3], ways[1]) else if (settled && from.isEmpty()) listOf(ways[1], ways[3], ways[0], ways[2]) else ways) }
 
     /** Capacitors keep their voltage and coils their current. */
     private fun charged(from: Map<String, Double>): Project = project.copy(circuit = project.circuit.copy(parts = project.circuit.parts.mapValues { (_, p) -> val t = pins(p); if (t.size != 2 || lib.of(project.circuit, p)?.fields?.none { it.key == "ic" } != false) return@mapValues p
