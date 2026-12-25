@@ -145,6 +145,7 @@ fun evaluate(p: Project, text: String): Pair<Double?, String?> = try { val v = U
     if (d != null && d.ratings.isNotEmpty()) Group("Limits", "Absolute maximum ratings. BENCH's figures are typical; check the datasheet before you build.") { d.ratings.entries.forEachIndexed { i, (k, v) -> if (i > 0) Divider(); Item(k, value = Units.format(v)) } }
     if (d != null && d.packages.isNotEmpty()) Group("Package", if (d.pinoutSource == null) "The pin numbers of this part have not been checked against a datasheet yet." else "Pinout from ${d.pinoutSource!!.document}.") { Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.s), Arrangement.spacedBy(6.dp)) { d.packages.forEach { k -> Chip(k.id, (part.pkg ?: d.packages[0].id) == k.id) { m.edit("Change package") { bench.board.BoardEditor(m.lib).repack(it, part.id, k.id) } } } }
         val pads = (d.packages.firstOrNull { it.id == part.pkg } ?: d.packages[0]).pads; Txt(pads.entries.joinToString("   ") { "${it.key} ${it.value?.v ?: "–"}" }, Bench.t.numberSmall, Bench.c.ink2, Modifier.padding(start = Space.l, end = Space.l, bottom = Space.m)) }
+    if (d != null) Button("Explain ${part.refDes}", kind = Btn.TINTED, glyph = Glyph.LIGHTBULB) { m.learn = Learn.About(setOf(part.id)) }
     if (d != null && !part.definition.v.startsWith(Sheet.PREFIX)) Button("Save as my part", kind = Btn.TINTED, glyph = Glyph.STAR) { m.prompt = Prompt.Keep(part.id) }
     EditRow(m)
     if (importing && d != null) ModelImport(m, part, d) { importing = false }

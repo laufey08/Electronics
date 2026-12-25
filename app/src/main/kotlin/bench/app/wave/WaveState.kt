@@ -7,7 +7,7 @@ import bench.sim.*
 
 class Shown(val text: String, val color: Int) { var visible by mutableStateOf(true) }
 class Pane { val traces = mutableStateListOf<Shown>(); var lo by mutableStateOf<Double?>(null); var hi by mutableStateOf<Double?>(null); var logY by mutableStateOf(false) }
-enum class View(val label: String) { PLOT("Plot"), SPECTRUM("Spectrum"), XY("X-Y"), TABLE("Table"), LOG("Log") }
+enum class View(val label: String) { PLOT("Plot"), MEASURE("Measure"), SPECTRUM("Spectrum"), XY("X-Y"), TABLE("Table"), LOG("Log") }
 
 /** What the waveform viewer shows. The horizontal range is shared by all panes, so they always line up. */
 @Stable class WaveState {

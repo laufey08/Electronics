@@ -43,6 +43,7 @@ enum class Face(val label: String) { SCHEMATIC("Schematic"), BOARD("Breadboard")
     var sheet by mutableStateOf(Sheet.ROOT); private set
     var tool by mutableStateOf<Tool>(Tool.Select); private set
     var face by mutableStateOf(Face.SCHEMATIC)
+    /** The sheet with calculators or explanations. */ var learn by mutableStateOf<Learn?>(null)
     var prompt by mutableStateOf<Prompt?>(null)
     var adding by mutableStateOf(false) // tapping adds to the selection
     /** Corners of the wire being drawn. */
