@@ -90,7 +90,7 @@ class Builder(private val lib: PartSource) {
             return Step("Plug in ${name(part)}: $where.", Thing.OfPart(part.id), q) }
         private fun name(part: Part): String { val d = lib.of(p.circuit, part); val v = d?.fields?.firstOrNull { it.key == "value" }?.let { f -> (part.values[f.key] ?: f.default).let { t -> Units.parse(t)?.value?.let { Units.format(it, f.unit) } } }; return part.refDes + ", " + if (v != null && d.packages.isNotEmpty()) "$v ${d.name.lowercase()}" else d?.name ?: "" }
         /** Behind the boards, from the middle outwards, so that nothing hides the breadboard. */
-        private fun table(part: Part): Step? = placer.table(part)?.let { Step("Put ${name(part)} on the table behind the board.", Thing.OfPart(part.id), ed.place(p, it)) }
+        private fun table(part: Part): Step? = placer.table(part)?.let { Step("Put ${name(part)} on the table beside the board.", Thing.OfPart(part.id), ed.place(p, it)) }
 
         /** The shortest wire that joins two pieces of metal that belong together. */
         fun wire(only: Set<String>? = null): Step? { val holes = HashMap<Any, MutableList<Hole>>(); boards.forEach { b -> b.type.rows.forEach { r -> for (c in 1..b.type.columns) { val h = Hole(b.id, r, c); if (b.strip(h) != null && free(h)) holes.getOrPut(uf.find(strip(h))) { ArrayList() } += h } } }

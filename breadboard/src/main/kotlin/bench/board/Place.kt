@@ -59,8 +59,11 @@ class Placer(private val project: Project, private val lib: PartSource, /** Anot
             is Bent -> { val e = keep ?: Cell(l.span, 0).turned(rot); return search(part, names, x - e.x / 2f, z - e.z / 2f, reach, taken, hidden) { c -> listOf(c, c + e) to emptyList() } }
         }
     }
-    /** Room on the table behind the boards for something too big to plug in. */
+    /** Room on the table beside or behind the boards for something too big to plug in. */
     fun table(part: Part): Spot? { val boards = layout.boards; val s = shape(part) ?: return null; val right = boards.maxOfOrNull { it.x + it.type.right } ?: 30f; val mid = ((boards.minOfOrNull { it.x + it.type.left } ?: -30f) + right) / 2; val back = boards.minOfOrNull { it.y + it.type.back } ?: 0f; val far = (right - mid + s.size.x / PITCH).toInt()
+        // A display with its terminals on the left goes to the right of the boards, or its own wires would hang over the picture.
+        val posts = (s.legs as? Free)?.posts.orEmpty(); if (s.pane != null && boards.isNotEmpty() && posts.isNotEmpty() && posts.all { it.x < -s.size.x * 0.35f }) { val front = boards.maxOf { it.y + it.type.front }
+            for (k in 0..12) find(part, right + 5 + s.size.x / 2 / PITCH, (back + front) / 2 + (k + 1) / 2 * (if (k % 2 == 0) 6f else -6f), 0)?.takeIf { it.ok }?.let { return it } }
         for (row in 0..12) for (k in 0..2 * far) find(part, mid + (k + 1) / 2 * if (k % 2 == 0) 1 else -1, back - 3 - s.size.z / 2 / PITCH - row * 6, 0)?.takeIf { it.ok }?.let { return it }; return null }
     /** Whether the pins of a part are where its body has them. */
     fun fits(b: BbPart): Boolean { val s = circuit.parts[b.part]?.let(::shape) ?: return true; val on = b.leads.values.all { it.board.startsWith(ON_TABLE) }; return when (val l = s.legs) { is Free -> on; is Bent -> !on; is Fixed -> { val c = b.leads.values.map { bench.cell(it) ?: return false }; c.size == l.pins.size && (0..3).any { r -> l.pins.indices.all { (l.pins[it] - l.pins[0]).turned(r) == c[it] - c[0] } } } } }
