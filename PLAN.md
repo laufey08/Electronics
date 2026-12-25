@@ -516,27 +516,27 @@ Added on request:
 ### RUN 3: Manufacture and finish
 
 **3A. PCB editor**
-- [ ] 3.01 Layers: copper, mask, silkscreen, paste, courtyard, edge cuts (data model allows 4 copper layers)
-- [ ] 3.02 Footprints: through-hole, SMD, headers, connectors, mounting holes
-- [ ] 3.03 Footprint editor
-- [ ] 3.04 Start from netlist, placement, unrouted guide lines
-- [ ] 3.05 Outline: rectangle, rounded, custom, DXF import
-- [ ] 3.06 45-degree routing, vias, width presets, length readout
-- [ ] 3.07 Copper pours, thermal reliefs, ground stitching
-- [ ] 3.08 Live DRC: clearance, width, annular ring, drill, edge distance, unrouted, silkscreen over pads
-- [ ] 3.09 Editable rule presets; manufacturer page and date cited
-- [ ] 3.10 Selection and Differences screen extended to PCB
+- [x] 3.01 Layers: copper, mask, silkscreen, paste, courtyard, edge cuts (data model allows 4 copper layers)
+- [x] 3.02 Footprints: through-hole, SMD, headers, connectors, mounting holes
+- [x] 3.03 Footprint editor
+- [x] 3.04 Start from netlist, placement, unrouted guide lines
+- [x] 3.05 Outline: rectangle, rounded, custom, DXF import
+- [x] 3.06 45-degree routing, vias, width presets, length readout
+- [x] 3.07 Copper pours, thermal reliefs, ground stitching
+- [x] 3.08 Live DRC: clearance, width, annular ring, drill, edge distance, unrouted, silkscreen over pads
+- [x] 3.09 Editable rule presets; manufacturer page and date cited (the pages themselves could not be opened here, see DECISIONS 87)
+- [x] 3.10 Selection and Differences screen extended to PCB
 - [ ] 3.11 Calculators: track width, via current, impedance, voltage clearance; formula, assumptions and limits shown
-- [ ] 3.12 3D board view with components `[T]`
+- [x] 3.12 3D board view with components `[T]`
 
 **3B. Export**
-- [ ] 3.13 Gerber and Excellon drill
-- [ ] 3.14 Built-in Gerber viewer and automatic comparison with the design
-- [ ] 3.15 gerbv acceptance test
-- [ ] 3.16 Bill of materials, pick-and-place
-- [ ] 3.17 PDF and SVG at true 1:1, with a printed ruler for checking
-- [ ] 3.18 Review checklist; export blocked until errors are fixed or explained
-- [ ] 3.19 Mains-voltage detection: simulation-only label and warning
+- [x] 3.13 Gerber and Excellon drill
+- [x] 3.14 Built-in Gerber viewer and automatic comparison with the design
+- [x] 3.15 gerbv acceptance test
+- [x] 3.16 Bill of materials, pick-and-place
+- [x] 3.17 PDF and SVG at true 1:1, with a printed ruler for checking
+- [x] 3.18 Review checklist; export blocked until errors are fixed or explained
+- [x] 3.19 Mains-voltage detection: simulation-only label and warning
 
 **3C. Import**
 - [ ] 3.20 LTspice .asc, with list of unconverted items

@@ -88,6 +88,25 @@ You can build on the breadboard without a drawing, or draw without building. If 
 - Then say which side is right. *Lay a wire* changes the breadboard, *Separate in the drawing* the schematic. Nothing changes by itself, and undo takes it back.
 - **A schematic from your breadboard:** the blocks button, *Draw what is here in the schematic*.
 
+## Circuit board
+Choose **PCB** at the top. The panel on the left holds the steps in the order in which a board is made. A tick appears when a step is finished.
+
+**The quick way:** *Make the board for me* places the parts, draws the edge and lays the tracks. One undo takes it all back. Parts that you placed or locked first stay where they are.
+
+1. **Parts.** Tap a part in the list, then the board. Drag it to move it, and its tracks come along. Thin lines show which pads still have to be joined. A voltage source becomes a screw terminal, because that is where your real supply is connected.
+2. **Edge.** Type a size, fit the edge around the parts, draw your own shape corner by corner, or take one from a DXF drawing. *Screw holes in the corners* adds holes for M3 screws.
+3. **Copper.** *Lay the tracks* connects everything by itself. To do it by hand, choose the track tool and drag from pad to pad, or tap each corner. A track that would come too near to something turns red and says what is in the way. *Go on through a via* carries it to the other side. A **ground area** fills the free room with copper that belongs to ground.
+4. **Checks.** Every distance, hole and connection is checked while you work. Tap a fault to see it. Repair it, or use the pencil to write down why it may stay.
+5. **Files for the maker.** The button works once nothing is open in the checks. BENCH writes the files, reads them back and compares them with your board. The picture you see there is drawn from the files alone. The ZIP is what a maker wants. *Paper at 1:1* is for etching at home or for laying your parts on the print to see if they fit: measure the printed ruler first, it must be 100 mm long.
+
+**T** and **B** in the bottom bar choose the copper you work on. The cube shows the finished board in 3D: turn it with one finger, *Turn over* shows the underside, and the dots choose the colour of the paint.
+
+**Other footprints.** Select a part and open *Footprint* on the right. Take another one, or *Make your own* from the measurements in a datasheet. "Measure your part" means that such parts differ from maker to maker.
+
+**Rules.** With nothing selected, the right panel holds what the maker can do. *Easy* suits hand soldering, *Etched at home* has wide gaps, *Fine* is for chips with narrow pins. Compare the numbers with your maker's page before you order.
+
+Keys: R rotate, F other side, W track, V via while drawing, / change the corner, L lock, 3 the 3D view.
+
 ## Sensors, displays and motors
 - **Sensors** have a slider for what they sense: temperature, light, distance, tilt. Move it while the circuit runs and watch the program react.
 - **Displays** show what the program writes, in both views. A display that stays dark usually has the wrong address or no contrast voltage, as in reality.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes PARTS.md from docs/parts-checklist.txt, the library files and the list of parts that passed a measured test.
-usage: python3 tools/parts_md.py          (run the sim-engine tests first; they write sim-engine/build/tested.txt)"""
+usage: python3 tools/parts_md.py          (run the sim-engine and pcb tests first; they write sim-engine/build/tested.txt and pcb/build/part-footprints.txt)"""
 import json, os, re, sys
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); L = 'library/src/main/resources/library/'
 raw = {p['id']: p for f in ('basic', 'discrete', 'analog', 'mixed', 'logic', 'io', 'digital', 'devices') for p in json.load(open(L + f + '.json'))['parts']}
@@ -15,6 +15,11 @@ if os.path.exists('sim-engine/build/tested.txt'): open(T, 'w').write('\n'.join(s
 tested = {}
 for l in open(T): i, t = l.rstrip('\n').split('\t'); tested.setdefault(i, []).append(t)
 
+F = 'docs/parts-footprints.txt'; B = 'pcb/build/part-footprints.txt'
+if os.path.exists(B): open(F, 'w').write(open(B).read())
+SAY = {'STANDARD': '', 'PINS': ', pin rows', 'LEADS': ', header', 'CHECK': ', measure first'}
+foot = {i: f + SAY[t] for i, f, t in (l.rstrip('\n').split('\t') for l in open(F))}
+
 def names(s):
     m = re.search(r'\{([^}]*)\}', s)
     if not m: return [s]
@@ -28,7 +33,7 @@ out = ['# Parts checklist', '', 'Made by `tools/parts_md.py`; do not edit by han
     '- **Model**: the quality label shown in the app. "–" means the part can be placed and wired but not simulated.',
     '- **Pinout**: "2nd source" means the pin numbers agree with KiCad\'s symbol library. "unchecked" means they are written from memory. No pinout has been checked against the maker\'s datasheet yet, because this build machine cannot reach the makers\' sites.',
     '- **Test**: what was measured automatically. "runs" means only that the model simulates without an error.',
-    '- **3D**: the part has a body for the breadboard. **Footprint** comes with the board editor, so that column is still empty.', '']
+    '- **3D**: the part has a body for the breadboard. **Footprint**: the pads it gets on a circuit board, worked out from the measurements of its package. "pin rows" are the pins as on the breadboard, "header" means that the part stands off the board and is joined by a header or wires, "measure first" means that such parts differ from maker to maker. Several packages can be chosen for many parts; the first is shown.', '']
 count = {}; section = ''
 def rows(label, ids):
     for i in ids:
@@ -37,7 +42,7 @@ def rows(label, ids):
         pin = 'yes (2nd source)' if i in checked else ('–' if not pk else 'two pins' if two else 'unchecked')
         t = '; '.join(sorted(set(tested.get(i, [])))) or ('runs' if sim else 'places and wires only')
         for k, v in (('parts', 1), ('sim', bool(sim)), ('measured', i in tested), ('pin', i in checked or bool(two)), ('nopin', pin == 'unchecked')): count[k] = count.get(k, 0) + (v if i not in seen else 0)
-        seen.add(i); yield f'| {label} | {i} | yes | {q.lower() if sim else "–"} | {"yes" if pk else "–"} |  | {pin} | {t} |'; label = ''
+        seen.add(i); yield f'| {label} | {i} | yes | {q.lower() if sim else "–"} | {"yes" if pk else "–"} | {foot.get(i, "–")} | {pin} | {t} |'; label = ''
 seen = set(); bad = []
 for l in open('docs/parts-checklist.txt'):
     l = l.strip()

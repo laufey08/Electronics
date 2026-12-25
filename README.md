@@ -1,8 +1,8 @@
 # BENCH
 
-One offline Android app for an electronics project: draw the circuit, simulate it, and later build it on a 3D breadboard and turn it into a PCB. Made first for the Xiaomi Pad 7.
+One offline Android app for an electronics project: draw the circuit, simulate it, build it on a 3D breadboard, program its microcontroller and turn it into a circuit board. Made first for the Xiaomi Pad 7.
 
-**Run 1 of 3 is the schematic, the simulator and the plots.** The breadboard and Arduino come in Run 2, the PCB in Run 3.
+Schematic, simulation, breadboard, Arduino and circuit board work. Importing from LTspice and KiCad, calculators and learning tools come next.
 
 - How to use it: [docs/GUIDE.md](docs/GUIDE.md)
 - What to try on the tablet: [docs/HAND_TEST.md](docs/HAND_TEST.md)

@@ -102,3 +102,17 @@ Choices made while building, in the order they came up. Each says why, and what 
 77. **A schematic drawn from the breadboard is laid out by the app.** It is always connected correctly, but a person would often arrange it more nicely. Move the parts afterwards; the wires follow.
 78. **Buzzers and speakers play the pitch and loudness of the circuit,** also when it runs slower than real time. The character of the sound is that of a simple buzzer, not of one maker's part. An active buzzer has a tone of its own, 2.3 kHz as is typical.
 79. **A terminal on the table takes one wire.** Where three or more meet, the builder uses the rail or an empty strip. Without a separate supply the plus rail belongs to the 5 V pin of the Arduino.
+
+## Circuit board
+80. **The board always follows the schematic.** It has no connections of its own, so there is nothing to compare or merge: what is not joined yet is a thin line and an open check.
+81. **The steps stand where the library stood.** Placing a part on the board that is not in the schematic makes no sense, so the panel shows the way from parts to files instead.
+82. **A voltage or current source becomes a screw terminal.** On a real board the supply comes from outside. A part that should not be on the board can be left off with a written reason.
+83. **Footprints are worked out from the measurements of the package,** not copied. 128 were compared with KiCad's; 5 differ, each for a known reason, such as a wider hole for thick pins. Parts that differ from maker to maker say "measure your part".
+84. **Tracks run in steps of 45 degrees, on a grid of 0.635 mm for parts.** The autorouter works on a finer grid of its own. It lays all tracks, takes up those that are in the way and tries again. What it cannot connect stays a thin line and is counted.
+85. **Files are held back while a check is open.** A written reason lets one fault stay. The reason is saved in the project.
+86. **The comparison of the files trusts nothing of the board.** It joins copper and holes as they stand in the files and asks which pads belong together. Tests also read the files with gerbv, a program that is not ours; the areas agree within 1 %.
+87. **Rule sets stay on the safe side.** The makers' pages could not be opened from the build machine. The numbers come from what a web search quoted from JLCPCB and OSH Park on 25 December 2026, and were rounded to the safe side. The app asks you to compare them.
+88. **The current a track carries is an estimate** by the formula of IPC-2221: 10 degrees warmer, copper 35 µm thick.
+89. **A circuit above 42 V alternating or 60 V direct gets a warning** before the files leave the app. BENCH does not check the distances that such a board needs.
+90. **The drawing of the board is dark in both themes,** so that the copper colours look the same in both.
+91. **Relay SRD:** the two contacts at its far end were swapped on the breadboard compared with KiCad's drawing. They now agree. A breadboard built with the old version may show a difference to the schematic; tap it and choose which side to change.

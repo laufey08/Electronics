@@ -68,4 +68,12 @@ Please run *Settings, Check this device* once more. It now also moves a breadboa
 46. **Buzzer:** an active buzzer on 5 V, or the Arduino example *Melody* with a passive one. Can you hear it, and does it stop when you pause?
 47. **Logic analyser:** clips on the two data wires of the display. Does it show the address and the text?
 
+**New in 0.5.0**
+
+48. **Open the 555 blinker, choose *PCB*, then *Make the board for me*.** How long does it take? Then the cube: turn the board, turn it over, change its colour.
+49. **Drag a part with the finger, then with the pen.** Its tracks should follow. Undo.
+50. **Lay a track by hand:** track tool, drag from pad to pad. Try to cross another track: it should turn red and say why.
+51. **Make the files, then *Paper at 1:1*.** Print it at 100 % and measure the ruler. Lay a real chip on the print if you have one.
+52. **If you send the ZIP to a maker's site,** look at the picture there before you order. I could only check the files with one other program.
+
 If something is wrong, a screenshot and the step number are enough.
