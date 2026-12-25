@@ -99,6 +99,8 @@ class Services(val context: Context, runner: DeckRunner? = null) {
     init { scope.launch(Dispatchers.IO) { myParts.value = mine.all() } }
     suspend fun keep(p: SavedPart) = withContext(Dispatchers.IO) { mine.save(p); myParts.value = mine.all() }
     suspend fun forget(p: SavedPart) = withContext(Dispatchers.IO) { mine.remove(p.id); myParts.value = mine.all() }
+    /** An example as a project of one's own. Some come finished as a file. */
+    suspend fun example(e: Example) = withContext(Dispatchers.IO) { (if (e.id in Examples.ready) context.assets.open("examples/${e.id}.bench").use(ProjectFile::read) else e.build(library)).copy(id = newId()) }
     /** Takes in parts of a file. One that is there already is left out, and one with the same name gets a number. */
     suspend fun adopt(l: List<SavedPart>) = withContext(Dispatchers.IO) { val have = mine.all().toMutableList(); for (p in l) { if (have.any { it.copy(id = p.id) == p }) continue; val n = generateSequence(1) { it + 1 }.map { if (it == 1) p.name else "${p.name} $it" }.first { x -> have.none { it.name.equals(x, true) } }; val q = p.copy(id = newId(), name = n); mine.save(q); have += q }; myParts.value = mine.all() }
     val client = runner as? SimClient ?: if (runner == null) SimClient(context) else null

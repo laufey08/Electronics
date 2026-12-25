@@ -107,8 +107,9 @@ private fun to92(n: Int = 3) = Shape(inline(n), V3(5f, 8.5f, 4.2f), V3((n - 1) *
 private fun halfRound(m: Float, r: Float, flat: Float): List<Pair<Float, Float>> { val a0 = asin(flat / r); return (0..14).map { val a = PI_F - a0 + (PI_F + 2 * a0) * it / 14; m + r * cos(a) to r * sin(a) } }
 private fun metalCan() = Shape(inline(3), V3(5.5f, 8f, 5.5f), V3(PITCH, 0f, 0f)) { listOf(Piece("to18") { tin(); for (i in 0..2) tube(listOf(V3(i * PITCH, -3f, 0f), V3(i * PITCH, 0.6f, 0f), V3(PITCH + (i - 1) * 1.27f, 2.4f, 0f), V3(PITCH + (i - 1) * 1.27f, 3.2f, 0f)), 0.23f); paint(0xC4B07A, 0.3f, 1f); at(PITCH, 3f, 0f) { lathe(0f to 0f, 2.75f to 0f, 2.75f to 0.4f, 2.35f to 0.5f, 2.35f to 4.4f, 2.1f to 4.8f, 0f to 4.8f); at(M4.turnY(0.8f)) { box(1f, 0f, 0.4f, 0.9f, x = 3f) } } }) }
 /** A power package: black body standing on its pins with the metal tab behind. */
-private fun power(n: Int, w: Float, h: Float, tab: Float, pitchMm: Float, zig: Boolean = false) = Fixed(List(n) { Cell(it, if (zig && it % 2 == 1) -2 else 0) }).let { legs -> val m = (n - 1) * PITCH / 2; val z = if (zig) -PITCH * 1.4f else 0f
-    Shape(legs, V3(max(w, m * 2), h + tab + 4, 5f), V3(m, 0f, z)) { val t = label; listOf(Piece("pw$n-$w-$h-$zig-$t") {
+private fun power(n: Int, w: Float, h: Float, tab: Float, pitchMm: Float, zig: Boolean = false, sink: Sink? = null) = Fixed(List(n) { Cell(it, if (zig && it % 2 == 1) -2 else 0) }).let { legs -> val m = (n - 1) * PITCH / 2; val z = if (zig) -PITCH * 1.4f else 0f
+    val back = z - 2.33f; val far = if (sink == null) z - 2.5f else back - sink.d
+    Shape(legs, V3(maxOf(w, m * 2, sink?.w ?: 0f), maxOf(h + tab + 4, sink?.let { it.h + Sink.LIFT } ?: 0f), z + 2.5f - far), V3(m, 0f, (z + 2.5f + far) / 2)) { val t = label; listOfNotNull(sink?.let { Piece("sink-$it-$m-$back") { sink(it, m, back) } }, Piece("pw$n-$w-$h-$zig-$t") {
         tin(); for ((i, c) in legs.pins.withIndex()) { val o = m + (i - (n - 1) / 2f) * pitchMm; val a = V3(c.x * PITCH, 0f, c.z * PITCH); tube(listOf(a + V3(0f, -3f, 0f), a + V3(0f, 1.2f, 0f), V3(o, 3.2f, z), V3(o, 4.8f, z)), 0.4f, 4) }
         if (tab > 0) { paint(0xB4B8BD, 0.35f, 1f); box(w, 4.6f, 4.4f + h + tab, 1.25f, 0.1f, x = m, z = z - 1.7f); plastic(0x2A2B2E); at(M4.move(m, 4.4f + h + tab * 0.52f, z - 1.06f) * M4.turnX(PI_F / 2)) { cylinder(1.85f, 0f, 0.02f) } }
         plastic(); box(w, 4.4f, 4.4f + h, 3.4f, 0.35f, x = m, z = z + 0.6f); plastic(0xC2C4C7); at(M4.move(m, 4.4f + h * 0.55f, z + 2.32f) * M4.turnX(PI_F / 2)) { text(t, 1.5f, fit = w * 0.8f) } }) } }
@@ -244,9 +245,9 @@ private fun block(n: Int): Shape { val even = n + n % 2; val pins = if (n <= 3) 
 private val dipName = Regex("DIP-(\\d+)(N|W)?"); private val smallOutline = Regex("(SO|TSSOP|SSOP|MSOP|QFN|LQFP|TQFP|DFN|TO-263|TO-252|SMA|SMB|SMC|SOD|LED-5050|SMD|MELF|\\d{4}$).*")
 private val memory = java.util.concurrent.ConcurrentHashMap<String, Shape>()
 /** The body for a package. Sizes come from the usual package outlines, so the pins land exactly on the hole grid where real ones do. */
-fun shapeOf(def: PartDefinition, part: Part): Shape { val k = def.physical(part); return memory.getOrPut("${k.id}/${k.pads.size}/${if (k.id == "DISC-5.08" || k.id.startsWith("BOX") || k.id == "MODULE-LM393") def.id.v else if (isSource(def)) "source${def.id.v}" else ""}") { (if (k.id == "BLOCK" && isSource(def)) console(def) else null) ?: module(k.id) ?: (if (k.id == "MODULE-LM393") sensorBoard(def) else device(k.id, k.pads.size)) ?: make(k.id, k.pads.size, def) } }
+fun shapeOf(def: PartDefinition, part: Part): Shape { val k = def.physical(part); val sink = Sink.of(part, k.id); return memory.getOrPut("${k.id}/${k.pads.size}/${sink ?: ""}/${if (k.id == "DISC-5.08" || k.id.startsWith("BOX") || k.id == "MODULE-LM393") def.id.v else if (isSource(def)) "source${def.id.v}" else ""}") { (if (k.id == "BLOCK" && isSource(def)) console(def) else null) ?: module(k.id) ?: (if (k.id == "MODULE-LM393") sensorBoard(def) else device(k.id, k.pads.size)) ?: make(k.id, k.pads.size, def, sink) } }
 
-private fun make(id: String, n: Int, def: PartDefinition): Shape {
+private fun make(id: String, n: Int, def: PartDefinition, sink: Sink?): Shape {
     fun state(on: String): (Look) -> Float = { if (it.text("state") == on) 1f else -1f }
     dipName.matchEntire(id)?.let { m -> val k = m.groupValues[1].toInt(); return dip(k, if (m.groupValues[2] == "N" || k < 24) 3 else 6) }
     return when {
@@ -257,8 +258,8 @@ private fun make(id: String, n: Int, def: PartDefinition): Shape {
         id == "BOX-5.08" -> film(7.2f, 7f, 3.5f, 5.08f, 2, 0xB4352B); id == "BOX-10" -> film(13f, 10f, 5f, 10f, 4, 0xB4352B); id == "BOX-15" -> film(18f, 13f, 7f, 15f, 6, 0xE8C32E); id == "BOX-22.5" -> film(26f, 17f, 9f, 22.5f, 9, 0xE8C32E)
         id == "RADIAL-2.5" -> can(6.3f, 11f, 2.5f, 1); id == "RADIAL-5.0" -> can(10f, 16f, 5f, 2); id == "CAN-6.3" -> can(6.3f, 7f, 2.5f, 1); id.startsWith("TANT") -> drop()
         id == "LED-3MM" -> led(3f); id == "LED-5MM" -> led(5f); id == "LED-10MM" -> led(10f); id == "LED-5MM-3" -> ledRow(3); id == "LED-5MM-4" -> ledRow(4)
-        id == "TO-92" -> to92(); id == "TO-92-IR" -> irEye(); id == "TO-18" -> metalCan(); id == "TO-126" -> power(3, 7.8f, 10.5f, 0f, 2.28f); id == "TO-220" -> power(3, 10f, 9f, 6.4f, 2.54f); id == "TO-220-5" -> power(5, 10f, 9f, 6.4f, 1.7f); id == "TO-247" -> power(3, 15.8f, 15f, 5.5f, 5.4f); id == "TO-3" -> to3()
-        id == "PENTAWATT-5" -> power(5, 10f, 9f, 6.4f, 1.7f, true); id == "MULTIWATT-15" -> power(15, 19.8f, 10.7f, 6.8f, 1.27f, true)
+        id == "TO-92" -> to92(); id == "TO-92-IR" -> irEye(); id == "TO-18" -> metalCan(); id == "TO-126" -> power(3, 7.8f, 10.5f, 0f, 2.28f); id == "TO-220" -> power(3, 10f, 9f, 6.4f, 2.54f, sink = sink); id == "TO-220-5" -> power(5, 10f, 9f, 6.4f, 1.7f, sink = sink); id == "TO-247" -> power(3, 15.8f, 15f, 5.5f, 5.4f, sink = sink); id == "TO-3" -> to3()
+        id == "PENTAWATT-5" -> power(5, 10f, 9f, 6.4f, 1.7f, true, sink); id == "MULTIWATT-15" -> power(15, 19.8f, 10.7f, 6.8f, 1.27f, true, sink)
         id == "DIP-4-BRIDGE" -> dip(4, notch = false); id == "DIP-8-OSC" -> dip(8, only = listOf(1, 4, 5, 8), notch = false); id == "SIP-9" -> rowOfResistors(9)
         id == "HC-49" -> crystal(); id == "XTAL-3x8" -> watchCrystal(); id == "FUSE-5x20" -> fuse(); id == "PD-BPW34" -> photo(); id == "TRIM-C" -> squareCap()
         id == "POT-9MM" -> pot(); id == "TRIM-3386" -> trimmer(9.5f); id == "TRIM-3296" -> manyTurn(); id == "SLIDE-60" -> slidePot()

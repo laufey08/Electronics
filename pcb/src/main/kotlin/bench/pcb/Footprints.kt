@@ -36,7 +36,8 @@ class Footprint(val id: String, val pads: List<Pad>, val body: Box, val round: B
 object Footprints {
     private val known = java.util.concurrent.ConcurrentHashMap<String, Footprint>()
     /** The footprint of a part. Null only for a thing without any pins. */
-    fun of(def: PartDefinition, part: Part): Footprint? { val own = part.values[OWN]; val pk = def.physical(part); val n = pk.pads.size; if (n == 0) return null
+    fun of(def: PartDefinition, part: Part): Footprint? { val f = bare(def, part) ?: return null; val s = Sink.of(part, def.physical(part).id) ?: return f; val b = f.body; val w = mm(s.w.toDouble()) / 2; return Footprint(f.id, f.pads, b + Box(b.cx - w, b.t - mm(s.d.toDouble()), b.cx + w, b.t), f.round, f.trust, maxOf(f.tall, (s.h + Sink.LIFT).toDouble()), f.open) }
+    private fun bare(def: PartDefinition, part: Part): Footprint? { val own = part.values[OWN]; val pk = def.physical(part); val n = pk.pads.size; if (n == 0) return null
         if (own != null) named(own)?.takeIf { f -> pk.pads.values.filterNotNull().distinct().all { t -> f.pads.any { pk.pads[it.number] == t } } }?.let { return it }
         return known.getOrPut(pk.id + "/" + n) { named(pk.id, n) ?: standing(def, part, pk) ?: leads(pk.id, n) } }
     /** The value of a part that names a footprint other than that of its package. */ const val OWN = "footprint"

@@ -89,7 +89,7 @@ import kotlinx.serialization.Serializable
 
 // ---- Breadboard: positions are hole addresses ----
 
-@Serializable enum class BoardType(val columns: Int, val hasRails: Boolean) { MINI(17, false), HALF(30, true), FULL(63, true) }
+@Serializable enum class BoardType(val columns: Int, val hasRails: Boolean) { MINI(17, false), HALF(30, true), FULL(63, true), /** A circuit board for soldering, joined like the half-size breadboard. */ SOLDER(30, true) }
 /** [x], [y]: where column 1 of row j is, in steps of one hole. */
 @Serializable data class Board(val id: String, val type: BoardType, val x: Int, val y: Int, val splitRails: Boolean = false, val locked: Boolean = false)
 

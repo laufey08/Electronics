@@ -28,6 +28,6 @@ class EnduranceTest {
     @Test fun `the motor keeps running with its knob at any place`() { assertEquals(emptyList(), listOf("0.21", "0.79", "0.02", "0.5", "1", "0", "0.1", "0.35", "0.65", "0.9", "0.97").mapNotNull { w -> lasts("motor", 1.0, 1.0, listOf("RV1" to w), "knob")?.let { "$w: $it" } }) }
     @Test fun `the motor keeps running while its knob turns`() { assertNull(lasts("motor", 6.0, 0.043, List(47) { i -> "RV1" to "%.3f".format((i * 17 % 47) / 46.0) }, "knob")) }
     /** Fast circuits run slower than the clock on the wall, so they get less time. */
-    @Test fun `every example keeps running when it is left on`() { val short = mapOf("counter" to 1e-4, "xor" to 1e-4, "dlatch" to 1e-4, "divide" to 1e-4, "buck" to 5e-3, "boost" to 5e-3, "functions" to 0.3)
+    @Test fun `every example keeps running when it is left on`() { val short = mapOf("counter" to 1e-4, "xor" to 1e-4, "dlatch" to 1e-4, "divide" to 1e-4, "buck" to 5e-3, "boost" to 5e-3, "functions" to 0.3, "eye" to 1e-2)
         assertEquals(emptyList(), Examples.all.mapNotNull { e -> lasts(e.id, short[e.id] ?: 1.0, 1.0, emptyList(), null)?.let { "${e.id}: $it" } }) }
 }

@@ -21,7 +21,7 @@ class KiCadBoard(private val lib: PartSource) {
             val form = when (p.word(3)) { "circle", "oval" -> Form.ROUND; "roundrect" -> Form.SOFT; "rect" -> Form.RECT; else -> { note("${text("Reference")}: a pad with a special shape became a rectangle"); Form.RECT } }
             Pad(if (kind == "np_thru_hole") "" else p.word(1).orEmpty().ifEmpty { "0" }, x(p["at"]?.num(1)), v(p["at"]?.num(2)), if (flat) w else h, if (flat) h else w, form, if (kind == "smd" || kind == "connect") 0 else if (flat) hw else hh, if (kind == "smd" || kind == "connect") 0 else if (flat) hh else hw, far) to p }
         val yard = f.items.filter { (it.name == "fp_line" || it.name == "fp_rect") && it["layer"]?.word(1).orEmpty().endsWith("CrtYd") }.flatMap { listOf(it["start"], it["end"]) }.map { Nm(x(it?.num(1)), v(it?.num(2))) }
-        val all = pads.map { (p, _) -> Box(p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2) }; val body = if (yard.size > 1) Box(yard.minOf { it.x }, yard.minOf { it.y }, yard.maxOf { it.x }, yard.maxOf { it.y }).grow(-mm(0.25)) else all.reduceOrNull(Box::plus) ?: Box(-MM, -MM, MM, MM)
+        val all = pads.map { (p, _) -> Box(p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2) }; val body = (if (yard.size > 1) Box(yard.minOf { it.x }, yard.minOf { it.y }, yard.maxOf { it.x }, yard.maxOf { it.y }).grow(-mm(0.25)).takeIf { it.w > 0 && it.h > 0 } else null) ?: all.reduceOrNull(Box::plus) ?: Box(-MM, -MM, MM, MM)
         return Foot(text("Reference"), text("Value"), f.word(1).orEmpty(), if (at == null) Nm(0, 0) else pt(at), rot, bottom, f.flag("locked"), pads, body) }
 
     /** The pads and body of a .kicad_mod file, as the value of a part that names its own footprint, and what became different. */

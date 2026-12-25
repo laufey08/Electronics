@@ -71,7 +71,7 @@ class CoreTest {
         assertNotEquals(b.strip(h("T+", 3)), b.strip(h("T+", 61))); assertEquals(b.strip(h("T+", 3)), b.copy(splitRails = false).strip(h("T+", 3)))
         assertNull(b.strip(h("a", 64))); assertNull(Board("m", BoardType.MINI, 0, 0).strip(Hole("m", "T+", 1)))
         val rows = "abcdefghij".map { "$it" } + listOf("T+", "T-", "B+", "B-")
-        assertEquals(listOf(170, 400, 830), BoardType.entries.map { t -> rows.sumOf { r -> (1..t.columns).count { Board("b", t, 0, 0).strip(h(r, it)) != null } } }, "the number of holes on real boards")
+        assertEquals(listOf(170, 400, 830, 400), BoardType.entries.map { t -> rows.sumOf { r -> (1..t.columns).count { Board("b", t, 0, 0).strip(h(r, it)) != null } } }, "the number of holes on real boards")
         fun layout(r2: Int) = BreadboardLayout(listOf(b), listOf(
             BbPart(PartId("R1"), mapOf("1" to h("a", 1), "2" to h("a", 5))), BbPart(PartId("R2"), mapOf("1" to h("c", r2), "2" to h("a", 9)))))
         val placed = setOf(PartId("R1"), PartId("R2"))

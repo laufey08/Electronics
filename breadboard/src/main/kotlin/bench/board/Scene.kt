@@ -11,7 +11,7 @@ class Pen(val at: M4, val lead: List<V3> = emptyList())
 /** Everything to be drawn for one thing. */
 class Drawn(val thing: Thing, val pieces: List<Piece>)
 
-fun boardPiece(b: Board) = Piece("board-${b.type}-${b.splitRails && b.type == BoardType.FULL}", M4.move(b.x * PITCH, 0f, b.y * PITCH)) { board(b.copy(x = 0, y = 0)) }
+fun boardPiece(b: Board) = Piece("board-${b.type}-${b.splitRails && b.type == BoardType.FULL}", M4.move(b.x * PITCH, 0f, b.y * PITCH)) { if (b.type == BoardType.SOLDER) soldered(b.copy(x = 0, y = 0)) else board(b.copy(x = 0, y = 0)) }
 
 /** The table top. Far wider than the camera can see. */
 fun table(rgb: Int) = Piece("table-$rgb") { paint(rgb, 0.85f); val r = 9000f; face(V3(-r, 0f, r), V3(r, 0f, r), V3(r, 0f, -r), V3(-r, 0f, -r)) }
@@ -80,6 +80,15 @@ private fun Mesher.board(b: Board) {
     for (col in 1..t.columns) if (col == 1 || col % 5 == 0) for (q in listOf(-0.92f, 11.92f)) text("$col", 1.25f, (col - 1) * p, y, q * p)
     for (r in "abcdefghij") { val q = Board("b", t, 0, 0).cell(Hole("b", "$r", 1)).z * p; for (at in listOf(-0.82f * p, (t.columns - 1 + 0.82f) * p)) text("$r", 1.25f, at, y, q) }
 }
+/** A thin board on four posts, with a gold ring around every hole and the copper between them showing through the varnish. */
+private fun Mesher.soldered(b: Board) { val t = b.type; val p = PITCH; val w = (t.right - t.left) * p - 0.12f; val d = (t.front - t.back) * p; val mx = (t.right + t.left) / 2 * p; val mz = (t.front + t.back) / 2 * p; val low = TOP - 1.6f
+    paint(0x1D5B40, 0.35f); rounded(w, low, TOP, d, 2f, 0.1f, mx, mz); plastic(0xE9E6DD, 0.5f); for (x in listOf(-1, 1)) for (z in listOf(-1, 1)) at(mx + x * (w / 2 - 2.4f), 0f, mz + z * (d / 2 - 2.4f)) { cylinder(1.9f, 0f, low, 0.2f, 6) }
+    val holes = t.rows.flatMap { r -> (1..t.columns).map { Hole(b.id, r, it) } }.filter { b.strip(it) != null }
+    paint(0x2F7A57, 0.35f); for (l in holes.groupBy { b.strip(it) }.values) { val c = l.map { b.cell(it).mm() }; val x0 = c.minOf { it.x }; val x1 = c.maxOf { it.x }; val z0 = c.minOf { it.z }; val z1 = c.maxOf { it.z }; val y = TOP + 0.04f; val o = 0.5f; face(V3(x0 - o, y, z1 + o), V3(x1 + o, y, z1 + o), V3(x1 + o, y, z0 - o), V3(x0 - o, y, z0 - o)) }
+    fun disc(c: V3, r: Float, y: Float) = face(*Array(12) { val a = -2 * PI_F * it / 12; V3(c.x + r * kotlin.math.cos(a), y, c.z + r * kotlin.math.sin(a)) })
+    paint(GOLD, 0.35f, 1f); for (h in holes) disc(b.cell(h).mm(), 0.92f, TOP + 0.08f); plastic(0x141615, 0.9f); for (h in holes) disc(b.cell(h).mm(), 0.48f, TOP + 0.12f); plastic(WHITE)
+    for (c in 1..t.columns) if (c == 1 || c % 5 == 0) for (q in listOf(-0.95f, 11.95f)) text("$c", 1.2f, (c - 1) * p, TOP + 0.04f, q * p); for (r in "abcdefghij") for (q in listOf(-0.85f, t.columns - 0.15f)) text("$r", 1.2f, q * p, TOP + 0.04f, b.cell(Hole(b.id, "$r", 1)).z * p)
+    for ((r, s) in listOf("T+" to "+", "T-" to "-", "B+" to "+", "B-" to "-")) for (q in listOf(-0.85f, t.columns - 0.15f)) text(s, 1.6f, q * p, TOP + 0.04f, b.cell(Hole(b.id, r, 1)).z * p) }
 /** The groove that chips bridge. */
 private fun Mesher.groove(ax: Float, az: Float, bx: Float, bz: Float) { val y = TOP; val d = TOP - 3f; val s = 0.7f
     face(V3(ax, y, az + s), V3(bx, y, az + s), V3(bx, y, az), V3(ax, y, az)); face(V3(ax, y, bz), V3(bx, y, bz), V3(bx, y, bz - s), V3(ax, y, bz - s)); face(V3(ax, d, az + s), V3(bx, d, az + s), V3(bx, y, az + s), V3(ax, y, az + s)); face(V3(ax, y, bz - s), V3(bx, y, bz - s), V3(bx, d, bz - s), V3(ax, d, bz - s)); face(V3(ax, d, bz - s), V3(bx, d, bz - s), V3(bx, d, az + s), V3(ax, d, az + s)) }

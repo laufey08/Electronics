@@ -41,7 +41,7 @@ class Alive(private val project: Project, private val lib: PartSource, private v
         val limits = limits()
         private fun number(k: String) = (part.values[k] ?: def.fields.firstOrNull { it.key == k }?.default)?.let { Units.parse(it)?.value }
         private fun limits(): List<Limit> = buildList { val pack = def.physical(part).id; val two = pins.size == 2
-            number("power")?.takeIf { it > 0 }?.let { add(Limit("heat", it, "W", false) { watts() }) } ?: heat(pack, def)?.let { add(Limit("heat", it, "W", true) { watts() }) }
+            number("power")?.takeIf { it > 0 }?.let { add(Limit("heat", it, "W", false) { watts() }) } ?: heat(pack, def)?.let { bare -> maxOf(bare, Sink.of(part, pack)?.watts ?: 0.0) }?.let { add(Limit("heat", it, "W", true) { watts() }) }
             if (two) number("vmax")?.takeIf { it > 0 }?.let { add(Limit("voltage", it, "V", false) { peak() }) }
             number("imax")?.takeIf { it > 0 }?.let { add(Limit("current", it, "A", false, warm = 2) { rms(0) }) }
             // A supply holds its own limit, so it only tells. Just below it, because the last bit is never quite reached.

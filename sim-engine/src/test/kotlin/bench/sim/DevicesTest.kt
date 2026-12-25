@@ -53,6 +53,10 @@ class DevicesTest {
     @Test fun `light that comes back`() { fun at(mm: String, k: String) = sensor("TCRT5000", "A=a K=0 C=c E=0", "distance" to mm, "reflects" to k) { add("R1", "resistor", "v a", "value" to "220"); add("R2", "resistor", "v c", "value" to "1k") }
         val o = at("2.5", "10"); val i = (5 - o.v("a")) / 220; near(1.2, o.v("a"), 0.08, "LED"); near(0.36 * 0.1 * i, (5 - o.v("c")) / 1000, 0.02); near((2 * 4 / 17.0).pow(1.4) * 0.36 * 0.1 * i, (5 - at("10", "10").v("c")) / 1000, 0.03); assertTrue(at("3", "90").v("c") < 0.5); tested("TCRT5000") }
 
+    /** What is left in the LED has nowhere to go but through the LED itself, so its voltage falls slowly and never swings below zero. */
+    @Test fun `an LED that a contact cuts off fades`() { for (pause in listOf(25, 26, 27, 31, 33)) { val w = Build("cut").add("V2", "vsource", "c 0", "value" to "PULSE(0 5 5m 10u 10u ${pause}m 70m)").add("K1", "relay", "L1=c L2=0 COM=l NO1=v").add("V1", "vsource", "v 0", "value" to "5").add("R1", "resistor", "l a", "value" to "330").add("D1", "led_green", "a 0").run(".tran 100m").wave("a")
+        val y = (100..1000).map { w.at(it * 1e-4) }; assertTrue(y.max() > 2 && y.min() > -0.01, "$pause ms: ${y.min()} to ${y.max()} V"); assertTrue(w.at(0.06) in 1.0..1.7, "$pause ms: ${w.at(0.06)} V later") } }
+
     @Test fun `load cell`() { for (w in listOf(0.0, 2.5, 5.0)) sensor("load_cell", "E+=v E-=0 S+=p S-=n", "weight" to "$w").let { near(5 * 0.001 * w / 5, it.v("p") - it.v("n"), 0.001, "$w kg"); near(-5e-3, it.i("V1"), 0.01) }; tested("load_cell") }
 
     @Test fun `level shifter both ways`() { fun at(more: Build.() -> Unit) = Build("shifter").add("V1", "vsource", "v 0", "value" to "5").add("V2", "vsource", "w 0", "value" to "3.3").add("X1", "level_shifter", "LV=w HV=v GND=0 " + (1..4).joinToString(" ") { "LV$it=l$it HV$it=h$it" }).apply(more).run(".op")

@@ -35,6 +35,8 @@ class Example(val group: String, val id: String, val title: String, val about: S
 internal fun ex(group: String, id: String, title: String, about: String, traces: List<String>, f: Draft.() -> Unit) = Example(group, id, title, about, traces) { lib -> Draft(lib, id, title).apply(f).p }
 
 object Examples {
+    /** These come plugged together on the breadboard, and [BOARD] with a finished circuit board as well. */
+    val ready = setOf("rc", "rlc", "bridge", "psu", "ce", "filter", "mic", "blink", "counter", "dimmer"); const val BOARD = "mic"
     private const val H = 3 // a two-pin part lying on its side, first pin on the left
     private val first = listOf(
         ex("Filters", "rc", "RC low-pass filter", "Fast changes are smoothed, slow ones pass. Cut-off at 159 Hz.", listOf("V(in)", "V(out)")) {

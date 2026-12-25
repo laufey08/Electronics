@@ -82,7 +82,7 @@ class KiCad(private val lib: PartSource) {
         if (d.items.isEmpty()) throw IllegalArgumentException("This board has no parts"); return Opened(d.project(name), together(d.notes.distinct()), pinsOf) }
     private fun between(p: Pt, a: Pt, b: Pt) = p.x in min(a.x, b.x)..max(a.x, b.x) && p.y in min(a.y, b.y)..max(a.y, b.y) && (b.x - a.x).toLong() * (p.y - a.y) == (b.y - a.y).toLong() * (p.x - a.x)
     /** Names in KiCad may have a bar, written as ~{RESET}. */
-    private fun plain(n: String) = n.replace(Regex("~\\{([^}]*)}"), "$1_n").replace("{slash}", "/").replace(' ', '_').ifEmpty { "net" }.take(60)
+    private fun plain(n: String) = n.replace(Regex("~\\{([^}]*)\\}"), "$1_n").replace("{slash}", "/").replace(' ', '_').ifEmpty { "net" }.take(60)
     private fun symbol(s: Sexp): Sym { val m = LinkedHashMap<Pair<Int, Int>, MutableList<Pin>>()
         for (u in s.all("symbol")) { val f = u.word(1).orEmpty().split('_'); val k = (f.getOrNull(f.size - 2)?.toIntOrNull() ?: 0) to (f.lastOrNull()?.toIntOrNull() ?: 0)
             for (p in u.all("pin")) m.getOrPut(k) { ArrayList() } += Pin(p["number"]?.word(1).orEmpty(), p["name"]?.word(1).orEmpty(), p["at"]?.num(1) ?: 0.0, p["at"]?.num(2) ?: 0.0, ((p["at"]?.num(3) ?: 0.0) / 90).roundToInt().mod(4), p["length"]?.num(1) ?: 0.0, p.word(1).orEmpty(), p.flag("hide")) }

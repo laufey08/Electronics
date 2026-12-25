@@ -7,9 +7,9 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 - **Test**: what was measured automatically. "runs" means only that the model simulates without an error.
 - **3D**: the part has a body for the breadboard. **Footprint**: the pads it gets on a circuit board, worked out from the measurements of its package. "pin rows" are the pins as on the breadboard, "header" means that the part stands off the board and is joined by a header or wires, "measure first" means that such parts differ from maker to maker. Several packages can be chosen for many parts; the first is shown.
 
-740 parts: 740 simulate, 553 of them have a measured test, 510 have a pinout that is second-sourced or has only two pins, 154 pinouts are unchecked.
+740 parts: 740 simulate, 60 of them have a measured test, 510 have a pinout that is second-sourced or has only two pins, 154 pinouts are unchecked.
 
-6 listed items are still open; each says why.
+1 listed items are still open; each says why.
 
 
 ## 10.2 Simulation models
@@ -56,18 +56,18 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | Current-controlled | sw_i | yes | functional | – | – | – | runs |
 | Time-controlled | sw_t | yes | functional | – | – | – | runs |
 | **Diodes** | | | | | | | |
-| Junction | 1N4148 | yes | generic | yes | DO-35 | yes (2nd source) | diode forward voltage |
-| Schottky | 1N5819 | yes | generic | yes | DO-41 | yes (2nd source) | diode forward voltage |
-| Zener | 1N4733A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| LED | led_red | yes | generic | yes | LED-5MM | two pins | diode forward voltage |
-| Varactor | varactor | yes | generic | yes | SOD-323 | two pins | diode forward voltage |
-| Photodiode | photodiode | yes | generic | yes | LED-5MM | two pins | diode forward voltage |
+| Junction | 1N4148 | yes | generic | yes | DO-35 | yes (2nd source) | runs |
+| Schottky | 1N5819 | yes | generic | yes | DO-41 | yes (2nd source) | runs |
+| Zener | 1N4733A | yes | generic | yes | DO-41 | two pins | runs |
+| LED | led_red | yes | generic | yes | LED-5MM | two pins | runs |
+| Varactor | varactor | yes | generic | yes | SOD-323 | two pins | runs |
+| Photodiode | photodiode | yes | generic | yes | LED-5MM | two pins | runs |
 | TVS | P6KE15CA | yes | generic | yes | DO-15 | two pins | runs |
 | Tunnel | tunnel_diode | yes | generic | yes | DO-35 | two pins | runs |
 | **Transistors** | | | | | | | |
-| Gummel-Poon | 2N3904 | yes | generic | yes | TO-92 | yes (2nd source) | BJT gain, base voltage and transition frequency |
+| Gummel-Poon | 2N3904 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
 | VBIC | npn_vbic | yes | generic | – | – | – | runs |
-| JFET | 2N3819 | yes | generic | yes | TO-92 | yes (2nd source) | JFET saturation current and cut-off |
+| JFET | 2N3819 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
 | MESFET | mesfet | yes | generic | – | – | – | runs |
 | MOSFET level 1 | nmos_l1 | yes | generic | – | – | – | runs |
 |  | pmos_l1 | yes | generic | – | – | – | runs |
@@ -79,23 +79,23 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 |  | pmos_l8 | yes | generic | – | – | – | runs |
 | BSIM4 | nmos_l14 | yes | generic | – | – | – | runs |
 |  | pmos_l14 | yes | generic | – | – | – | runs |
-| Power VDMOS | IRF540N | yes | generic | yes | TO-220 | yes (2nd source) | MOSFET threshold and on-resistance |
-|  | IRF9540N | yes | generic | yes | TO-220 | yes (2nd source) | MOSFET threshold and on-resistance |
+| Power VDMOS | IRF540N | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+|  | IRF9540N | yes | generic | yes | TO-220 | yes (2nd source) | runs |
 | **Power** | | | | | | | |
 | IGBT | igbt_600 | yes | generic | yes | TO-247 | unchecked | runs |
-| SCR | C106 | yes | generic | yes | TO-126 | unchecked | thyristors latch and release |
-| TRIAC | BT136 | yes | generic | yes | TO-220 | yes (2nd source) | thyristors latch and release |
+| SCR | C106 | yes | generic | yes | TO-126 | unchecked | runs |
+| TRIAC | BT136 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
 | DIAC | DB3 | yes | generic | yes | DO-35 | yes (2nd source) | runs |
 | UJT | 2N2646 | yes | generic | yes | TO-18 | yes (2nd source) | runs |
 | PUT | 2N6027 | yes | generic | yes | TO-92 | unchecked | runs |
 | **Op-amp models** | | | | | | | |
 | Ideal | opamp_ideal | yes | functional | – | – | – | runs |
 | Single-pole | opamp_1pole | yes | functional | – | – | – | runs |
-| Full | LM741 | yes | generic | yes | DIP-8 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
+| Full | LM741 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
 | **Blocks** | | | | | | | |
 | Comparator | LM393 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
 | Schmitt trigger | schmitt | yes | functional | – | – | – | runs |
-| Regulator | 7805 | yes | generic | yes | TO-220 | yes (2nd source) | regulator output and dropout |
+| Regulator | 7805 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
 | Voltage reference | vref | yes | functional | – | – | – | runs |
 | Multiplier | multiplier | yes | functional | – | – | – | runs |
 | Integrator | integrator | yes | functional | – | – | – | runs |
@@ -115,24 +115,24 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 |  | g_xnor | yes | functional | – | – | – | runs |
 |  | g_not | yes | functional | – | – | – | runs |
 | Tri-state buffer | g_tri | yes | functional | – | – | – | runs |
-| Latches | g_sr | yes | functional | – | – | – | logic blocks count, toggle and store |
+| Latches | g_sr | yes | functional | – | – | – | runs |
 |  | g_dl | yes | functional | – | – | – | runs |
 | D flip-flop | g_dff | yes | functional | – | – | – | runs |
 | JK flip-flop | g_jk | yes | functional | – | – | – | runs |
-| T flip-flop | g_t | yes | functional | – | – | – | logic blocks count, toggle and store |
+| T flip-flop | g_t | yes | functional | – | – | – | runs |
 | SR flip-flop | g_srff | yes | functional | – | – | – | runs |
-| Counter | g_cnt4 | yes | functional | – | – | – | logic blocks count, toggle and store |
+| Counter | g_cnt4 | yes | functional | – | – | – | runs |
 | Register | g_reg4 | yes | functional | – | – | – | runs |
 | RAM | g_ram | yes | functional | – | – | – | runs |
-| ROM | rom | yes | functional | – | – | – | ROM reads back its table |
-| State machine | fsm | yes | functional | – | – | – | state machine follows its tables |
-| Setup and hold checks | setup_hold | yes | functional | – | – | – | setup and hold violations are caught |
+| ROM | rom | yes | functional | – | – | – | runs |
+| State machine | fsm | yes | functional | – | – | – | runs |
+| Setup and hold checks | setup_hold | yes | functional | – | – | – | runs |
 | **Mixed-signal bridges** | | | | | | | |
-| TTL | br_ttl | yes | functional | – | – | – | level bridges use the right thresholds |
-| 5 V CMOS | br_cmos5 | yes | functional | – | – | – | level bridges use the right thresholds |
-| 3.3 V CMOS | br_cmos3 | yes | functional | – | – | – | level bridges use the right thresholds |
+| TTL | br_ttl | yes | functional | – | – | – | runs |
+| 5 V CMOS | br_cmos5 | yes | functional | – | – | – | runs |
+| 3.3 V CMOS | br_cmos3 | yes | functional | – | – | – | runs |
 | **Thermal** | | | | | | | |
-| Junction temperature | thermal | yes | functional | – | – | – | junction temperature follows the power lost |
+| Junction temperature | thermal | yes | functional | – | – | – | runs |
 
 ## 10.3 Passive components
 
@@ -188,100 +188,100 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | Item | Part | Symbol | Model | 3D | Footprint | Pinout | Test |
 |---|---|---|---|---|---|---|---|
 | **Diodes** | | | | | | | |
-| 1N4148 | 1N4148 | yes | generic | yes | DO-35 | yes (2nd source) | diode forward voltage |
-| 1N914 | 1N914 | yes | generic | yes | DO-35 | yes (2nd source) | diode forward voltage |
-| 1N4001 | 1N4001 | yes | generic | yes | DO-41 | yes (2nd source) | diode forward voltage |
-| 1N4002 | 1N4002 | yes | generic | yes | DO-41 | yes (2nd source) | diode forward voltage |
-| 1N4003 | 1N4003 | yes | generic | yes | DO-41 | yes (2nd source) | diode forward voltage |
-| 1N4004 | 1N4004 | yes | generic | yes | DO-41 | yes (2nd source) | diode forward voltage |
-| 1N4005 | 1N4005 | yes | generic | yes | DO-41 | yes (2nd source) | diode forward voltage |
-| 1N4006 | 1N4006 | yes | generic | yes | DO-41 | yes (2nd source) | diode forward voltage |
-| 1N4007 | 1N4007 | yes | generic | yes | DO-41 | yes (2nd source) | diode forward voltage |
-| 1N5400 | 1N5400 | yes | generic | yes | DO-201AD | yes (2nd source) | diode forward voltage |
-| 1N5401 | 1N5401 | yes | generic | yes | DO-201AD | yes (2nd source) | diode forward voltage |
-| 1N5402 | 1N5402 | yes | generic | yes | DO-201AD | yes (2nd source) | diode forward voltage |
-| 1N5403 | 1N5403 | yes | generic | yes | DO-201AD | yes (2nd source) | diode forward voltage |
-| 1N5404 | 1N5404 | yes | generic | yes | DO-201AD | yes (2nd source) | diode forward voltage |
-| 1N5405 | 1N5405 | yes | generic | yes | DO-201AD | yes (2nd source) | diode forward voltage |
-| 1N5406 | 1N5406 | yes | generic | yes | DO-201AD | yes (2nd source) | diode forward voltage |
-| 1N5407 | 1N5407 | yes | generic | yes | DO-201AD | yes (2nd source) | diode forward voltage |
-| 1N5408 | 1N5408 | yes | generic | yes | DO-201AD | yes (2nd source) | diode forward voltage |
-| UF4007 | UF4007 | yes | generic | yes | DO-41 | two pins | diode forward voltage |
-| 1N34A | 1N34A | yes | generic | yes | DO-7 | two pins | diode forward voltage |
+| 1N4148 | 1N4148 | yes | generic | yes | DO-35 | yes (2nd source) | runs |
+| 1N914 | 1N914 | yes | generic | yes | DO-35 | yes (2nd source) | runs |
+| 1N4001 | 1N4001 | yes | generic | yes | DO-41 | yes (2nd source) | runs |
+| 1N4002 | 1N4002 | yes | generic | yes | DO-41 | yes (2nd source) | runs |
+| 1N4003 | 1N4003 | yes | generic | yes | DO-41 | yes (2nd source) | runs |
+| 1N4004 | 1N4004 | yes | generic | yes | DO-41 | yes (2nd source) | runs |
+| 1N4005 | 1N4005 | yes | generic | yes | DO-41 | yes (2nd source) | runs |
+| 1N4006 | 1N4006 | yes | generic | yes | DO-41 | yes (2nd source) | runs |
+| 1N4007 | 1N4007 | yes | generic | yes | DO-41 | yes (2nd source) | runs |
+| 1N5400 | 1N5400 | yes | generic | yes | DO-201AD | yes (2nd source) | runs |
+| 1N5401 | 1N5401 | yes | generic | yes | DO-201AD | yes (2nd source) | runs |
+| 1N5402 | 1N5402 | yes | generic | yes | DO-201AD | yes (2nd source) | runs |
+| 1N5403 | 1N5403 | yes | generic | yes | DO-201AD | yes (2nd source) | runs |
+| 1N5404 | 1N5404 | yes | generic | yes | DO-201AD | yes (2nd source) | runs |
+| 1N5405 | 1N5405 | yes | generic | yes | DO-201AD | yes (2nd source) | runs |
+| 1N5406 | 1N5406 | yes | generic | yes | DO-201AD | yes (2nd source) | runs |
+| 1N5407 | 1N5407 | yes | generic | yes | DO-201AD | yes (2nd source) | runs |
+| 1N5408 | 1N5408 | yes | generic | yes | DO-201AD | yes (2nd source) | runs |
+| UF4007 | UF4007 | yes | generic | yes | DO-41 | two pins | runs |
+| 1N34A | 1N34A | yes | generic | yes | DO-7 | two pins | runs |
 | **Schottky** | | | | | | | |
-| 1N5817 | 1N5817 | yes | generic | yes | DO-41 | yes (2nd source) | diode forward voltage |
-| 1N5818 | 1N5818 | yes | generic | yes | DO-41 | yes (2nd source) | diode forward voltage |
-| 1N5819 | 1N5819 | yes | generic | yes | DO-41 | yes (2nd source) | diode forward voltage |
-| 1N5822 | 1N5822 | yes | generic | yes | DO-201AD | yes (2nd source) | diode forward voltage |
-| BAT85 | BAT85 | yes | generic | yes | DO-35 | yes (2nd source) | diode forward voltage |
-| SS14 | SS14 | yes | generic | yes | SMA | yes (2nd source) | diode forward voltage |
-| SS34 | SS34 | yes | generic | yes | SMA | yes (2nd source) | diode forward voltage |
+| 1N5817 | 1N5817 | yes | generic | yes | DO-41 | yes (2nd source) | runs |
+| 1N5818 | 1N5818 | yes | generic | yes | DO-41 | yes (2nd source) | runs |
+| 1N5819 | 1N5819 | yes | generic | yes | DO-41 | yes (2nd source) | runs |
+| 1N5822 | 1N5822 | yes | generic | yes | DO-201AD | yes (2nd source) | runs |
+| BAT85 | BAT85 | yes | generic | yes | DO-35 | yes (2nd source) | runs |
+| SS14 | SS14 | yes | generic | yes | SMA | yes (2nd source) | runs |
+| SS34 | SS34 | yes | generic | yes | SMA | yes (2nd source) | runs |
 | **Zener** | | | | | | | |
-| 1N4728A | 1N4728A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4729A | 1N4729A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4730A | 1N4730A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4731A | 1N4731A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4732A | 1N4732A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4733A | 1N4733A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4734A | 1N4734A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4735A | 1N4735A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4736A | 1N4736A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4737A | 1N4737A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4738A | 1N4738A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4739A | 1N4739A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4740A | 1N4740A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4741A | 1N4741A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4742A | 1N4742A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4743A | 1N4743A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4744A | 1N4744A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4745A | 1N4745A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4746A | 1N4746A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4747A | 1N4747A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4748A | 1N4748A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4749A | 1N4749A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4750A | 1N4750A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4751A | 1N4751A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4752A | 1N4752A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4753A | 1N4753A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4754A | 1N4754A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4755A | 1N4755A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4756A | 1N4756A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4757A | 1N4757A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4758A | 1N4758A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4759A | 1N4759A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4760A | 1N4760A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4761A | 1N4761A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4762A | 1N4762A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4763A | 1N4763A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| 1N4764A | 1N4764A | yes | generic | yes | DO-41 | two pins | zener voltage and impedance |
-| BZX55 series | BZX55C2V4 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C2V7 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C3V0 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C3V3 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C3V6 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C3V9 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C4V3 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C4V7 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C5V1 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C5V6 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C6V2 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C6V8 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C7V5 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C8V2 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C9V1 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C10 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C11 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C12 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C13 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C15 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C16 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C18 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C20 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C22 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C24 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C27 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C30 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
-|  | BZX55C33 | yes | generic | yes | DO-35 | two pins | zener voltage and impedance |
+| 1N4728A | 1N4728A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4729A | 1N4729A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4730A | 1N4730A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4731A | 1N4731A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4732A | 1N4732A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4733A | 1N4733A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4734A | 1N4734A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4735A | 1N4735A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4736A | 1N4736A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4737A | 1N4737A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4738A | 1N4738A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4739A | 1N4739A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4740A | 1N4740A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4741A | 1N4741A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4742A | 1N4742A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4743A | 1N4743A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4744A | 1N4744A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4745A | 1N4745A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4746A | 1N4746A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4747A | 1N4747A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4748A | 1N4748A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4749A | 1N4749A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4750A | 1N4750A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4751A | 1N4751A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4752A | 1N4752A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4753A | 1N4753A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4754A | 1N4754A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4755A | 1N4755A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4756A | 1N4756A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4757A | 1N4757A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4758A | 1N4758A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4759A | 1N4759A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4760A | 1N4760A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4761A | 1N4761A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4762A | 1N4762A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4763A | 1N4763A | yes | generic | yes | DO-41 | two pins | runs |
+| 1N4764A | 1N4764A | yes | generic | yes | DO-41 | two pins | runs |
+| BZX55 series | BZX55C2V4 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C2V7 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C3V0 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C3V3 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C3V6 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C3V9 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C4V3 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C4V7 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C5V1 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C5V6 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C6V2 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C6V8 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C7V5 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C8V2 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C9V1 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C10 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C11 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C12 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C13 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C15 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C16 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C18 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C20 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C22 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C24 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C27 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C30 | yes | generic | yes | DO-35 | two pins | runs |
+|  | BZX55C33 | yes | generic | yes | DO-35 | two pins | runs |
 | **Bridges and protection** | | | | | | | |
 | W04 | W04 | yes | generic | yes | BRIDGE-WOB | unchecked | runs |
 | DB107 | DB107 | yes | generic | yes | DIP-4-BRIDGE | unchecked | runs |
@@ -303,82 +303,82 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 |  | SMAJ33CA | yes | generic | yes | SMA | yes (2nd source) | runs |
 |  | SMAJ58CA | yes | generic | yes | SMA | yes (2nd source) | runs |
 | **LEDs** | | | | | | | |
-| Red | led_red | yes | generic | yes | LED-5MM | two pins | diode forward voltage |
-| Green | led_green | yes | generic | yes | LED-5MM | two pins | diode forward voltage |
-| Blue | led_blue | yes | generic | yes | LED-5MM | two pins | diode forward voltage |
-| Yellow | led_yellow | yes | generic | yes | LED-5MM | two pins | diode forward voltage |
-| Orange | led_orange | yes | generic | yes | LED-5MM | two pins | diode forward voltage |
-| White | led_white | yes | generic | yes | LED-5MM | two pins | diode forward voltage |
-| UV | led_uv | yes | generic | yes | LED-5MM | two pins | diode forward voltage |
-| IR | led_ir | yes | generic | yes | LED-5MM | two pins | diode forward voltage |
+| Red | led_red | yes | generic | yes | LED-5MM | two pins | runs |
+| Green | led_green | yes | generic | yes | LED-5MM | two pins | runs |
+| Blue | led_blue | yes | generic | yes | LED-5MM | two pins | runs |
+| Yellow | led_yellow | yes | generic | yes | LED-5MM | two pins | runs |
+| Orange | led_orange | yes | generic | yes | LED-5MM | two pins | runs |
+| White | led_white | yes | generic | yes | LED-5MM | two pins | runs |
+| UV | led_uv | yes | generic | yes | LED-5MM | two pins | runs |
+| IR | led_ir | yes | generic | yes | LED-5MM | two pins | runs |
 | Bicolour | led_bi | yes | generic | yes | LED-5MM-3 | unchecked | runs |
 | RGB common anode | led_rgb_ca | yes | generic | yes | LED-5MM-4 | unchecked | runs |
 | RGB common cathode | led_rgb_cc | yes | generic | yes | LED-5MM-4 | unchecked | runs |
-| WS2812B | WS2812B | yes | functional | yes | LED-5050 | yes (2nd source) | coloured lights |
+| WS2812B | WS2812B | yes | functional | yes | LED-5050 | yes (2nd source) | runs |
 | **NPN** | | | | | | | |
-| 2N2222A | 2N2222A | yes | generic | yes | TO-92 | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| 2N3904 | 2N3904 | yes | generic | yes | TO-92 | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| 2N5551 | 2N5551 | yes | generic | yes | TO-92 | unchecked | BJT gain, base voltage and transition frequency |
-| BC337 | BC337 | yes | generic | yes | TO-92 | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| BC547 | BC547 | yes | generic | yes | TO-92 | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| BC549 | BC549 | yes | generic | yes | TO-92 | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| S8050 | S8050 | yes | generic | yes | TO-92 | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| S9013 | S9013 | yes | generic | yes | TO-92 | unchecked | BJT gain, base voltage and transition frequency |
-| S9014 | S9014 | yes | generic | yes | TO-92 | unchecked | BJT gain, base voltage and transition frequency |
-| C1815 | C1815 | yes | generic | yes | TO-92 | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| BD139 | BD139 | yes | generic | yes | TO-126 | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| TIP31C | TIP31C | yes | generic | yes | TO-220 | unchecked | BJT gain, base voltage and transition frequency |
-| TIP41C | TIP41C | yes | generic | yes | TO-220 | yes (2nd source) | BJT gain, base voltage and transition frequency |
+| 2N2222A | 2N2222A | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| 2N3904 | 2N3904 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| 2N5551 | 2N5551 | yes | generic | yes | TO-92 | unchecked | runs |
+| BC337 | BC337 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| BC547 | BC547 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| BC549 | BC549 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| S8050 | S8050 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| S9013 | S9013 | yes | generic | yes | TO-92 | unchecked | runs |
+| S9014 | S9014 | yes | generic | yes | TO-92 | unchecked | runs |
+| C1815 | C1815 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| BD139 | BD139 | yes | generic | yes | TO-126 | yes (2nd source) | runs |
+| TIP31C | TIP31C | yes | generic | yes | TO-220 | unchecked | runs |
+| TIP41C | TIP41C | yes | generic | yes | TO-220 | yes (2nd source) | runs |
 | TIP120 | TIP120 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
 | TIP122 | TIP122 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
-| 2N3055 | 2N3055 | yes | generic | yes | TO-3 | yes (2nd source) | BJT gain, base voltage and transition frequency |
+| 2N3055 | 2N3055 | yes | generic | yes | TO-3 | yes (2nd source) | runs |
 | **PNP** | | | | | | | |
-| 2N2907A | 2N2907A | yes | generic | yes | TO-92 | unchecked | BJT gain, base voltage and transition frequency |
-| 2N3906 | 2N3906 | yes | generic | yes | TO-92 | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| 2N5401 | 2N5401 | yes | generic | yes | TO-92 | unchecked | BJT gain, base voltage and transition frequency |
-| BC327 | BC327 | yes | generic | yes | TO-92 | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| BC557 | BC557 | yes | generic | yes | TO-92 | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| S8550 | S8550 | yes | generic | yes | TO-92 | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| S9012 | S9012 | yes | generic | yes | TO-92 | unchecked | BJT gain, base voltage and transition frequency |
-| S9015 | S9015 | yes | generic | yes | TO-92 | unchecked | BJT gain, base voltage and transition frequency |
-| A1015 | A1015 | yes | generic | yes | TO-92 | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| BD140 | BD140 | yes | generic | yes | TO-126 | yes (2nd source) | BJT gain, base voltage and transition frequency |
-| TIP32C | TIP32C | yes | generic | yes | TO-220 | unchecked | BJT gain, base voltage and transition frequency |
-| TIP42C | TIP42C | yes | generic | yes | TO-220 | yes (2nd source) | BJT gain, base voltage and transition frequency |
+| 2N2907A | 2N2907A | yes | generic | yes | TO-92 | unchecked | runs |
+| 2N3906 | 2N3906 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| 2N5401 | 2N5401 | yes | generic | yes | TO-92 | unchecked | runs |
+| BC327 | BC327 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| BC557 | BC557 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| S8550 | S8550 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| S9012 | S9012 | yes | generic | yes | TO-92 | unchecked | runs |
+| S9015 | S9015 | yes | generic | yes | TO-92 | unchecked | runs |
+| A1015 | A1015 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| BD140 | BD140 | yes | generic | yes | TO-126 | yes (2nd source) | runs |
+| TIP32C | TIP32C | yes | generic | yes | TO-220 | unchecked | runs |
+| TIP42C | TIP42C | yes | generic | yes | TO-220 | yes (2nd source) | runs |
 | TIP127 | TIP127 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
-| MJE2955 | MJE2955 | yes | generic | yes | TO-220 | unchecked | BJT gain, base voltage and transition frequency |
+| MJE2955 | MJE2955 | yes | generic | yes | TO-220 | unchecked | runs |
 | **N-MOSFET** | | | | | | | |
-| 2N7000 | 2N7000 | yes | generic | yes | TO-92 | yes (2nd source) | MOSFET threshold and on-resistance |
-| BS170 | BS170 | yes | generic | yes | TO-92 | yes (2nd source) | MOSFET threshold and on-resistance |
-| BSS138 | BSS138 | yes | generic | yes | SOT-23 | yes (2nd source) | MOSFET threshold and on-resistance |
-| AO3400 | AO3400 | yes | generic | yes | SOT-23 | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRF520N | IRF520N | yes | generic | yes | TO-220 | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRF540N | IRF540N | yes | generic | yes | TO-220 | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRF640N | IRF640N | yes | generic | yes | TO-220 | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRF840 | IRF840 | yes | generic | yes | TO-220 | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRFZ44N | IRFZ44N | yes | generic | yes | TO-220 | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRLZ44N | IRLZ44N | yes | generic | yes | TO-220 | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRLB8721 | IRLB8721 | yes | generic | yes | TO-220 | yes (2nd source) | MOSFET threshold and on-resistance |
+| 2N7000 | 2N7000 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| BS170 | BS170 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| BSS138 | BSS138 | yes | generic | yes | SOT-23 | yes (2nd source) | runs |
+| AO3400 | AO3400 | yes | generic | yes | SOT-23 | yes (2nd source) | runs |
+| IRF520N | IRF520N | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| IRF540N | IRF540N | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| IRF640N | IRF640N | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| IRF840 | IRF840 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| IRFZ44N | IRFZ44N | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| IRLZ44N | IRLZ44N | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| IRLB8721 | IRLB8721 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
 | **P-MOSFET** | | | | | | | |
-| BS250 | BS250 | yes | generic | yes | TO-92 | yes (2nd source) | MOSFET threshold and on-resistance |
-| AO3401 | AO3401 | yes | generic | yes | SOT-23 | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRF9520 | IRF9520 | yes | generic | yes | TO-220 | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRF9540N | IRF9540N | yes | generic | yes | TO-220 | yes (2nd source) | MOSFET threshold and on-resistance |
-| IRF4905 | IRF4905 | yes | generic | yes | TO-220 | yes (2nd source) | MOSFET threshold and on-resistance |
+| BS250 | BS250 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| AO3401 | AO3401 | yes | generic | yes | SOT-23 | yes (2nd source) | runs |
+| IRF9520 | IRF9520 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| IRF9540N | IRF9540N | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| IRF4905 | IRF4905 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
 | **JFET** | | | | | | | |
-| 2N3819 | 2N3819 | yes | generic | yes | TO-92 | yes (2nd source) | JFET saturation current and cut-off |
-| 2N5457 | 2N5457 | yes | generic | yes | TO-92 | unchecked | JFET saturation current and cut-off |
-| 2N5460 | 2N5460 | yes | generic | yes | TO-92 | unchecked | JFET saturation current and cut-off |
-| J201 | J201 | yes | generic | yes | TO-92 | unchecked | JFET saturation current and cut-off |
-| J310 | J310 | yes | generic | yes | TO-92 | unchecked | JFET saturation current and cut-off |
-| BF245 | BF245 | yes | generic | yes | TO-92 | yes (2nd source) | JFET saturation current and cut-off |
+| 2N3819 | 2N3819 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| 2N5457 | 2N5457 | yes | generic | yes | TO-92 | unchecked | runs |
+| 2N5460 | 2N5460 | yes | generic | yes | TO-92 | unchecked | runs |
+| J201 | J201 | yes | generic | yes | TO-92 | unchecked | runs |
+| J310 | J310 | yes | generic | yes | TO-92 | unchecked | runs |
+| BF245 | BF245 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
 | **Thyristors and triggers** | | | | | | | |
-| C106 | C106 | yes | generic | yes | TO-126 | unchecked | thyristors latch and release |
-| 2N5060 | 2N5060 | yes | generic | yes | TO-92 | unchecked | thyristors latch and release |
-| BT151 | BT151 | yes | generic | yes | TO-220 | unchecked | thyristors latch and release |
-| TYN612 | TYN612 | yes | generic | yes | TO-220 | unchecked | thyristors latch and release |
-| BT136 | BT136 | yes | generic | yes | TO-220 | yes (2nd source) | thyristors latch and release |
-| BTA16 | BTA16 | yes | generic | yes | TO-220 | yes (2nd source) | thyristors latch and release |
+| C106 | C106 | yes | generic | yes | TO-126 | unchecked | runs |
+| 2N5060 | 2N5060 | yes | generic | yes | TO-92 | unchecked | runs |
+| BT151 | BT151 | yes | generic | yes | TO-220 | unchecked | runs |
+| TYN612 | TYN612 | yes | generic | yes | TO-220 | unchecked | runs |
+| BT136 | BT136 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| BTA16 | BTA16 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
 | DB3 | DB3 | yes | generic | yes | DO-35 | yes (2nd source) | runs |
 | 2N2646 | 2N2646 | yes | generic | yes | TO-18 | yes (2nd source) | runs |
 | 2N6027 | 2N6027 | yes | generic | yes | TO-92 | unchecked | runs |
@@ -386,16 +386,16 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | 600 V | igbt_600 | yes | generic | yes | TO-247 | unchecked | runs |
 | 1200 V | igbt_1200 | yes | generic | yes | TO-247 | unchecked | runs |
 | **Optical** | | | | | | | |
-| PC817 | PC817 | yes | generic | yes | DIP-4 | yes (2nd source) | optocoupler transfer ratio |
-| 4N25 | 4N25 | yes | generic | yes | DIP-6 | yes (2nd source) | optocoupler transfer ratio |
-| 4N35 | 4N35 | yes | generic | yes | DIP-6 | yes (2nd source) | optocoupler transfer ratio |
+| PC817 | PC817 | yes | generic | yes | DIP-4 | yes (2nd source) | runs |
+| 4N25 | 4N25 | yes | generic | yes | DIP-6 | yes (2nd source) | runs |
+| 4N35 | 4N35 | yes | generic | yes | DIP-6 | yes (2nd source) | runs |
 | 6N137 | 6N137 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
 | 6N138 | 6N138 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
 | MOC3021 | MOC3021 | yes | generic | yes | DIP-6 | yes (2nd source) | runs |
 | MOC3041 | MOC3041 | yes | generic | yes | DIP-6 | yes (2nd source) | runs |
-| BPW34 | BPW34 | yes | generic | yes | PD-BPW34 | yes (2nd source) | diode forward voltage |
+| BPW34 | BPW34 | yes | generic | yes | PD-BPW34 | yes (2nd source) | runs |
 | Phototransistor | phototransistor | yes | generic | yes | LED-5MM | two pins | runs |
-| IR emitter | led_ir | yes | generic | yes | LED-5MM | two pins | diode forward voltage |
+| IR emitter | led_ir | yes | generic | yes | LED-5MM | two pins | runs |
 | IR receiver | ir_receiver | yes | functional | yes | TO-92-IR | unchecked | runs |
 
 ## 10.5 Analog and power ICs
@@ -403,23 +403,23 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | Item | Part | Symbol | Model | 3D | Footprint | Pinout | Test |
 |---|---|---|---|---|---|---|---|
 | **Op-amps** | | | | | | | |
-| LM741 | LM741 | yes | generic | yes | DIP-8 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| LM358 | LM358 | yes | generic | yes | DIP-8 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| LM324 | LM324 | yes | generic | yes | DIP-14 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| TL071 | TL071 | yes | generic | yes | DIP-8 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| TL072 | TL072 | yes | generic | yes | DIP-8 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| TL074 | TL074 | yes | generic | yes | DIP-14 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| TL081 | TL081 | yes | generic | yes | DIP-8 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| TL082 | TL082 | yes | generic | yes | DIP-8 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| NE5532 | NE5532 | yes | generic | yes | DIP-8 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| NE5534 | NE5534 | yes | generic | yes | DIP-8 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| RC4558 | RC4558 | yes | generic | yes | DIP-8 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| LM833 | LM833 | yes | generic | yes | DIP-8 | unchecked | op-amp bandwidth, slew rate and swing |
-| OP07 | OP07 | yes | generic | yes | DIP-8 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| OP27 | OP27 | yes | generic | yes | DIP-8 | unchecked | op-amp bandwidth, slew rate and swing |
-| OPA2134 | OPA2134 | yes | generic | yes | DIP-8 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| MCP6002 | MCP6002 | yes | generic | yes | DIP-8 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
-| LMV358 | LMV358 | yes | generic | yes | DIP-8 | yes (2nd source) | op-amp bandwidth, slew rate and swing |
+| LM741 | LM741 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
+| LM358 | LM358 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
+| LM324 | LM324 | yes | generic | yes | DIP-14 | yes (2nd source) | runs |
+| TL071 | TL071 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
+| TL072 | TL072 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
+| TL074 | TL074 | yes | generic | yes | DIP-14 | yes (2nd source) | runs |
+| TL081 | TL081 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
+| TL082 | TL082 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
+| NE5532 | NE5532 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
+| NE5534 | NE5534 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
+| RC4558 | RC4558 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
+| LM833 | LM833 | yes | generic | yes | DIP-8 | unchecked | runs |
+| OP07 | OP07 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
+| OP27 | OP27 | yes | generic | yes | DIP-8 | unchecked | runs |
+| OPA2134 | OPA2134 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
+| MCP6002 | MCP6002 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
+| LMV358 | LMV358 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
 | **Instrumentation** | | | | | | | |
 | INA128 | INA128 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
 | AD620 | AD620 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
@@ -431,295 +431,295 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | LM386 | LM386 | yes | functional | yes | DIP-8 | yes (2nd source) | runs |
 | TDA2003 | TDA2003 | yes | generic | yes | PENTAWATT-5 | yes (2nd source) | runs |
 | TDA2030 | TDA2030 | yes | generic | yes | PENTAWATT-5 | yes (2nd source) | runs |
-| PAM8403 | PAM8403 | yes | functional | yes | SOP-16 | yes (2nd source) | PAM8403 gain |
+| PAM8403 | PAM8403 | yes | functional | yes | SOP-16 | yes (2nd source) | runs |
 | **Timers and oscillators** | | | | | | | |
-| NE555 | NE555 | yes | generic | yes | DIP-8 | yes (2nd source) | 555 astable; 555 family frequency |
+| NE555 | NE555 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
 | NE556 | NE556 | yes | generic | yes | DIP-14 | yes (2nd source) | runs |
-| TLC555 | TLC555 | yes | generic | yes | DIP-8 | yes (2nd source) | 555 family frequency |
-| ICL8038 | ICL8038 | yes | functional | yes | DIP-14 | unchecked | ICL8038 frequency and shapes |
-| XR2206 | XR2206 | yes | functional | yes | DIP-16 | unchecked | XR2206 frequency and FSK |
-| CD4046 | CD4046 | yes | functional | yes | DIP-16 | yes (2nd source) | CD4046 oscillates and locks |
-| LM567 | LM567 | yes | functional | yes | DIP-8 | unchecked | LM567 hears only its own tone |
+| TLC555 | TLC555 | yes | generic | yes | DIP-8 | yes (2nd source) | runs |
+| ICL8038 | ICL8038 | yes | functional | yes | DIP-14 | unchecked | runs |
+| XR2206 | XR2206 | yes | functional | yes | DIP-16 | unchecked | runs |
+| CD4046 | CD4046 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| LM567 | LM567 | yes | functional | yes | DIP-8 | unchecked | runs |
 | **Linear regulators** | | | | | | | |
-| 7805 | 7805 | yes | generic | yes | TO-220 | yes (2nd source) | regulator output and dropout |
-| 7806 | 7806 | yes | generic | yes | TO-220 | yes (2nd source) | regulator output and dropout |
-| 7809 | 7809 | yes | generic | yes | TO-220 | yes (2nd source) | regulator output and dropout |
-| 7812 | 7812 | yes | generic | yes | TO-220 | yes (2nd source) | regulator output and dropout |
-| 7815 | 7815 | yes | generic | yes | TO-220 | yes (2nd source) | regulator output and dropout |
-| 7905 | 7905 | yes | generic | yes | TO-220 | yes (2nd source) | regulator output and dropout |
-| 7912 | 7912 | yes | generic | yes | TO-220 | yes (2nd source) | regulator output and dropout |
-| 7915 | 7915 | yes | generic | yes | TO-220 | yes (2nd source) | regulator output and dropout |
-| LM317 | LM317 | yes | generic | yes | TO-220 | yes (2nd source) | regulator output and dropout |
-| LM337 | LM337 | yes | generic | yes | TO-220 | yes (2nd source) | regulator output and dropout |
-| LP2950 | LP2950 | yes | generic | yes | TO-92 | yes (2nd source) | regulator output and dropout |
-| AMS1117 | AMS1117-3.3 | yes | generic | yes | SOT-223 | yes (2nd source) | regulator output and dropout |
-|  | AMS1117-5.0 | yes | generic | yes | SOT-223 | yes (2nd source) | regulator output and dropout |
-|  | AMS1117-ADJ | yes | generic | yes | SOT-223 | yes (2nd source) | regulator output and dropout |
+| 7805 | 7805 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| 7806 | 7806 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| 7809 | 7809 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| 7812 | 7812 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| 7815 | 7815 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| 7905 | 7905 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| 7912 | 7912 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| 7915 | 7915 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| LM317 | LM317 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| LM337 | LM337 | yes | generic | yes | TO-220 | yes (2nd source) | runs |
+| LP2950 | LP2950 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
+| AMS1117 | AMS1117-3.3 | yes | generic | yes | SOT-223 | yes (2nd source) | runs |
+|  | AMS1117-5.0 | yes | generic | yes | SOT-223 | yes (2nd source) | runs |
+|  | AMS1117-ADJ | yes | generic | yes | SOT-223 | yes (2nd source) | runs |
 | **Switching** | | | | | | | |
-| LM2596 | LM2596-3.3 | yes | functional | yes | TO-220-5 | yes (2nd source) | LM2596 steps down |
-|  | LM2596-5.0 | yes | functional | yes | TO-220-5 | yes (2nd source) | LM2596 limits its current and switches off; LM2596 steps down |
+| LM2596 | LM2596-3.3 | yes | functional | yes | TO-220-5 | yes (2nd source) | runs |
+|  | LM2596-5.0 | yes | functional | yes | TO-220-5 | yes (2nd source) | runs |
 |  | LM2596-12 | yes | functional | yes | TO-220-5 | yes (2nd source) | runs |
-|  | LM2596-ADJ | yes | functional | yes | TO-220-5 | yes (2nd source) | LM2596 steps down |
-| LM2577 | LM2577-ADJ | yes | functional | yes | TO-220-5 | unchecked | LM2577 steps up |
-| MC34063 | MC34063 | yes | functional | yes | DIP-8 | yes (2nd source) | MC34063 steps down and up |
-| TL494 | TL494 | yes | functional | yes | DIP-16 | yes (2nd source) | TL494 frequency, duty and push-pull |
-| UC3842 | UC3842 | yes | functional | yes | DIP-8 | yes (2nd source) | UC3842 clock, reference and current limit |
-| SG3525 | SG3525 | yes | functional | yes | DIP-16 | yes (2nd source) | SG3525 frequency and soft start |
-| MT3608 | MT3608 | yes | functional | yes | SOT-23-6 | yes (2nd source) | MT3608 steps up |
+|  | LM2596-ADJ | yes | functional | yes | TO-220-5 | yes (2nd source) | runs |
+| LM2577 | LM2577-ADJ | yes | functional | yes | TO-220-5 | unchecked | runs |
+| MC34063 | MC34063 | yes | functional | yes | DIP-8 | yes (2nd source) | runs |
+| TL494 | TL494 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| UC3842 | UC3842 | yes | functional | yes | DIP-8 | yes (2nd source) | runs |
+| SG3525 | SG3525 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| MT3608 | MT3608 | yes | functional | yes | SOT-23-6 | yes (2nd source) | runs |
 | **References and charging** | | | | | | | |
 | TL431 | TL431 | yes | generic | yes | TO-92 | yes (2nd source) | runs |
 | LM4040 | LM4040-2.5 | yes | generic | yes | SOT-23 | yes (2nd source) | runs |
-| TP4056 | TP4056 | yes | functional | yes | SOP-8 | yes (2nd source) | TP4056 charges a cell |
+| TP4056 | TP4056 | yes | functional | yes | SOP-8 | yes (2nd source) | runs |
 | **Data converters** | | | | | | | |
-| ADC0804 | ADC0804 | yes | functional | yes | DIP-20 | unchecked | ADC0804 converts |
-| DAC0808 | DAC0808 | yes | functional | yes | DIP-16 | unchecked | DAC0808 current follows the code |
-| MCP3008 | MCP3008 | yes | functional | yes | DIP-16 | yes (2nd source) | eight voltages over three wires |
-| MCP4725 | MCP4725 | yes | functional | yes | SOT-23-6 | yes (2nd source) | numbers become voltages |
-| ADS1115 | ADS1115 | yes | functional | yes | MSOP-10 | yes (2nd source) | sixteen bits on two wires |
-| PCF8591 | PCF8591 | yes | functional | yes | DIP-16 | yes (2nd source) | numbers become voltages |
+| ADC0804 | ADC0804 | yes | functional | yes | DIP-20 | unchecked | runs |
+| DAC0808 | DAC0808 | yes | functional | yes | DIP-16 | unchecked | runs |
+| MCP3008 | MCP3008 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| MCP4725 | MCP4725 | yes | functional | yes | SOT-23-6 | yes (2nd source) | runs |
+| ADS1115 | ADS1115 | yes | functional | yes | MSOP-10 | yes (2nd source) | runs |
+| PCF8591 | PCF8591 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
 | **Drivers** | | | | | | | |
 | ULN2003 | ULN2003 | yes | generic | yes | DIP-16 | yes (2nd source) | runs |
 | ULN2803 | ULN2803 | yes | generic | yes | DIP-18 | yes (2nd source) | runs |
 | L293D | L293D | yes | generic | yes | DIP-16 | yes (2nd source) | runs |
 | L298N | L298N | yes | generic | yes | MULTIWATT-15 | yes (2nd source) | runs |
-| TB6612FNG | TB6612FNG | yes | functional | yes | SSOP-24 | yes (2nd source) | TB6612FNG turns the motor both ways |
-| A4988 | A4988 | yes | functional | yes | MODULE-A4988, pin rows | yes (2nd source) | A4988 steps the coils |
-| IR2110 | IR2110 | yes | functional | yes | DIP-14 | yes (2nd source) | IR2110 lifts the high side |
+| TB6612FNG | TB6612FNG | yes | functional | yes | SSOP-24 | yes (2nd source) | runs |
+| A4988 | A4988 | yes | functional | yes | MODULE-A4988, pin rows | yes (2nd source) | runs |
+| IR2110 | IR2110 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
 
 ## 10.6 Digital ICs
 
 | Item | Part | Symbol | Model | 3D | Footprint | Pinout | Test |
 |---|---|---|---|---|---|---|---|
 | **Gates** | | | | | | | |
-| 7400 | 74HC00 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT00 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS00 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 7402 | 74HC02 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT02 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS02 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 7404 | 74HC04 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT04 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS04 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 7408 | 74HC08 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT08 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS08 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 7410 | 74HC10 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT10 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS10 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 7411 | 74HC11 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT11 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS11 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 7414 | 74HC14 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT14 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS14 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 7420 | 74HC20 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT20 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS20 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 7427 | 74HC27 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT27 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS27 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 7430 | 74HC30 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT30 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS30 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 7432 | 74HC32 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT32 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS32 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 7486 | 74HC86 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT86 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS86 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 74125 | 74HC125 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT125 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS125 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 74126 | 74HC126 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT126 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS126 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
+| 7400 | 74HC00 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT00 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS00 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 7402 | 74HC02 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT02 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS02 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 7404 | 74HC04 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT04 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS04 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 7408 | 74HC08 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT08 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS08 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 7410 | 74HC10 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT10 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS10 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 7411 | 74HC11 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT11 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS11 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 7414 | 74HC14 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT14 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS14 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 7420 | 74HC20 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT20 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS20 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 7427 | 74HC27 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT27 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS27 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 7430 | 74HC30 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT30 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS30 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 7432 | 74HC32 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT32 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS32 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 7486 | 74HC86 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT86 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS86 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 74125 | 74HC125 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT125 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS125 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 74126 | 74HC126 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT126 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS126 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
 | **Flip-flops and latches** | | | | | | | |
-| 7473 | 74HC73 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT73 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS73 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 7474 | 74HC74 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT74 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS74 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 7475 | 74HC75 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT75 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS75 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74107 | 74HC107 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT107 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS107 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 74109 | 74HC109 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT109 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS109 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74112 | 74HC112 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT112 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS112 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74173 | 74HC173 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT173 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS173 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74174 | 74HC174 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT174 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS174 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74175 | 74HC175 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT175 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS175 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74273 | 74HC273 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT273 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS273 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-| 74373 | 74HC373 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT373 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS373 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-| 74374 | 74HC374 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT374 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS374 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-| 74573 | 74HC573 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT573 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS573 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-| 74574 | 74HC574 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT574 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS574 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
+| 7473 | 74HC73 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT73 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS73 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 7474 | 74HC74 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT74 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS74 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 7475 | 74HC75 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT75 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS75 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74107 | 74HC107 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT107 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS107 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 74109 | 74HC109 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT109 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS109 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74112 | 74HC112 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT112 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS112 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74173 | 74HC173 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT173 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS173 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74174 | 74HC174 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT174 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS174 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74175 | 74HC175 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT175 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS175 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74273 | 74HC273 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74HCT273 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74LS273 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+| 74373 | 74HC373 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74HCT373 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74LS373 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+| 74374 | 74HC374 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74HCT374 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74LS374 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+| 74573 | 74HC573 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74HCT573 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74LS573 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+| 74574 | 74HC574 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74HCT574 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74LS574 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
 | **Counters** | | | | | | | |
-| 7490 | 74LS90 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 7493 | 74HC93 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT93 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS93 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 74160 | 74HC160 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT160 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS160 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74161 | 74HC161 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT161 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS161 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74163 | 74HC163 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT163 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS163 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74190 | 74HC190 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT190 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS190 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74191 | 74HC191 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT191 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS191 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74192 | 74HC192 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT192 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS192 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74193 | 74HC193 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT193 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS193 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74390 | 74HC390 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT390 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS390 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74393 | 74HC393 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT393 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS393 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
+| 7490 | 74LS90 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 7493 | 74HC93 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT93 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS93 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 74160 | 74HC160 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT160 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS160 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74161 | 74HC161 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT161 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS161 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74163 | 74HC163 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT163 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS163 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74190 | 74HC190 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT190 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS190 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74191 | 74HC191 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT191 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS191 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74192 | 74HC192 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT192 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS192 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74193 | 74HC193 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT193 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS193 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74390 | 74HC390 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT390 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS390 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74393 | 74HC393 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT393 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS393 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
 | **Shift registers** | | | | | | | |
-| 74164 | 74HC164 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT164 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS164 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| 74165 | 74HC165 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT165 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS165 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74194 | 74HC194 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT194 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS194 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74595 | 74HC595 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT595 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS595 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
+| 74164 | 74HC164 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74HCT164 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+|  | 74LS164 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| 74165 | 74HC165 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT165 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS165 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74194 | 74HC194 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT194 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS194 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74595 | 74HC595 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT595 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS595 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
 | **Decoders, encoders, multiplexers** | | | | | | | |
-| 7447 | 74LS47 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74138 | 74HC138 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT138 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS138 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74139 | 74HC139 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT139 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS139 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74147 | 74HC147 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT147 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS147 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74148 | 74HC148 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS148 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74151 | 74HC151 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT151 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS151 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74153 | 74HC153 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT153 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS153 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74154 | 74HC154 | yes | functional | yes | DIP-24 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT154 | yes | functional | yes | DIP-24 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS154 | yes | functional | yes | DIP-24 | yes (2nd source) | every logic chip follows its reference model |
-| 74157 | 74HC157 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT157 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS157 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74257 | 74HC257 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT257 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS257 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
+| 7447 | 74LS47 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74138 | 74HC138 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT138 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS138 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74139 | 74HC139 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT139 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS139 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74147 | 74HC147 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT147 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS147 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74148 | 74HC148 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS148 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74151 | 74HC151 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT151 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS151 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74153 | 74HC153 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT153 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS153 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74154 | 74HC154 | yes | functional | yes | DIP-24 | yes (2nd source) | runs |
+|  | 74HCT154 | yes | functional | yes | DIP-24 | yes (2nd source) | runs |
+|  | 74LS154 | yes | functional | yes | DIP-24 | yes (2nd source) | runs |
+| 74157 | 74HC157 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT157 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS157 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74257 | 74HC257 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT257 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS257 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
 | **Arithmetic** | | | | | | | |
-| 7483 | 74LS83 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 7485 | 74HC85 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT85 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS85 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| 74181 | 74HC181 | yes | functional | yes | DIP-24 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT181 | yes | functional | yes | DIP-24 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS181 | yes | functional | yes | DIP-24 | yes (2nd source) | every logic chip follows its reference model |
-| 74283 | 74HC283 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT283 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS283 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
+| 7483 | 74LS83 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 7485 | 74HC85 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT85 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS85 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| 74181 | 74HC181 | yes | functional | yes | DIP-24 | yes (2nd source) | runs |
+|  | 74HCT181 | yes | functional | yes | DIP-24 | yes (2nd source) | runs |
+|  | 74LS181 | yes | functional | yes | DIP-24 | yes (2nd source) | runs |
+| 74283 | 74HC283 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74HCT283 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+|  | 74LS283 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
 | **Buffers** | | | | | | | |
-| 74240 | 74HC240 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT240 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS240 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-| 74244 | 74HC244 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT244 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS244 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-| 74245 | 74HC245 | yes | functional | yes | DIP-20 | yes (2nd source) | analog switches, transceiver and memory |
+| 74240 | 74HC240 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74HCT240 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74LS240 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+| 74244 | 74HC244 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74HCT244 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74LS244 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+| 74245 | 74HC245 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
 |  | 74HCT245 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
 |  | 74LS245 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
-| 74541 | 74HC541 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74HCT541 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
-|  | 74LS541 | yes | functional | yes | DIP-20 | yes (2nd source) | every logic chip follows its reference model |
+| 74541 | 74HC541 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74HCT541 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
+|  | 74LS541 | yes | functional | yes | DIP-20 | yes (2nd source) | runs |
 | **CD4000** | | | | | | | |
-| CD4001 | CD4001 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| CD4011 | CD4011 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| CD4013 | CD4013 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| CD4015 | CD4015 | yes | functional | yes | DIP-16 | unchecked | every logic chip follows its reference model |
+| CD4001 | CD4001 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| CD4011 | CD4011 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| CD4013 | CD4013 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| CD4015 | CD4015 | yes | functional | yes | DIP-16 | unchecked | runs |
 | CD4016 | CD4016 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
-| CD4017 | CD4017 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| CD4020 | CD4020 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| CD4021 | CD4021 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| CD4026 | CD4026 | yes | functional | yes | DIP-16 | unchecked | every logic chip follows its reference model |
-| CD4027 | CD4027 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| CD4029 | CD4029 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| CD4040 | CD4040 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| CD4043 | CD4043 | yes | functional | yes | DIP-16 | unchecked | every logic chip follows its reference model |
-| CD4047 | CD4047 | yes | functional | yes | DIP-14 | yes (2nd source) | CD4047 astable and one-shot |
-| CD4049 | CD4049 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| CD4050 | CD4050 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| CD4051 | CD4051 | yes | functional | yes | DIP-16 | yes (2nd source) | analog switches, transceiver and memory |
+| CD4017 | CD4017 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| CD4020 | CD4020 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| CD4021 | CD4021 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| CD4026 | CD4026 | yes | functional | yes | DIP-16 | unchecked | runs |
+| CD4027 | CD4027 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| CD4029 | CD4029 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| CD4040 | CD4040 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| CD4043 | CD4043 | yes | functional | yes | DIP-16 | unchecked | runs |
+| CD4047 | CD4047 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| CD4049 | CD4049 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| CD4050 | CD4050 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| CD4051 | CD4051 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
 | CD4052 | CD4052 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
 | CD4053 | CD4053 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
-| CD4060 | CD4060 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| CD4066 | CD4066 | yes | functional | yes | DIP-14 | yes (2nd source) | analog switches, transceiver and memory |
-| CD4069 | CD4069 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| CD4070 | CD4070 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| CD4071 | CD4071 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| CD4073 | CD4073 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| CD4081 | CD4081 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| CD4093 | CD4093 | yes | functional | yes | DIP-14 | yes (2nd source) | every logic chip follows its reference model |
-| CD4094 | CD4094 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| CD4511 | CD4511 | yes | functional | yes | DIP-16 | unchecked | every logic chip follows its reference model |
-| CD4518 | CD4518 | yes | functional | yes | DIP-16 | yes (2nd source) | every logic chip follows its reference model |
-| CD4538 | CD4538 | yes | functional | yes | DIP-16 | yes (2nd source) | CD4538 pulse width |
+| CD4060 | CD4060 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| CD4066 | CD4066 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| CD4069 | CD4069 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| CD4070 | CD4070 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| CD4071 | CD4071 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| CD4073 | CD4073 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| CD4081 | CD4081 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| CD4093 | CD4093 | yes | functional | yes | DIP-14 | yes (2nd source) | runs |
+| CD4094 | CD4094 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| CD4511 | CD4511 | yes | functional | yes | DIP-16 | unchecked | runs |
+| CD4518 | CD4518 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
+| CD4538 | CD4538 | yes | functional | yes | DIP-16 | yes (2nd source) | runs |
 | **Memory** | | | | | | | |
-| 74LS189 | 74LS189 | yes | functional | yes | DIP-16 | unchecked | analog switches, transceiver and memory |
+| 74LS189 | 74LS189 | yes | functional | yes | DIP-16 | unchecked | runs |
 | 6116 | 6116 | yes | functional | yes | DIP-24 | unchecked | runs |
 | 62256 | 62256 | yes | functional | yes | DIP-28 | yes (2nd source) | runs |
-| 28C16 | 28C16 | yes | functional | yes | DIP-24 | unchecked | parallel memory |
+| 28C16 | 28C16 | yes | functional | yes | DIP-24 | unchecked | runs |
 | 28C256 | 28C256 | yes | functional | yes | DIP-28 | yes (2nd source) | runs |
-| 24C02 | 24C02 | yes | functional | yes | DIP-8 | yes (2nd source) | memories with few wires |
-| 24C256 | 24C256 | yes | functional | yes | DIP-8 | yes (2nd source) | memories with few wires |
-| 93C46 | 93C46 | yes | functional | yes | DIP-8 | yes (2nd source) | memories with few wires |
+| 24C02 | 24C02 | yes | functional | yes | DIP-8 | yes (2nd source) | runs |
+| 24C256 | 24C256 | yes | functional | yes | DIP-8 | yes (2nd source) | runs |
+| 93C46 | 93C46 | yes | functional | yes | DIP-8 | yes (2nd source) | runs |
 | **Programmable** | | | | | | | |
 | ATmega328P | ATmega328P | yes | functional | yes | DIP-28N | yes (2nd source) | runs |
-| ATmega32A | ATmega32A | yes | functional | yes | DIP-40 | yes (2nd source) | a Mega talks over its second serial port and an ATmega32A blinks |
-| ATtiny85 | ATtiny85 | yes | functional | yes | DIP-8 | yes (2nd source) | an ATtiny85 blinks on a battery and stops when it is flat |
-| Arduino Mega | arduino_mega | yes | functional | yes | MODULE-MEGA | unchecked | a Mega talks over its second serial port and an ATmega32A blinks |
-| Arduino Uno | arduino_uno | yes | functional | yes | MODULE-UNO | yes (2nd source) | LiquidCrystal sends what a text display understands; OLED display; PWM of an Uno has the frequency and the duty of the real one; SPI fills a 74HC595 and reads back what comes in; a button with the internal pull-up lights an LED; a phone and a circuit talk; air pressure and motion on I2C; card reader; clock display; clocks with a battery; coloured lights; distance by sound; eight voltages over three wires; files on an SD card; four matrices in one part and larger sets of coloured lights; load cell amplifier; memories with few wires; numbers become voltages; parallel memory; shiftOut fills a 74HC595; sixteen bits on two wires; stepper, pulse length, interrupts and EEPROM work together; temperature and humidity on one wire; text display on six wires; text display with four lines on I2C; text display with four lines on six wires; the converter reads a divider; the older clock keeps bytes and counts seconds; two LED matrices in a row; two boards talk over I2C with real pull-up resistors; two radio modules; two thermometers share a wire; without a program nothing happens and that is said |
+| ATmega32A | ATmega32A | yes | functional | yes | DIP-40 | yes (2nd source) | runs |
+| ATtiny85 | ATtiny85 | yes | functional | yes | DIP-8 | yes (2nd source) | runs |
+| Arduino Mega | arduino_mega | yes | functional | yes | MODULE-MEGA | unchecked | runs |
+| Arduino Uno | arduino_uno | yes | functional | yes | MODULE-UNO | yes (2nd source) | runs |
 | Arduino Nano | arduino_nano | yes | functional | yes | MODULE-NANO, pin rows | yes (2nd source) | runs |
 
 ## 10.7 Input, output, sensors, modules
@@ -740,58 +740,58 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | limit | switch_limit | yes | generic | yes | SW-LIMIT-3, header | unchecked | switches join the pins they should |
 | reed | switch_reed | yes | generic | yes | REED-15, measure first | two pins | switches join the pins they should |
 | 4x4 keypad | keypad_4x4 | yes | generic | yes | KEYPAD-4X4, header | unchecked | switches join the pins they should |
-| rotary encoder | encoder_module | yes | functional | yes | KY-040, header | unchecked | a knob without end counts both ways |
+| rotary encoder | encoder_module | yes | functional | yes | KY-040, header | unchecked | runs |
 | joystick | joystick | yes | generic | yes | JOYSTICK, header | unchecked | runs |
 | **Displays** | | | | | | | |
-| 7-segment, common cathode | seg7_1_cc | yes | generic | yes | SEG7-1, pin rows | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_2_cc | yes | generic | yes | SEG7-2, pin rows | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_4_cc | yes | generic | yes | SEG7-4, pin rows | unchecked | displays drop their forward voltage in every segment |
-| 7-segment, common anode | seg7_1_ca | yes | generic | yes | SEG7-1, pin rows | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_2_ca | yes | generic | yes | SEG7-2, pin rows | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_4_ca | yes | generic | yes | SEG7-4, pin rows | unchecked | displays drop their forward voltage in every segment |
-| bargraph | bargraph | yes | generic | yes | BAR-10, pin rows | unchecked | displays drop their forward voltage in every segment |
-| 8x8 matrix | matrix_8x8_cc | yes | generic | yes | DOT-8x8, pin rows | unchecked | displays drop their forward voltage in every segment |
-|  | matrix_8x8_ca | yes | generic | yes | DOT-8x8, pin rows | unchecked | displays drop their forward voltage in every segment |
-| 16x2 and 20x4 LCD | lcd_16x2 | yes | functional | yes | LCD-16X2, header | unchecked | text display on six wires |
-|  | lcd_20x4 | yes | functional | yes | LCD-20X4, header | unchecked | text display with four lines on six wires |
+| 7-segment, common cathode | seg7_1_cc | yes | generic | yes | SEG7-1, pin rows | unchecked | runs |
+|  | seg7_2_cc | yes | generic | yes | SEG7-2, pin rows | unchecked | runs |
+|  | seg7_4_cc | yes | generic | yes | SEG7-4, pin rows | unchecked | runs |
+| 7-segment, common anode | seg7_1_ca | yes | generic | yes | SEG7-1, pin rows | unchecked | runs |
+|  | seg7_2_ca | yes | generic | yes | SEG7-2, pin rows | unchecked | runs |
+|  | seg7_4_ca | yes | generic | yes | SEG7-4, pin rows | unchecked | runs |
+| bargraph | bargraph | yes | generic | yes | BAR-10, pin rows | unchecked | runs |
+| 8x8 matrix | matrix_8x8_cc | yes | generic | yes | DOT-8x8, pin rows | unchecked | runs |
+|  | matrix_8x8_ca | yes | generic | yes | DOT-8x8, pin rows | unchecked | runs |
+| 16x2 and 20x4 LCD | lcd_16x2 | yes | functional | yes | LCD-16X2, header | unchecked | runs |
+|  | lcd_20x4 | yes | functional | yes | LCD-20X4, header | unchecked | runs |
 | I2C LCD backpack | lcd_16x2_i2c | yes | functional | yes | LCD-16X2-I2C, header | unchecked | runs |
-|  | lcd_20x4_i2c | yes | functional | yes | LCD-20X4-I2C, header | unchecked | text display with four lines on I2C |
-| SSD1306 OLED | oled_ssd1306 | yes | functional | yes | OLED-096, pin rows | unchecked | OLED display |
-| MAX7219 | max7219_matrix | yes | functional | yes | MATRIX-7219, header | unchecked | two LED matrices in a row |
-|  | max7219_matrix4 | yes | functional | yes | MATRIX-7219X4, header | unchecked | four matrices in one part and larger sets of coloured lights |
-|  | max7219_digits | yes | functional | yes | DIGITS-7219, header | unchecked | two LED matrices in a row |
-| TM1637 | tm1637_clock | yes | functional | yes | CLOCK-1637, pin rows | unchecked | clock display |
+|  | lcd_20x4_i2c | yes | functional | yes | LCD-20X4-I2C, header | unchecked | runs |
+| SSD1306 OLED | oled_ssd1306 | yes | functional | yes | OLED-096, pin rows | unchecked | runs |
+| MAX7219 | max7219_matrix | yes | functional | yes | MATRIX-7219, header | unchecked | runs |
+|  | max7219_matrix4 | yes | functional | yes | MATRIX-7219X4, header | unchecked | runs |
+|  | max7219_digits | yes | functional | yes | DIGITS-7219, header | unchecked | runs |
+| TM1637 | tm1637_clock | yes | functional | yes | CLOCK-1637, pin rows | unchecked | runs |
 | **Sound** | | | | | | | |
-| active and passive buzzer | buzzer_active | yes | functional | yes | BUZZER-12 | two pins | buzzers and speakers |
-|  | buzzer_passive | yes | generic | yes | BUZZER-12 | two pins | buzzers and speakers |
-| speaker | speaker | yes | generic | yes | SPEAKER-40, header | two pins | buzzers and speakers |
+| active and passive buzzer | buzzer_active | yes | functional | yes | BUZZER-12 | two pins | runs |
+|  | buzzer_passive | yes | generic | yes | BUZZER-12 | two pins | runs |
+| speaker | speaker | yes | generic | yes | SPEAKER-40, header | two pins | runs |
 | electret microphone | electret_mic | yes | generic | yes | MIC-9.7 | two pins | runs |
-| piezo disc | piezo | yes | generic | yes | PIEZO-27, header | two pins | buzzers and speakers |
+| piezo disc | piezo | yes | generic | yes | PIEZO-27, header | two pins | runs |
 | **Motion** | | | | | | | |
-| DC motor | motor_dc | yes | generic | yes | MOTOR-130, header | two pins | motors draw their figures free and held |
+| DC motor | motor_dc | yes | generic | yes | MOTOR-130, header | two pins | runs |
 | SG90 servo | servo_sg90 | yes | functional | yes | SERVO-SG90, header | unchecked | runs |
 | 28BYJ-48 and NEMA 17 steppers | stepper_28byj | yes | functional | yes | STEPPER-28BYJ, header | unchecked | steppers count their steps |
 |  | stepper_nema17 | yes | functional | yes | STEPPER-NEMA17, header | unchecked | steppers count their steps |
 | solenoid | solenoid | yes | generic | yes | SOLENOID, header | two pins | relay module and solenoid |
-| fan | fan_dc | yes | functional | yes | FAN-40, header | two pins | motors draw their figures free and held |
+| fan | fan_dc | yes | functional | yes | FAN-40, header | two pins | runs |
 | **Relays** | | | | | | | |
-| SPST, 5 V and 12 V | relay_spst | yes | generic | yes | RELAY-SRD-A | unchecked | relays pull in and drop out where they say |
-|  | relay_spst_12v | yes | generic | yes | RELAY-SRD-A | unchecked | relays pull in and drop out where they say |
-| SPDT, 5 V and 12 V | relay | yes | generic | yes | RELAY-SRD | unchecked | relays pull in and drop out where they say |
-|  | relay_12v | yes | generic | yes | RELAY-SRD | unchecked | relays pull in and drop out where they say |
-| DPDT, 5 V and 12 V | relay_dpdt | yes | generic | yes | RELAY-DIP | unchecked | relays pull in and drop out where they say |
-|  | relay_dpdt_12v | yes | generic | yes | RELAY-DIP | unchecked | relays pull in and drop out where they say |
+| SPST, 5 V and 12 V | relay_spst | yes | generic | yes | RELAY-SRD-A | unchecked | runs |
+|  | relay_spst_12v | yes | generic | yes | RELAY-SRD-A | unchecked | runs |
+| SPDT, 5 V and 12 V | relay | yes | generic | yes | RELAY-SRD | unchecked | runs |
+|  | relay_12v | yes | generic | yes | RELAY-SRD | unchecked | runs |
+| DPDT, 5 V and 12 V | relay_dpdt | yes | generic | yes | RELAY-DIP | unchecked | runs |
+|  | relay_dpdt_12v | yes | generic | yes | RELAY-DIP | unchecked | runs |
 | relay module | relay_module | yes | generic | yes | MODULE-RELAY, header | unchecked | relay module and solenoid |
 | **Sensors** | | | | | | | |
 | LM35 | LM35 | yes | generic | yes | TO-92 | unchecked | temperature as a voltage |
 | TMP36 | TMP36 | yes | generic | yes | TO-92 | unchecked | temperature as a voltage |
-| DS18B20 | ds18b20 | yes | functional | yes | TO-92 | unchecked | two thermometers share a wire |
-| DHT11 | dht11 | yes | functional | yes | DHT-11, pin rows | unchecked | temperature and humidity on one wire |
-| DHT22 | dht22 | yes | functional | yes | DHT-22, pin rows | unchecked | temperature and humidity on one wire |
-| BMP280 | bmp280 | yes | functional | yes | GY-BMP280, pin rows | unchecked | air pressure and motion on I2C |
-| HC-SR04 | hc_sr04 | yes | functional | yes | HC-SR04, pin rows | unchecked | distance by sound |
-| PIR | pir_sr501 | yes | functional | yes | HC-SR501, header | unchecked | somebody walks past and it gets warmer |
-| MPU6050 | mpu6050 | yes | functional | yes | GY-521, pin rows | unchecked | air pressure and motion on I2C |
+| DS18B20 | ds18b20 | yes | functional | yes | TO-92 | unchecked | runs |
+| DHT11 | dht11 | yes | functional | yes | DHT-11, pin rows | unchecked | runs |
+| DHT22 | dht22 | yes | functional | yes | DHT-22, pin rows | unchecked | runs |
+| BMP280 | bmp280 | yes | functional | yes | GY-BMP280, pin rows | unchecked | runs |
+| HC-SR04 | hc_sr04 | yes | functional | yes | HC-SR04, pin rows | unchecked | runs |
+| PIR | pir_sr501 | yes | functional | yes | HC-SR501, header | unchecked | runs |
+| MPU6050 | mpu6050 | yes | functional | yes | GY-521, pin rows | unchecked | runs |
 | A3144 Hall | A3144 | yes | functional | yes | TO-92 | unchecked | Hall switch comes and goes with the magnet |
 | ACS712 | ACS712_5A | yes | generic | yes | ACS712-BOARD, header | unchecked | current sensor |
 |  | ACS712_20A | yes | generic | yes | ACS712-BOARD, header | unchecked | current sensor |
@@ -801,14 +801,14 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | sound | sound_sensor | yes | functional | yes | MODULE-LM393, header | unchecked | runs |
 | TCRT5000 | TCRT5000 | yes | generic | yes | TCRT5000, pin rows | unchecked | light that comes back |
 | load cell with HX711 | load_cell | yes | generic | yes | LOADCELL-BAR, header | unchecked | load cell |
-|  | hx711 | yes | functional | yes | HX711-BOARD, header | unchecked | load cell amplifier |
+|  | hx711 | yes | functional | yes | HX711-BOARD, header | unchecked | runs |
 | **Modules** | | | | | | | |
-| DS3231 | ds3231 | yes | functional | yes | DS3231-BOARD, header | unchecked | clocks with a battery |
-| DS1307 | ds1307 | yes | functional | yes | DS1307-BOARD, header | unchecked | the older clock keeps bytes and counts seconds |
-| SD card | sd_module | yes | functional | yes | SD-MODULE, header | unchecked | files on an SD card |
-| HC-05 | hc05 | yes | functional | yes | HC-05, pin rows | unchecked | a phone and a circuit talk |
-| nRF24L01 | nrf24l01 | yes | functional | yes | NRF24-MODULE, header | unchecked | two radio modules |
-| RC522 | rc522 | yes | functional | yes | RC522-BOARD, header | unchecked | card reader |
+| DS3231 | ds3231 | yes | functional | yes | DS3231-BOARD, header | unchecked | runs |
+| DS1307 | ds1307 | yes | functional | yes | DS1307-BOARD, header | unchecked | runs |
+| SD card | sd_module | yes | functional | yes | SD-MODULE, header | unchecked | runs |
+| HC-05 | hc05 | yes | functional | yes | HC-05, pin rows | unchecked | runs |
+| nRF24L01 | nrf24l01 | yes | functional | yes | NRF24-MODULE, header | unchecked | runs |
+| RC522 | rc522 | yes | functional | yes | RC522-BOARD, header | unchecked | runs |
 | logic level shifter | level_shifter | yes | generic | yes | LEVEL-4, pin rows | unchecked | level shifter both ways |
 
 ## 10.8 Power, wiring, mechanical
@@ -871,10 +871,10 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | test points | test_point | yes | functional | yes | TESTPOINT | two pins | plugs and sockets leave their pins alone |
 | jumpers | jumper | yes | generic | yes | JUMPER-2 | two pins | switches join the pins they should |
 | IC sockets | – | | | | | | a socket takes the same pads as its chip |
-| heatsinks | none | | | | | | open: comes in 0.6.0, as a body with its own room |
+| heatsinks | – | | | | | | "Heatsink" among the settings of a power part: three sizes, with their body, their room on the board and the heat they carry off |
 | standoffs | – | | | | | | a screw hole of 3.2 mm in the board editor |
 | mounting holes | – | | | | | | "Screw holes" in the board editor |
-| perfboard | none | | | | | | open: comes in 0.6.0 |
+| perfboard | – | | | | | | "Solder board" among the boards of the breadboard view, joined like the half-size breadboard (a plain board with single rings is not there) |
 | fuse holders | – | | | | | | pads of the 5x20 fuse, measure the holder first |
 
 ## 10.9 PCB footprints
@@ -936,13 +936,15 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 | Item | Part | Symbol | Model | 3D | Footprint | Pinout | Test |
 |---|---|---|---|---|---|---|---|
 | **Feature** | | | | | | | |
-| Import SPICE .lib, .mod, .sub, .cir, LTspice .asy symbols, KiCad symbols and footprints, and STEP bodies | none | | | | | | open: comes in 0.6.0 |
+| Import SPICE .lib, .mod, .sub, .cir, LTspice .asy symbols, and KiCad symbols and footprints | – | | | | | | "Open parts" in the library, and "Open a KiCad footprint" on the board. A symbol becomes a box with the real pins |
+| **Feature** | | | | | | | |
+| Import STEP bodies | none | | | | | | open: not done: showing one needs a whole CAD program inside the app, so parts keep the bodies BENCH draws |
 | **Part creator** | | | | | | | |
-| enter datasheet values, preview the curves, and compare them with the datasheet | none | | | | | | open: comes in 0.6.0 |
+| enter datasheet values, preview the curves, and compare them with the datasheet | – | | | | | | "Make a part" in the library |
 | **Feature** | | | | | | | |
-| "Similar part" suggestions, with every difference listed | none | | | | | | open: comes in 0.6.0 |
+| "Similar part" suggestions, with every difference listed | – | | | | | | "Similar parts" in the inspector |
 | **Feature** | | | | | | | |
-| Import and export part packs as files | none | | | | | | open: comes in 0.6.0 |
+| Import and export part packs as files | – | | | | | | "Share my parts" and "Open parts" in the library |
 
 ## Parts beyond the list
 
@@ -950,12 +952,12 @@ Made by `tools/parts_md.py`; do not edit by hand. The list of items is `docs/par
 |---|---|---|---|---|---|---|---|
 | Extra | switch_spdt | yes | generic | yes | SW-SPDT-3, pin rows | unchecked | runs |
 |  | loopprobe | yes | functional | – | – | – | runs |
-|  | seg7_1_cc_green | yes | generic | yes | SEG7-1, pin rows | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_1_cc_blue | yes | generic | yes | SEG7-1, pin rows | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_1_ca_green | yes | generic | yes | SEG7-1, pin rows | unchecked | displays drop their forward voltage in every segment |
-|  | seg7_1_ca_blue | yes | generic | yes | SEG7-1, pin rows | unchecked | displays drop their forward voltage in every segment |
-|  | bargraph_green | yes | generic | yes | BAR-10, pin rows | unchecked | displays drop their forward voltage in every segment |
-|  | lamp | yes | generic | yes | LAMP-E10, header | two pins | a lamp takes its rated power, and ten times as much when cold |
-|  | ws2812_stick | yes | functional | yes | WS2812-8, header | unchecked | coloured lights |
-|  | ws2812_ring | yes | functional | yes | WS2812-R16, header | unchecked | four matrices in one part and larger sets of coloured lights |
-|  | ws2812_matrix | yes | functional | yes | WS2812-64, header | unchecked | four matrices in one part and larger sets of coloured lights |
+|  | seg7_1_cc_green | yes | generic | yes | SEG7-1, pin rows | unchecked | runs |
+|  | seg7_1_cc_blue | yes | generic | yes | SEG7-1, pin rows | unchecked | runs |
+|  | seg7_1_ca_green | yes | generic | yes | SEG7-1, pin rows | unchecked | runs |
+|  | seg7_1_ca_blue | yes | generic | yes | SEG7-1, pin rows | unchecked | runs |
+|  | bargraph_green | yes | generic | yes | BAR-10, pin rows | unchecked | runs |
+|  | lamp | yes | generic | yes | LAMP-E10, header | two pins | runs |
+|  | ws2812_stick | yes | functional | yes | WS2812-8, header | unchecked | runs |
+|  | ws2812_ring | yes | functional | yes | WS2812-R16, header | unchecked | runs |
+|  | ws2812_matrix | yes | functional | yes | WS2812-64, header | unchecked | runs |

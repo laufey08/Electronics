@@ -53,6 +53,16 @@ grep -q '^        savenone = FALSE;' "$SRC/src/frontend/outitf.c"
 sed -i 's/^    if (maxIter < 100)$/    if ((ckt->CKTmode \& MODETRAN) \&\& !(ckt->CKTmode \& MODEINITTRAN) \&\& ckt->CKTdelta > 1000 * ckt->CKTdelmin) { if (maxIter < 20) maxIter = 20; }\n    else if (maxIter < 100)/' "$SRC/src/maths/ni/niiter.c"
 grep -q 'else if (maxIter < 100)' "$SRC/src/maths/ni/niiter.c"
 
+# After an ideal contact opens, the trapezoidal rule pays the charge of a diode or LED back with the wrong sign: a lamp that was just cut off went to -5 V.
+# One step of backward Euler, which remembers no current, right after a switch has flipped gives the slow fall that a real one shows.
+for d in SW CSW; do l="$(echo "$d" | tr A-Z a-z)"; T="$SRC/src/spicelib/devices/$l/${l}trunc.c"
+  sed -i "s/^            lastChange =\$/            { int a = (int) ckt->CKTstate0[here->${d}switchstate], b = (int) ckt->CKTstate1[here->${d}switchstate]; if ((a \& 1) != (b \& 1)) bench_flipped = 1; }\n&/" "$T"
+  sed -i "0,/^#include \"${l}defs.h\"/s//&\nextern int bench_flipped;/" "$T"; grep -q 'bench_flipped = 1' "$T"; grep -q '^extern int bench_flipped' "$T"
+done
+D="$SRC/src/spicelib/analysis/dctran.c"
+sed -i '0,/^            error = CKTtrunc(ckt,&newdelta);/s//            bench_flipped = 0;\n&/; s@^                /\* time point OK  - 630 \*/@                if (bench_flipped) ckt->CKTorder = 1;\n&@; 0,/^int$/s//int bench_flipped = 0;\n\nint/' "$D"
+grep -q '^int bench_flipped = 0;' "$D"; grep -q '^            bench_flipped = 0;' "$D"; grep -q 'if (bench_flipped) ckt->CKTorder = 1;' "$D"
+
 # Safety: project files can come from strangers, so the engine must not be able to start a program or read other files.
 # Every call that starts one becomes a function that only reports failure, and the models that open files are left out.
 cat > "$SRC/src/include/ngspice/bench_no_exec.h" <<'EOF'
